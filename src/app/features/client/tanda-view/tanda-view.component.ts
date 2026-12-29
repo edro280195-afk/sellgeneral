@@ -5,6 +5,7 @@ import { ActivatedRoute } from '@angular/router';
 import { TandaService } from '../../../core/services/tanda.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { ApiService } from '../../../core/services/api.service';
+import { PublicPayoutAccountDto } from '../../../core/models';
 import { gsap } from 'gsap';
 
 @Component({
@@ -144,8 +145,19 @@ import { gsap } from 'gsap';
 
                 <!-- Payment tabs -->
                 <div class="tv-pay-tabs">
+                  <button class="tv-pay-tab" id="pay-tab-transfer" type="button"
+                          [attr.aria-pressed]="paymentTab() === 'transfer'"
+                          [class.tv-pay-tab--active]="paymentTab() === 'transfer'"
+                          (click)="setPaymentTab('transfer')">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="tv-pay-tab__icon">
+                      <polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/>
+                      <polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>
+                    </svg>
+                    Transferir / depositar
+                  </button>
                   @if (tanda()?.mercadoPagoPublicKey) {
-                    <button class="tv-pay-tab" id="pay-tab-card"
+                    <button class="tv-pay-tab" id="pay-tab-card" type="button"
+                            [attr.aria-pressed]="paymentTab() === 'card'"
                             [class.tv-pay-tab--active]="paymentTab() === 'card'"
                             (click)="setPaymentTab('card')">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="tv-pay-tab__icon">
@@ -154,25 +166,8 @@ import { gsap } from 'gsap';
                       Tarjeta
                     </button>
                   }
-                  <button class="tv-pay-tab" id="pay-tab-transfer"
-                          [class.tv-pay-tab--active]="paymentTab() === 'transfer'"
-                          (click)="setPaymentTab('transfer')">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="tv-pay-tab__icon">
-                      <polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/>
-                      <polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>
-                    </svg>
-                    Transfer
-                  </button>
-                  <button class="tv-pay-tab" id="pay-tab-oxxo"
-                          [class.tv-pay-tab--active]="paymentTab() === 'oxxo'"
-                          (click)="setPaymentTab('oxxo')">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="tv-pay-tab__icon">
-                      <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
-                      <polyline points="9 22 9 12 15 12 15 22"/>
-                    </svg>
-                    OXXO
-                  </button>
-                  <button class="tv-pay-tab" id="pay-tab-cash"
+                  <button class="tv-pay-tab" id="pay-tab-cash" type="button"
+                          [attr.aria-pressed]="paymentTab() === 'cash'"
                           [class.tv-pay-tab--active]="paymentTab() === 'cash'"
                           (click)="setPaymentTab('cash')">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="tv-pay-tab__icon">
@@ -250,56 +245,52 @@ import { gsap } from 'gsap';
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
                           </div>
                           <div>
-                            <span class="tv-pay-card__provider">Transferencia</span>
-                            <span class="tv-pay-card__sub">MercadoPago</span>
+                            <span class="tv-pay-card__provider">Transferencias y depósitos</span>
+                            <span class="tv-pay-card__sub">Cuentas configuradas por la tienda</span>
                           </div>
                         </div>
 
-                        <div class="tv-copy-field" (click)="copyText('722969017661718376')" role="button" tabindex="0">
-                          <div class="tv-copy-field__body">
-                            <span class="tv-copy-field__label">Cuenta CLABE</span>
-                            <span class="tv-copy-field__value">7229 6901 7661 7183 76</span>
-                          </div>
-                          <div class="tv-copy-field__action">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                            Copiar
-                          </div>
-                        </div>
+                        @if (tanda()?.paymentAccounts?.length) {
+                          <div class="grid min-w-0 gap-3">
+                            @for (account of tanda().paymentAccounts; track account.id) {
+                              <article class="min-w-0 rounded-2xl border border-violet-400/20 bg-white/[0.035] p-3.5">
+                                <div class="mb-2.5 flex items-start justify-between gap-2">
+                                  <div class="flex min-w-0 flex-col gap-1">
+                                    <strong class="break-words text-sm font-bold text-violet-50">{{ account.alias || account.kindLabel }}</strong>
+                                    <span class="break-words text-xs text-violet-300/70">{{ account.bankName || account.kindLabel }}</span>
+                                  </div>
+                                  @if (account.isDefault) {
+                                    <span class="shrink-0 rounded-full bg-violet-500/20 px-2 py-1 text-[10px] font-extrabold text-violet-200">Principal</span>
+                                  }
+                                </div>
 
-                        <div class="tv-pay-card__owner">
-                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                          A nombre de: <strong>Yazmin Vara</strong>
-                        </div>
-                      </div>
-                    }
+                                <button class="tv-copy-field min-h-14 w-full text-left" type="button" [attr.aria-label]="'Copiar ' + payoutNumberLabel(account)" (click)="copyText(account.accountNumber)">
+                                  <span class="tv-copy-field__body">
+                                    <span class="tv-copy-field__label">{{ payoutNumberLabel(account) }}</span>
+                                    <span class="tv-copy-field__value break-all">{{ formatPayoutAccountNumber(account) }}</span>
+                                  </span>
+                                  <span class="tv-copy-field__action" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                                    Copiar
+                                  </span>
+                                </button>
 
-                    @case ('oxxo') {
-                      <div class="tv-pay-card tv-pay-card--oxxo tv-anim-in">
-                        <div class="tv-pay-card__header">
-                          <div class="tv-pay-card__icon-wrap tv-pay-card__icon-wrap--orange">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                                <div class="tv-pay-card__owner">
+                                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                                  <span>A nombre de: <strong>{{ account.holderName }}</strong></span>
+                                </div>
+                                @if (account.notes) {
+                                  <p class="mt-2 break-words rounded-xl bg-white/5 px-3 py-2 text-xs leading-relaxed text-violet-200">{{ account.notes }}</p>
+                                }
+                              </article>
+                            }
                           </div>
-                          <div>
-                            <span class="tv-pay-card__provider">OXXO / BBVA</span>
-                            <span class="tv-pay-card__sub">Depósito en efectivo</span>
+                        } @else {
+                          <div class="flex flex-col gap-1 rounded-xl border border-dashed border-violet-400/35 p-4 text-xs leading-relaxed text-violet-200">
+                            <strong>La tienda todavía no configuró cuentas para transferencias o depósitos.</strong>
+                            <span class="text-violet-300/70">Contacta a tu vendedora para pedir instrucciones de pago.</span>
                           </div>
-                        </div>
-
-                        <div class="tv-copy-field" (click)="copyText('4152314496671333')" role="button" tabindex="0">
-                          <div class="tv-copy-field__body">
-                            <span class="tv-copy-field__label">Número de tarjeta</span>
-                            <span class="tv-copy-field__value">4152 3144 9667 1333</span>
-                          </div>
-                          <div class="tv-copy-field__action">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                            Copiar
-                          </div>
-                        </div>
-
-                        <div class="tv-info-note">
-                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-                          Envía la foto de tu ticket a la vendedora después de pagar
-                        </div>
+                        }
                       </div>
                     }
 
@@ -760,14 +751,16 @@ import { gsap } from 'gsap';
     }
     .tv-pay-tab {
       flex: 1;
+      min-width: 0;
+      min-height: 44px;
       display: flex; flex-direction: column; align-items: center; gap: 0.25rem;
       padding: 0.6rem 0.25rem;
       border: none; background: transparent;
       color: #6d5fa0;
-      font-size: 0.6rem; font-weight: 700;
+      font-size: 0.68rem; font-weight: 700;
       cursor: pointer; border-radius: 0.65rem;
       transition: all 0.2s;
-      letter-spacing: 0.02em;
+      letter-spacing: 0.02em; text-align: center; line-height: 1.2;
     }
     .tv-pay-tab__icon { width: 1.1rem; height: 1.1rem; }
     .tv-pay-tab--active { background: rgba(124,58,237,0.15); color: #c4b5fd; }
@@ -782,7 +775,6 @@ import { gsap } from 'gsap';
       padding: 1.25rem;
     }
     .tv-pay-card--transfer { border-color: rgba(99,102,241,0.3); background: rgba(99,102,241,0.06); }
-    .tv-pay-card--oxxo    { border-color: rgba(234,88,12,0.3);  background: rgba(234,88,12,0.06);  }
     .tv-pay-card--cash    { border-color: rgba(16,185,129,0.3); background: rgba(16,185,129,0.06); }
 
     .tv-pay-card__header { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; }
@@ -793,7 +785,6 @@ import { gsap } from 'gsap';
     }
     .tv-pay-card__icon-wrap svg { width: 1.2rem; height: 1.2rem; }
     .tv-pay-card__icon-wrap--blue   { background: rgba(99,102,241,0.2); color: #818cf8; }
-    .tv-pay-card__icon-wrap--orange { background: rgba(234,88,12,0.2);  color: #fb923c; }
     .tv-pay-card__icon-wrap--green  { background: rgba(16,185,129,0.2); color: #34d399; }
     .tv-pay-card__logo { width: 2rem; height: 2rem; background: #00b1ea; border-radius: 0.5rem; }
     .tv-pay-card__logo--mp { background: linear-gradient(135deg, #00b1ea, #0070e0); }
@@ -817,7 +808,7 @@ import { gsap } from 'gsap';
       cursor: pointer;
       transition: all 0.2s;
       gap: 0.75rem;
-      user-select: none;
+      color: inherit; font: inherit;
     }
     .tv-copy-field:hover { background: rgba(255,255,255,0.09); border-color: rgba(124,58,237,0.4); }
     .tv-copy-field:active { transform: scale(0.98); }
@@ -830,17 +821,6 @@ import { gsap } from 'gsap';
       flex-shrink: 0;
     }
     .tv-copy-field__action svg { width: 1rem; height: 1rem; }
-
-    /* Info note */
-    .tv-info-note {
-      display: flex; align-items: center; gap: 0.5rem;
-      font-size: 0.7rem; color: #9d8dc0;
-      background: rgba(255,255,255,0.04);
-      border-radius: 0.75rem;
-      padding: 0.65rem 0.875rem;
-      margin-top: 0.75rem;
-    }
-    .tv-info-note svg { width: 0.875rem; height: 0.875rem; flex-shrink: 0; color: #fb923c; }
 
     /* Cash info */
     .tv-cash-info { display: flex; flex-direction: column; gap: 0.75rem; margin-top: 0.25rem; }
@@ -1121,7 +1101,7 @@ export class TandaViewComponent implements OnInit, OnDestroy {
   accessToken: string = '';
 
   activeTab = signal<'summary' | 'transparency'>('summary');
-  paymentTab = signal<'transfer' | 'cash' | 'oxxo' | 'card'>('transfer');
+  paymentTab = signal<'transfer' | 'cash' | 'card'>('transfer');
 
   // Mercado Pago Signals
   mp: any;
@@ -1145,9 +1125,30 @@ export class TandaViewComponent implements OnInit, OnDestroy {
   });
 
   copyText(val: string) {
+    if (!navigator.clipboard?.writeText) {
+      this.showToast('No se pudo copiar. Mantén presionado el número para seleccionarlo.');
+      return;
+    }
     navigator.clipboard.writeText(val).then(() => {
       this.showToast('Copiado al portapapeles');
-    });
+    }).catch(() => this.showToast('No se pudo copiar. Mantén presionado el número para seleccionarlo.'));
+  }
+
+  payoutNumberLabel(account: PublicPayoutAccountDto): string {
+    switch (account.kind) {
+      case 'clabe': return 'CLABE interbancaria';
+      case 'debitCard': return 'Número de tarjeta';
+      case 'phone': return 'Celular SPEI';
+      default: return 'Número de cuenta';
+    }
+  }
+
+  formatPayoutAccountNumber(account: PublicPayoutAccountDto): string {
+    const digits = account.accountNumber.replace(/\D/g, '');
+    if (account.kind === 'phone' && digits.length === 10) {
+      return `${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6)}`;
+    }
+    return digits.replace(/(.{4})/g, '$1 ').trim();
   }
 
   showToast(msg: string) {
@@ -1179,7 +1180,7 @@ export class TandaViewComponent implements OnInit, OnDestroy {
     if (this.toastTimeout) clearTimeout(this.toastTimeout);
   }
 
-  setPaymentTab(tab: 'transfer' | 'cash' | 'oxxo' | 'card') {
+  setPaymentTab(tab: 'transfer' | 'cash' | 'card') {
     if (this.paymentTab() === 'card' && tab !== 'card') {
       this.unmountCardForm();
       this.mpResult.set(null);

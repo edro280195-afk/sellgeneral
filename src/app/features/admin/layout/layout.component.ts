@@ -790,6 +790,7 @@ export class LayoutComponent implements OnInit {
       { label: 'Proveedores', iconPath: 'M3 21h18M5 21V7l8-4v18M13 10h6v11M8 8h2M8 12h2M8 16h2M16 14h1M16 17h1', route: '/admin/suppliers', group: 'Operación' },
       { label: 'Reportes', iconPath: 'M4 19V5M4 19h17M8 16v-4M13 16V7M18 16v-7', route: '/admin/reports', group: 'Administración', featureKey: 'Exports', showLocked: true },
       { label: 'Notificaciones', iconPath: 'M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4', route: '/admin/notifications', group: 'Administración' },
+      { label: 'Configuración', iconPath: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.7 2.94-.08-.02a1.7 1.7 0 0 0-1.7.6l-.05.07h-3.4l-.05-.07a1.7 1.7 0 0 0-1.7-.6l-.08.02-1.7-2.94.06-.06A1.7 1.7 0 0 0 9.74 15l-.08-.04v-3.4l.08-.04A1.7 1.7 0 0 0 9.4 9.64l-.06-.06 1.7-2.94.08.02a1.7 1.7 0 0 0 1.7-.6l.05-.07h3.4l.05.07a1.7 1.7 0 0 0 1.7.6l.08-.02 1.7 2.94-.06.06A1.7 1.7 0 0 0 19.4 11.5l.08.04v3.4z', route: '/admin/settings', group: 'Administración' },
       { label: 'Mi plan', iconPath: 'm12 3 2.7 5.5 6 .9-4.3 4.2 1 5.9-5.4-2.8-5.4 2.8 1-5.9-4.3-4.2 6-.9L12 3Z', route: '/admin/subscription', group: 'Administración' }
     ];
 

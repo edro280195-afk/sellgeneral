@@ -16,6 +16,10 @@ export const routes: Routes = [
         loadComponent: () => import('./features/client/tanda-view/tanda-view.component').then(m => m.TandaViewComponent)
     },
     {
+        path: ':storeSlug/tanda-view/:token',
+        loadComponent: () => import('./features/client/tanda-view/tanda-view.component').then(m => m.TandaViewComponent)
+    },
+    {
         path: 'admin',
         loadComponent: () => import('./features/admin/layout/layout.component').then(m => m.LayoutComponent),
         canActivate: [authGuard],
@@ -29,6 +33,16 @@ export const routes: Routes = [
                 path: 'orders',
                 canActivate: [subscriptionGuard],
                 loadComponent: () => import('./features/admin/orders/orders.component').then(m => m.OrdersComponent)
+            },
+            {
+                path: 'orders/cash-sales',
+                canActivate: [subscriptionGuard],
+                loadComponent: () => import('./features/admin/orders/cash-sales/cash-sales.component').then(m => m.CashSalesComponent)
+            },
+            {
+                path: 'order-consolidations',
+                canActivate: [subscriptionGuard],
+                loadComponent: () => import('./features/admin/orders/order-consolidations/order-consolidations.component').then(m => m.OrderConsolidationsComponent)
             },
             {
                 path: 'capture',
@@ -101,6 +115,11 @@ export const routes: Routes = [
                 loadComponent: () => import('./features/admin/notifications/notifications.component').then(m => m.NotificationsComponent)
             },
             {
+                path: 'settings',
+                canActivate: [subscriptionGuard],
+                loadComponent: () => import('./features/admin/settings/settings.component').then(m => m.SettingsComponent)
+            },
+            {
                 path: 'tandas',
                 canActivate: [subscriptionGuard],
                 loadComponent: () => import('./features/admin/tandas/tandas.component').then(m => m.TandasComponent)
@@ -132,11 +151,31 @@ export const routes: Routes = [
     },
 
     {
+        path: 'mis-compras',
+        loadComponent: () => import('./features/buyer/buyer-portal.component').then(m => m.BuyerPortalComponent)
+    },
+    {
         path: 'pedido/:token',
         loadComponent: () => import('./features/client/order-view/order-view.component').then(m => m.OrderViewComponent)
     },
     {
+        path: 'o/:token',
+        loadComponent: () => import('./features/client/order-view/order-view.component').then(m => m.OrderViewComponent)
+    },
+    {
+        path: ':storeSlug/pedido/:token',
+        loadComponent: () => import('./features/client/order-view/order-view.component').then(m => m.OrderViewComponent)
+    },
+    {
+        path: ':storeSlug/o/:token',
+        loadComponent: () => import('./features/client/order-view/order-view.component').then(m => m.OrderViewComponent)
+    },
+    {
         path: 'repartidor/:token',
+        loadComponent: () => import('./features/driver/route-view/route-view.component').then(m => m.RouteViewComponent)
+    },
+    {
+        path: ':storeSlug/repartidor/:token',
         loadComponent: () => import('./features/driver/route-view/route-view.component').then(m => m.RouteViewComponent)
     },
     { path: '', redirectTo: '/admin', pathMatch: 'full' },

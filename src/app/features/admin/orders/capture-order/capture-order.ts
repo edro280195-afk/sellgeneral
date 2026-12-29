@@ -1,6 +1,7 @@
 import { Component, inject, signal, computed, OnInit, ElementRef, ViewChild } from '@angular/core';
 import { CommonModule, CurrencyPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../../../core/services/api.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ClientDto, ManualOrderRequest, OrderType, ExcelUploadResultDto, OrderSummaryDto, PagedResult, ORDER_STATUS_CSS, CommonProductDto } from '../../../../core/models';
@@ -15,6 +16,7 @@ import {
 } from '../../../../core/utils/message-sharing.util';
 import { ClientResolverComponent, ClientResolveResult } from './client-resolver/client-resolver.component';
 import { MessageShareDialogComponent } from '../../../../shared/components/message-share-dialog/message-share-dialog.component';
+import { describeBagsOutcome, MAX_BAGS_PER_ORDER } from '../order-bags.util';
 
 interface TurboQueueItem {
   id: string;
@@ -63,9 +65,14 @@ export class CaptureOrderComponent implements OnInit {
   manualAlternativeAddress = signal('');
   manualAddressOnlyForOrder = signal(false);
   manualScheduledDate = signal('');
+  manualTotalPackages = signal<number | null>(null);
   manualType = '';
   manualItems: { id: string; productName: string; quantity: number; unitPrice: number }[] = [];
   currentItem = { productName: '', quantity: 1, unitPrice: 0 };
+
+  // Diálogo cuando la clienta ya tiene pedidos abiertos (agregar ahí o crear nuevo)
+  openOrderPrompt = signal<{ clientName: string; orders: OrderSummaryDto[] } | null>(null);
+  private openOrderResolver?: (decision: { targetOrderId?: number; forceNew: boolean } | null) => void;
 
   clients = signal<ClientDto[]>([]);
   showSuggestions = signal(false);
@@ -304,7 +311,53 @@ export class CaptureOrderComponent implements OnInit {
     return this.manualItems.reduce((sum, item) => sum + (item.quantity * item.unitPrice), 0);
   }
 
-  createManual() {
+  bumpManualBags(): void {
+    const cur = this.manualTotalPackages();
+    const next = cur === null || cur < 4 ? 4 : Math.min(MAX_BAGS_PER_ORDER, cur + 1);
+    this.manualTotalPackages.set(next);
+  }
+
+  private async askAboutOpenOrders(
+    clientName: string,
+    clientId?: number
+  ): Promise<{ targetOrderId?: number; forceNew: boolean } | null> {
+    let openOrders: OrderSummaryDto[] = [];
+    try {
+      openOrders = await firstValueFrom(this.api.getOpenOrdersForClient(clientId, clientName));
+    } catch {
+      return { forceNew: false };
+    }
+    if (!openOrders || openOrders.length === 0) {
+      return { forceNew: false };
+    }
+    return new Promise(resolve => {
+      this.openOrderResolver = resolve;
+      this.openOrderPrompt.set({ clientName, orders: openOrders });
+    });
+  }
+
+  chooseExistingOrder(orderId: number): void {
+    const resolve = this.openOrderResolver;
+    this.openOrderResolver = undefined;
+    this.openOrderPrompt.set(null);
+    resolve?.({ targetOrderId: orderId, forceNew: false });
+  }
+
+  chooseNewOrder(): void {
+    const resolve = this.openOrderResolver;
+    this.openOrderResolver = undefined;
+    this.openOrderPrompt.set(null);
+    resolve?.({ forceNew: true });
+  }
+
+  cancelOrderPrompt(): void {
+    const resolve = this.openOrderResolver;
+    this.openOrderResolver = undefined;
+    this.openOrderPrompt.set(null);
+    resolve?.(null);
+  }
+
+  async createManual() {
     if (!this.manualClient().trim()) {
       this.toast.warning('¿A quién le vendemos? Falta la clienta 💁‍♀️');
       return;
@@ -318,11 +371,15 @@ export class CaptureOrderComponent implements OnInit {
       return;
     }
 
+    const resolvedId = this.manualResolvedClientId();
+    const decision = await this.askAboutOpenOrders(this.manualClient().trim(), resolvedId ?? undefined);
+    if (!decision) return;
+
     this.uploading.set(true);
     this.error.set('');
 
-    const resolvedId = this.manualResolvedClientId();
     const deliveryAddress = normalizeOptionalAddress(this.manualAlternativeAddress());
+    const requestedBags = this.manualTotalPackages();
     const req: ManualOrderRequest = {
       clientName: this.manualClient().trim(),
       ...(deliveryAddress && this.manualAddressOnlyForOrder()
@@ -335,12 +392,19 @@ export class CaptureOrderComponent implements OnInit {
       items: this.manualItems.map(i => ({ productName: i.productName, quantity: i.quantity, unitPrice: i.unitPrice })),
       scheduledDeliveryDate: this.manualScheduledDate() || undefined,
       clientId: resolvedId ?? undefined,
+      targetOrderId: decision.targetOrderId,
+      forceNew: decision.forceNew,
+      ...(requestedBags !== null ? { totalPackages: requestedBags } : {})
     };
 
     this.api.createManualOrder(req).subscribe({
       next: (res) => {
         this.uploading.set(false);
-        this.toast.success(`Pedido creado para ${this.manualClient()} 💖`);
+        const bagsNote = describeBagsOutcome(requestedBags, res.packageCount);
+        const actionMsg = decision.targetOrderId
+          ? `Artículos sumados al pedido #${res.orderNumber || res.id} de ${res.clientName} 💖`
+          : `Pedido #${res.orderNumber || res.id} creado para ${res.clientName} 💖`;
+        this.toast.success(bagsNote ? `${actionMsg} · ${bagsNote}` : actionMsg);
 
         // Reset manual form securely
         this.manualClient.set('');
@@ -354,9 +418,8 @@ export class CaptureOrderComponent implements OnInit {
         this.currentItem = { productName: '', quantity: 1, unitPrice: 0 };
         this.manualOrderType = 'Delivery';
         this.manualScheduledDate.set('');
+        this.manualTotalPackages.set(null);
 
-        // Set single result format if needed, but not strictly required by user flow
-        // The original logic just showed a toast. If we want link preview:
         this.result.set({
           ordersCreated: 1, clientsCreated: req.type === 'Nueva' ? 1 : 0, warnings: [],
           orders: [{ id: res.id, clientName: res.clientName, total: res.total, orderType: res.orderType, link: res.link, items: res.items.map(i => ({ id: i.id, productName: i.productName, quantity: i.quantity })) }]

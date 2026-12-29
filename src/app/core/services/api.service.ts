@@ -20,7 +20,10 @@ import {
     LabelTemplateEditorDto, LabelTemplateSaveDraftRequest, LabelAssetDto,
     CreateLabelPrintJobRequest, LabelPrintJobDto, UpdateLabelPrintJobStatusRequest, AvailableLabelPackageDto,
     InventoryBoxSummaryDto, InventoryBoxDto, InventoryMovementPageDto,
-    InventoryLabelPrintDto, BuyerNotificationDto, SalesPeriodDto, MergeOrdersRequest
+    InventoryLabelPrintDto, BuyerNotificationDto, SalesPeriodDto, MergeOrdersRequest,
+    OrderConsolidationDto, CreateOrderConsolidationRequest,
+    OrderReminderDto, SaveOrderReminderRequest, OrderPaymentReportDto,
+    DailyExchangeRateDto, BuyerHomeDto, BuyerOrdersResponse, ClientClaimCandidateDto
 } from '../models';
 
 @Injectable({ providedIn: 'root' })
@@ -80,6 +83,37 @@ export class ApiService {
         return this.http.post<OrderSummaryDto>(`${this.base}/orders/${targetOrderId}/merge`, request);
     }
 
+    getOrderConsolidationCandidates(page: number, pageSize: number, search = ''): Observable<PagedResult<OrderSummaryDto>> {
+        const params = new HttpParams()
+            .set('page', page.toString())
+            .set('pageSize', pageSize.toString())
+            .set('search', search);
+        return this.http.get<PagedResult<OrderSummaryDto>>(`${this.base}/orders/consolidations/candidates`, { params });
+    }
+
+    getOrderConsolidations(): Observable<OrderConsolidationDto[]> {
+        return this.http.get<OrderConsolidationDto[]>(`${this.base}/orders/consolidations`);
+    }
+
+    createOrderConsolidation(request: CreateOrderConsolidationRequest): Observable<OrderConsolidationDto> {
+        return this.http.post<OrderConsolidationDto>(`${this.base}/orders/consolidations`, request);
+    }
+
+    setOrderConsolidationCoordinates(
+        consolidationId: number,
+        latitude: number,
+        longitude: number,
+        address?: string,
+        deliveryInstructions?: string
+    ): Observable<void> {
+        return this.http.post<void>(`${this.base}/orders/consolidations/${consolidationId}/set-coordinates`, {
+            latitude,
+            longitude,
+            address,
+            deliveryInstructions
+        });
+    }
+
     getSalesPeriods(): Observable<SalesPeriodDto[]> {
         return this.http.get<SalesPeriodDto[]>(`${this.base}/salesperiods`);
     }
@@ -90,6 +124,61 @@ export class ApiService {
 
     getUnpaidOrders(): Observable<OrderSummaryDto[]> {
         return this.http.get<OrderSummaryDto[]>(`${this.base}/orders/unpaid`);
+    }
+
+    getUnpaidDeliveredOrders(): Observable<OrderSummaryDto[]> {
+        return this.http.get<OrderSummaryDto[]>(`${this.base}/orders/unpaid-delivered`);
+    }
+
+    getOpenOrdersForClient(clientId?: number, clientName?: string): Observable<OrderSummaryDto[]> {
+        let params = new HttpParams();
+        if (clientId != null) params = params.set('clientId', clientId.toString());
+        if (clientName) params = params.set('clientName', clientName);
+        return this.http.get<OrderSummaryDto[]>(`${this.base}/orders/open`, { params });
+    }
+
+    getOrderReminders(): Observable<OrderReminderDto[]> {
+        return this.http.get<OrderReminderDto[]>(`${this.base}/order-reminders`);
+    }
+
+    saveOrderReminder(orderId: number, request: SaveOrderReminderRequest): Observable<OrderReminderDto> {
+        return this.http.put<OrderReminderDto>(`${this.base}/orders/${orderId}/reminder`, request);
+    }
+
+    deleteOrderReminder(orderId: number): Observable<void> {
+        return this.http.delete<void>(`${this.base}/orders/${orderId}/reminder`);
+    }
+
+    getPendingPaymentReports(): Observable<OrderPaymentReportDto[]> {
+        return this.http.get<OrderPaymentReportDto[]>(`${this.base}/orders/payment-reports/pending`);
+    }
+
+    getOrderPaymentReports(orderId: number): Observable<OrderPaymentReportDto[]> {
+        return this.http.get<OrderPaymentReportDto[]>(`${this.base}/orders/${orderId}/payment-reports`);
+    }
+
+    confirmPaymentReport(reportId: number): Observable<any> {
+        return this.http.post(`${this.base}/orders/payment-reports/${reportId}/confirm`, {});
+    }
+
+    rejectPaymentReport(reportId: number, reason?: string): Observable<any> {
+        return this.http.post(`${this.base}/orders/payment-reports/${reportId}/reject`, { reason });
+    }
+
+    setOrderPackages(orderId: number, totalPackages: number | null, confirmed = true): Observable<OrderSummaryDto> {
+        return this.http.patch<OrderSummaryDto>(`${this.base}/orders/${orderId}/packages`, { totalPackages, confirmed });
+    }
+
+    deletePackage(orderId: number, packageId: string): Observable<OrderPackageDto[]> {
+        return this.http.delete<OrderPackageDto[]>(`${this.base}/orders/${orderId}/packages/${packageId}`);
+    }
+
+    getDailyExchangeRate(): Observable<DailyExchangeRateDto> {
+        return this.http.get<DailyExchangeRateDto>(`${this.base}/routes/exchange-rate`);
+    }
+
+    setDailyExchangeRate(exchangeRate: number): Observable<DailyExchangeRateDto> {
+        return this.http.post<DailyExchangeRateDto>(`${this.base}/routes/exchange-rate`, { exchangeRate });
     }
 
     getOrderStats(): Observable<OrderStatsDto> {
@@ -268,13 +357,25 @@ export class ApiService {
         return this.http.get<RouteDto>(`${this.base}/routes/${id}`);
     }
 
-    createRoute(orderIds: number[], force: boolean = false, tandaParticipantIds?: string[], preOptimized: boolean = false): Observable<CreateRouteResponse> {
-        return this.http.post<CreateRouteResponse>(`${this.base}/routes`, { orderIds, force, tandaParticipantIds, preOptimized });
+    createRoute(
+        orderIds: number[],
+        force: boolean = false,
+        tandaParticipantIds?: string[],
+        preOptimized: boolean = false,
+        orderedStopIds?: string[]
+    ): Observable<CreateRouteResponse> {
+        return this.http.post<CreateRouteResponse>(`${this.base}/routes`, {
+            orderIds,
+            force,
+            tandaParticipantIds,
+            preOptimized,
+            orderedStopIds
+        });
     }
 
-    previewRoute(orderIds: number[], tandaParticipantIds: string[], startLat?: number, startLng?: number): Observable<PreviewRouteResponse> {
+    previewRoute(orderIds: number[], tandaParticipantIds: string[], startLat?: number, startLng?: number, routeId?: number | null): Observable<PreviewRouteResponse> {
         return this.http.post<PreviewRouteResponse>(`${this.base}/routes/preview`, {
-            orderIds, tandaParticipantIds, startLat, startLng
+            orderIds, tandaParticipantIds, startLat, startLng, routeId
         });
     }
 
@@ -411,6 +512,67 @@ export class ApiService {
     }): Observable<{ status: string; statusDetail: string; amount: number; message: string; paymentId?: number }> {
         return this.http.post<{ status: string; statusDetail: string; amount: number; message: string; paymentId?: number }>(
             `${this.base}/pedido/${accessToken}/payment/card`, body);
+    }
+
+    publicReportPayment(accessToken: string, data: {
+        method: string;
+        amount?: number;
+        reference?: string;
+        notes?: string;
+        file?: File | null;
+    }): Observable<OrderPaymentReportDto> {
+        const fd = new FormData();
+        fd.append('method', data.method);
+        if (data.amount != null && data.amount > 0) fd.append('amount', String(data.amount));
+        if (data.reference?.trim()) fd.append('reference', data.reference.trim());
+        if (data.notes?.trim()) fd.append('notes', data.notes.trim());
+        if (data.file) fd.append('file', data.file);
+        return this.http.post<OrderPaymentReportDto>(`${this.base}/pedido/${accessToken}/payment/report`, fd);
+    }
+
+    publicSubmitRating(accessToken: string, body: { stars: number; reasons?: string[]; comment?: string }): Observable<any> {
+        return this.http.post(`${this.base}/pedido/${accessToken}/rating`, body);
+    }
+
+    publicGetOrderTeaser(accessToken: string): Observable<{
+        businessName: string;
+        businessLogoUrl?: string | null;
+        clientName: string;
+        total: number;
+        itemsCount: number;
+        status: string;
+        statusLabel: string;
+        scheduledDeliveryDate?: string | null;
+        isExpired: boolean;
+        clientPhone?: string | null;
+    }> {
+        return this.http.get<any>(`${this.base}/pedido/${accessToken}/teaser`);
+    }
+
+    // ── Portal de Compradora (multi-vendedora) ──
+    getBuyerHome(): Observable<BuyerHomeDto> {
+        return this.http.get<BuyerHomeDto>(`${this.base}/me/home`);
+    }
+
+    getBuyerOrders(filter: 'all' | 'open' | 'closed' = 'all', businessId?: number, page = 1, pageSize = 20): Observable<BuyerOrdersResponse> {
+        let params = new HttpParams()
+            .set('filter', filter)
+            .set('page', page.toString())
+            .set('pageSize', pageSize.toString());
+        if (businessId != null) params = params.set('businessId', businessId.toString());
+        return this.http.get<BuyerOrdersResponse>(`${this.base}/me/orders`, { params });
+    }
+
+    claimByOrderToken(accessToken: string): Observable<any> {
+        return this.http.post(`${this.base}/client-claims/by-order-token/${encodeURIComponent(accessToken)}`, {});
+    }
+
+    getClaimCandidates(): Observable<ClientClaimCandidateDto[]> {
+        return this.http.get<ClientClaimCandidateDto[]>(`${this.base}/client-claims/candidates`);
+    }
+
+    claimByPhone(clientId: number): Observable<any> {
+        return this.http.post(`${this.base}/client-claims/by-phone/${clientId}`, {});
     }
 
     publicTandaCardPayment(token: string, body: {

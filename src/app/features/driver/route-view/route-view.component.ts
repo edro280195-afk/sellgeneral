@@ -2,7 +2,6 @@ import { Component, OnInit, OnDestroy, signal, computed, ElementRef, ViewChild, 
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
-import { moveItemInArray } from '@angular/cdk/drag-drop';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { BackgroundGeolocationPlugin } from '@capacitor-community/background-geolocation';
 const BackgroundGeolocation = registerPlugin<BackgroundGeolocationPlugin>('BackgroundGeolocation');
@@ -171,8 +170,46 @@ export class RouteViewComponent implements OnInit, OnDestroy {
         if (!r) return;
         const newIndex = index + dir;
         if (newIndex < 0 || newIndex >= r.deliveries.length) return;
-        moveItemInArray(r.deliveries, index, newIndex);
-        r.deliveries.forEach((d: any, i: number) => d.sortOrder = i + 1);
+
+        const movingDelivery = r.deliveries[index];
+        const targetDelivery = r.deliveries[newIndex];
+        if (movingDelivery.consolidationId != null
+            && movingDelivery.consolidationId === targetDelivery.consolidationId) return;
+
+        const movingIds = new Set(r.deliveries
+            .filter(delivery => movingDelivery.consolidationId != null
+                ? delivery.consolidationId === movingDelivery.consolidationId
+                : delivery.deliveryId === movingDelivery.deliveryId)
+            .map(delivery => delivery.deliveryId));
+        const movedDeliveries = r.deliveries.filter(delivery => movingIds.has(delivery.deliveryId));
+        const remainingDeliveries = r.deliveries.filter(delivery => !movingIds.has(delivery.deliveryId));
+        const targetIds = new Set(remainingDeliveries
+            .filter(delivery => targetDelivery.consolidationId != null
+                ? delivery.consolidationId === targetDelivery.consolidationId
+                : delivery.deliveryId === targetDelivery.deliveryId)
+            .map(delivery => delivery.deliveryId));
+        const targetIndexes = remainingDeliveries
+            .map((delivery, deliveryIndex) => targetIds.has(delivery.deliveryId) ? deliveryIndex : -1)
+            .filter(deliveryIndex => deliveryIndex >= 0);
+        const insertionIndex = dir < 0
+            ? Math.min(...targetIndexes)
+            : Math.max(...targetIndexes) + 1;
+        remainingDeliveries.splice(insertionIndex, 0, ...movedDeliveries);
+
+        let stopNumber = 0;
+        let previousStopKey = '';
+        for (const delivery of remainingDeliveries) {
+            const stopKey = delivery.kind === 'Tanda'
+                ? `tanda:${delivery.tandaParticipantId}`
+                : delivery.consolidationId != null
+                    ? `bag:${delivery.consolidationId}`
+                    : `order:${delivery.orderId}`;
+            if (stopKey !== previousStopKey) stopNumber++;
+            delivery.sortOrder = stopNumber;
+            previousStopKey = stopKey;
+        }
+
+        r.deliveries = remainingDeliveries;
         this.route.set({ ...r });
     }
 

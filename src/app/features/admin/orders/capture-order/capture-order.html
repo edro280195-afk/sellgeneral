@@ -344,19 +344,57 @@
                     </div>
                 </div>
 
-                <div class="flex items-end gap-3 w-1/2">
-                    <div class="flex-1 relative">
-                        <label class="label-coquette">🎀 Tipo</label>
-                        <select class="input-coquette appearance-none" [(ngModel)]="manualType"
-                            [class.ring-2]="autoDetected()" [class.ring-purple-300]="autoDetected()"
-                            [class.bg-purple-50]="autoDetected()">
-                            <option value="" disabled>Selecciona...</option>
-                            <option value="Nueva">Nueva ✨</option>
-                            <option value="Frecuente">Frecuente 👑</option>
-                        </select>
-                        <span class="absolute right-3 top-[38px] text-pink-400 pointer-events-none text-xs">▼</span>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+                    <div class="flex items-end gap-3">
+                        <div class="flex-1 relative">
+                            <label class="label-coquette">🎀 Tipo</label>
+                            <select class="input-coquette appearance-none" [(ngModel)]="manualType"
+                                [class.ring-2]="autoDetected()" [class.ring-purple-300]="autoDetected()"
+                                [class.bg-purple-50]="autoDetected()">
+                                <option value="" disabled>Selecciona...</option>
+                                <option value="Nueva">Nueva ✨</option>
+                                <option value="Frecuente">Frecuente 👑</option>
+                            </select>
+                            <span class="absolute right-3 top-[38px] text-pink-400 pointer-events-none text-xs">▼</span>
+                        </div>
+                        @if (autoDetected()) { <span class="text-xs font-bold text-purple-600 mb-3 animate-pulse">¡Detectada!</span> }
                     </div>
-                    @if (autoDetected()) { <span class="text-xs font-bold text-purple-500 mb-3 animate-pulse">¡Detectada!</span> }
+
+                    <div>
+                        <label class="label-coquette">🛍️ Bolsas con QR (opcional)</label>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button type="button" class="px-2.5 py-2 rounded-xl text-xs font-bold border transition-all"
+                                [class.bg-pink-600]="manualTotalPackages() === null"
+                                [class.text-white]="manualTotalPackages() === null"
+                                [class.border-pink-600]="manualTotalPackages() === null"
+                                [class.bg-white]="manualTotalPackages() !== null"
+                                [class.border-pink-200]="manualTotalPackages() !== null"
+                                (click)="manualTotalPackages.set(null)">Después</button>
+                            <button type="button" class="px-2.5 py-2 rounded-xl text-xs font-bold border transition-all"
+                                [class.bg-purple-600]="manualTotalPackages() === 0"
+                                [class.text-white]="manualTotalPackages() === 0"
+                                [class.border-purple-600]="manualTotalPackages() === 0"
+                                [class.bg-white]="manualTotalPackages() !== 0"
+                                [class.border-pink-200]="manualTotalPackages() !== 0"
+                                (click)="manualTotalPackages.set(0)">Sin bolsas</button>
+                            @for (n of [1, 2, 3]; track n) {
+                            <button type="button" class="w-9 py-2 rounded-xl text-xs font-black border transition-all"
+                                [class.bg-pink-600]="manualTotalPackages() === n"
+                                [class.text-white]="manualTotalPackages() === n"
+                                [class.border-pink-600]="manualTotalPackages() === n"
+                                [class.bg-white]="manualTotalPackages() !== n"
+                                [class.border-pink-200]="manualTotalPackages() !== n"
+                                (click)="manualTotalPackages.set(n)">{{ n }}</button>
+                            }
+                            <button type="button" class="px-2.5 py-2 rounded-xl text-xs font-black border transition-all"
+                                [class.bg-pink-600]="(manualTotalPackages() ?? 0) >= 4"
+                                [class.text-white]="(manualTotalPackages() ?? 0) >= 4"
+                                [class.border-pink-600]="(manualTotalPackages() ?? 0) >= 4"
+                                [class.bg-white]="(manualTotalPackages() ?? 0) < 4"
+                                [class.border-pink-200]="(manualTotalPackages() ?? 0) < 4"
+                                (click)="bumpManualBags()">{{ (manualTotalPackages() ?? 0) >= 4 ? manualTotalPackages() + ' (+)' : '4+' }}</button>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -520,6 +558,35 @@
         {{ error() }}
     </div>
     }
+    @if (openOrderPrompt(); as prompt) {
+    <div class="fixed inset-0 z-[120] bg-pink-950/50 backdrop-blur-sm flex items-center justify-center p-4" (click)="cancelOrderPrompt()">
+        <div class="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-pink-200 space-y-4" (click)="$event.stopPropagation()">
+            <div>
+                <p class="text-xs font-black uppercase tracking-wider text-pink-600">Pedido abierto detectado</p>
+                <h3 class="text-lg font-black text-pink-900 mt-0.5">{{ prompt.clientName }} ya tiene {{ prompt.orders.length === 1 ? 'un pedido abierto' : prompt.orders.length + ' pedidos abiertos' }}</h3>
+                <p class="text-xs text-pink-700 mt-1">¿Quieres sumar estos artículos a un pedido existente o crear uno aparte?</p>
+            </div>
+            <div class="space-y-2 max-h-56 overflow-y-auto">
+                @for (ord of prompt.orders; track ord.id) {
+                <button type="button"
+                        class="w-full text-left p-3 rounded-2xl border-2 border-pink-100 hover:border-pink-400 hover:bg-pink-50 transition-all"
+                        (click)="chooseExistingOrder(ord.id)">
+                    <div class="flex items-center justify-between gap-2">
+                        <strong class="text-sm font-black text-pink-900">➕ Sumar al Pedido #{{ ord.orderNumber || ord.id }}</strong>
+                        <span class="text-sm font-black text-pink-700">{{ ord.total | currency:'MXN':'symbol-narrow' }}</span>
+                    </div>
+                    <p class="text-xs text-pink-600 mt-0.5">{{ ord.itemsCount }} arts · {{ ord.status }} · Resta {{ ord.balanceDue | currency:'MXN':'symbol-narrow' }}</p>
+                </button>
+                }
+            </div>
+            <div class="flex flex-col gap-2 pt-1">
+                <button type="button" class="btn-coquette btn-pink w-full py-3 text-xs font-black" (click)="chooseNewOrder()">✨ Crear un pedido aparte</button>
+                <button type="button" class="text-xs font-bold text-pink-700 py-1.5" (click)="cancelOrderPrompt()">Cancelar</button>
+            </div>
+        </div>
+    </div>
+    }
+
     @if (shareRequest(); as request) {
     <app-message-share-dialog
         [title]="request.title"

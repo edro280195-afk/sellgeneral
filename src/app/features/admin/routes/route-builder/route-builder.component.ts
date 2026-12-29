@@ -5,7 +5,7 @@ import { Router, ActivatedRoute } from '@angular/router';
 import { GoogleMap, MapMarker, MapPolyline } from '@angular/google-maps';
 import { ApiService } from '../../../../core/services/api.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { OrderSummaryDto, AvailableTandaDto, PreviewRouteResponse, PreviewStopDto, RouteDto, RouteDeliveryDto } from '../../../../core/models';
+import { OrderSummaryDto, OrderConsolidationDto, AvailableTandaDto, PreviewRouteResponse, PreviewStopDto, RouteDto, RouteDeliveryDto } from '../../../../core/models';
 import { getEffectiveDeliveryAddress } from '../../../../core/utils/address.util';
 import { AddressEditorV2Component } from '../../clients/address-editor-v2/address-editor-v2.component';
 import { Subject } from 'rxjs';
@@ -28,6 +28,11 @@ interface CandidateRow {
     deliveryInstructions?: string;
     hasCoords: boolean;
     packageCount?: number;
+    consolidationId?: number;
+    orderIds?: number[];
+    orderCount?: number;
+    total?: number;
+    balanceDue?: number;
     isTandaPending: boolean;
     tandaName?: string;
     tandaWeek?: number;
@@ -301,6 +306,9 @@ declare const google: any;
                                     @if (row.kind === 'Tanda') {
                                         <span class="px-1 py-0.5 bg-fuchsia-100 text-fuchsia-700 text-[9px] font-black rounded uppercase">Tanda</span>
                                     }
+                                    @if (row.consolidationId != null) {
+                                        <span class="px-1 py-0.5 bg-violet-100 text-violet-700 text-[9px] font-black rounded uppercase">Bolsa · {{ row.orderCount }} pedidos</span>
+                                    }
                                     @if (!row.hasCoords) {
                                         <span class="px-1 py-0.5 bg-amber-100 text-amber-700 text-[9px] font-black rounded uppercase">Sin dir</span>
                                     }
@@ -325,7 +333,7 @@ declare const google: any;
                                     📍
                                 </button>
                             }
-                            @if (row.kind === 'Order') {
+                            @if (row.kind === 'Order' && row.consolidationId == null) {
                                 <button (click)="openPackageAdder(row, $event)"
                                         class="px-2 h-7 rounded-xl bg-violet-50 text-violet-600 hover:bg-violet-100 text-[10px] font-black transition-all shrink-0"
                                         [title]="(row.packageCount ?? 0) > 0 ? 'Agregar bolsas a este pedido' : 'Crear bolsas para este pedido'">
@@ -516,6 +524,9 @@ declare const google: any;
                                     @if (stop.kind === 'Tanda') {
                                         <span class="px-1 py-0.5 bg-fuchsia-100 text-fuchsia-700 text-[9px] font-black rounded uppercase">Tanda</span>
                                     }
+                                    @if (stop.consolidationId != null) {
+                                        <span class="px-1 py-0.5 bg-violet-100 text-violet-700 text-[9px] font-black rounded uppercase">Bolsa · {{ stop.consolidationOrderIds?.length ?? 0 }} pedidos</span>
+                                    }
                                     @if (!stop.hasCoords) {
                                         <span class="px-1 py-0.5 bg-amber-100 text-amber-700 text-[9px] font-black rounded uppercase">Sin coords</span>
                                     }
@@ -579,6 +590,7 @@ export class RouteBuilderComponent implements OnInit {
     loadingRoute = signal(false);
 
     pendingOrders = signal<OrderSummaryDto[]>([]);
+    consolidations = signal<OrderConsolidationDto[]>([]);
     availableTandas = signal<AvailableTandaDto[]>([]);
     loading = signal(true);
 
@@ -678,23 +690,81 @@ export class RouteBuilderComponent implements OnInit {
     private mapsPollTimer?: any;
 
     candidates = computed<CandidateRow[]>(() => {
-        const orderRows: CandidateRow[] = this.pendingOrders().map(o => ({
-            key: `order:${o.id}`,
-            kind: 'Order' as const,
-            rawId: o.id,
-            clientId: o.clientId,
-            clientName: o.clientName,
-            phone: o.clientPhone,
-            address: getEffectiveDeliveryAddress(o.clientAddress, o.alternativeAddress),
-            clientAddress: o.clientAddress,
-            latitude: o.clientLatitude,
-            longitude: o.clientLongitude,
-            deliveryInstructions: o.deliveryInstructions,
-            hasCoords: this.orderHasCoords(o),
-            packageCount: (o as any).packageCount ?? 0,
+        const pendingById = new Map<number, OrderSummaryDto>(
+            this.pendingOrders().map(order => [order.id, order] as const)
+        );
+        const groupedOrderIds = new Set<number>();
+        const consolidatedRows: CandidateRow[] = [];
 
-            isTandaPending: false
-        }));
+        for (const consolidation of this.consolidations()) {
+            const memberIds = consolidation.orders.map(member => member.orderId);
+            memberIds.forEach(id => groupedOrderIds.add(id));
+            const members = memberIds
+                .map(id => pendingById.get(id))
+                .filter((order): order is OrderSummaryDto => order !== undefined);
+            const missingMembers = consolidation.orders.filter(member => !pendingById.has(member.orderId));
+            const currentRouteId = this.editRouteId();
+            const missingMembersAreClosedOnCurrentRoute = currentRouteId != null
+                && missingMembers.length > 0
+                && missingMembers.every(member => member.order.deliveryRouteId === currentRouteId
+                    && (member.order.status === 'Delivered'
+                        || member.order.status === 'NotDelivered'
+                        || member.order.status === 'Canceled'));
+            if ((missingMembers.length > 0 && !missingMembersAreClosedOnCurrentRoute)
+                || members.length === 0
+                || (members.length < 2 && currentRouteId == null)) continue;
+
+            const primary = consolidation.orders.find(member => member.orderId === consolidation.primaryOrderId)?.order
+                ?? members[0];
+            const hasPackagesForEveryOrder = members.every(order => (order.packageCount ?? 0) > 0);
+            consolidatedRows.push({
+                key: `bag:${consolidation.id}`,
+                kind: 'Order' as const,
+                rawId: primary.id,
+                clientId: consolidation.primaryClientId,
+                clientName: `${consolidation.primaryClientName} · bolsa`,
+                phone: primary.clientPhone,
+                address: consolidation.primaryAddress,
+                clientAddress: consolidation.primaryAddress,
+                latitude: consolidation.primaryLatitude,
+                longitude: consolidation.primaryLongitude,
+                deliveryInstructions: consolidation.deliveryInstructions ?? undefined,
+                hasCoords: consolidation.primaryLatitude != null && consolidation.primaryLongitude != null,
+                packageCount: hasPackagesForEveryOrder
+                    ? members.reduce((count, order) => count + (order.packageCount ?? 0), 0)
+                    : 0,
+                consolidationId: consolidation.id,
+                orderIds: members.map(member => member.id),
+                orderCount: members.length,
+                total: consolidation.total,
+                balanceDue: consolidation.balanceDue,
+                isTandaPending: false
+            });
+        }
+
+        const orderRows: CandidateRow[] = this.pendingOrders()
+            .filter(order => !groupedOrderIds.has(order.id))
+            .map(order => ({
+                key: `order:${order.id}`,
+                kind: 'Order' as const,
+                rawId: order.id,
+                clientId: order.clientId,
+                clientName: order.clientName,
+                phone: order.clientPhone,
+                address: getEffectiveDeliveryAddress(order.clientAddress, order.alternativeAddress),
+                clientAddress: order.clientAddress,
+                latitude: order.clientLatitude,
+                longitude: order.clientLongitude,
+                deliveryInstructions: order.deliveryInstructions,
+                hasCoords: this.orderHasCoords(order),
+                packageCount: order.packageCount ?? 0,
+                orderIds: [order.id],
+                orderCount: 1,
+                total: order.total,
+                balanceDue: order.balanceDue,
+                isTandaPending: false
+            }));
+        const orderCandidateRows = [...orderRows, ...consolidatedRows];
         const tandaRows: CandidateRow[] = this.availableTandas().map(t => ({
             key: `tanda:${t.tandaParticipantId}`,
             kind: 'Tanda' as const,
@@ -712,7 +782,7 @@ export class RouteBuilderComponent implements OnInit {
             tandaName: t.tandaName,
             tandaWeek: t.week
         }));
-        return [...orderRows, ...tandaRows];
+        return [...orderCandidateRows, ...tandaRows];
     });
 
     visibleCandidates = computed(() => {
@@ -865,6 +935,8 @@ export class RouteBuilderComponent implements OnInit {
                     if (d.status === 'Delivered' || d.status === 'NotDelivered') continue;
                     if (d.kind === 'Tanda' && d.tandaParticipantId) {
                         preSelected.add(`tanda:${d.tandaParticipantId}`);
+                    } else if (d.consolidationId != null) {
+                        preSelected.add(`bag:${d.consolidationId}`);
                     } else if (d.orderId != null) {
                         preSelected.add(`order:${d.orderId}`);
                     }
@@ -913,7 +985,8 @@ export class RouteBuilderComponent implements OnInit {
     }
 
     keyOf(stop: PreviewStopDto): string {
-        return stop.kind === 'Tanda' ? `tanda:${stop.tandaParticipantId}` : `order:${stop.orderId}`;
+        if (stop.kind === 'Tanda') return `tanda:${stop.tandaParticipantId}`;
+        return stop.consolidationId != null ? `bag:${stop.consolidationId}` : `order:${stop.orderId}`;
     }
 
     markerOptionsFor(stop: PreviewStopDto): google.maps.MarkerOptions {
@@ -971,15 +1044,15 @@ export class RouteBuilderComponent implements OnInit {
 
     loadCandidates(): void {
         this.loading.set(true);
-        let ordersLoaded = false, tandasLoaded = false;
-        const done = () => { if (ordersLoaded && tandasLoaded) this.loading.set(false); };
+        let ordersLoaded = false, tandasLoaded = false, consolidationsLoaded = false;
+        const done = () => { if (ordersLoaded && tandasLoaded && consolidationsLoaded) this.loading.set(false); };
         const editId = this.route.snapshot.paramMap.get('id');
         const currentRouteId = editId ? parseInt(editId, 10) : null;
 
         this.api.getOrders().subscribe({
             next: (items: OrderSummaryDto[]) => {
                 const eligible = (items ?? []).filter(o =>
-                    o.status !== 'Canceled' && o.status !== 'Delivered'
+                    o.status !== 'Canceled' && o.status !== 'Delivered' && o.status !== 'NotDelivered'
                     && o.orderType !== 'PickUp'
                     // In edit mode, allow orders that belong to this route (they have deliveryRouteId = currentRouteId)
                     && (currentRouteId != null
@@ -991,6 +1064,15 @@ export class RouteBuilderComponent implements OnInit {
                 done();
             },
             error: () => { ordersLoaded = true; done(); }
+        });
+
+        this.api.getOrderConsolidations().subscribe({
+            next: items => {
+                this.consolidations.set(items ?? []);
+                consolidationsLoaded = true;
+                done();
+            },
+            error: () => { consolidationsLoaded = true; done(); }
         });
 
         this.api.getAvailableTandas().subscribe({
@@ -1251,11 +1333,12 @@ export class RouteBuilderComponent implements OnInit {
     }
 
     refreshPreview(): void {
-        const orderIds: number[] = [];
+        const orderIds = this.selectedRows()
+            .filter(row => row.kind === 'Order')
+            .flatMap(row => row.orderIds ?? [Number(row.rawId)]);
         const tandaIds: string[] = [];
-        for (const key of this.selected()) {
-            if (key.startsWith('order:')) orderIds.push(Number(key.substring(6)));
-            else if (key.startsWith('tanda:')) tandaIds.push(key.substring(6));
+        for (const row of this.selectedRows()) {
+            if (row.kind === 'Tanda') tandaIds.push(String(row.rawId));
         }
 
         if (orderIds.length === 0 && tandaIds.length === 0) {
@@ -1265,7 +1348,7 @@ export class RouteBuilderComponent implements OnInit {
 
         this.loadingPreview.set(true);
         const depot = this.depotPosition() ?? { lat: 27.4861, lng: -99.5069 };
-        this.api.previewRoute(orderIds, tandaIds, depot.lat, depot.lng).subscribe({
+        this.api.previewRoute(orderIds, tandaIds, depot.lat, depot.lng, this.editRouteId()).subscribe({
             next: (res) => {
                 this.preview.set(res);
                 this.loadingPreview.set(false);
@@ -1279,9 +1362,15 @@ export class RouteBuilderComponent implements OnInit {
 
     autoGeocodeSelected(): void {
         const clientIds = this.selectedWithoutCoords()
+            .filter(row => row.consolidationId == null)
             .map(r => r.clientId)
             .filter((id): id is number => id != null);
-        if (clientIds.length === 0) return;
+        if (clientIds.length === 0) {
+            if (this.selectedWithoutCoords().some(row => row.consolidationId != null)) {
+                this.toast.error('Marca en el mapa el domicilio elegido para esta bolsa.');
+            }
+            return;
+        }
 
         this.geocodingNow.set(true);
         this.api.bulkGeocodeClients(clientIds).subscribe({
@@ -1322,9 +1411,15 @@ export class RouteBuilderComponent implements OnInit {
         const stops = this.preview()?.stops ?? [];
         const orderIds: number[] = [];
         const tandaIds: string[] = [];
+        const orderedStopIds: string[] = [];
         for (const s of stops) {
-            if (s.kind === 'Order' && s.orderId != null) orderIds.push(s.orderId);
-            else if (s.kind === 'Tanda' && s.tandaParticipantId) tandaIds.push(s.tandaParticipantId);
+            if (s.kind === 'Order' && s.orderId != null) {
+                orderIds.push(...(s.consolidationOrderIds ?? [s.orderId]));
+                orderedStopIds.push(s.consolidationId != null ? `bag:${s.consolidationId}` : `order:${s.orderId}`);
+            } else if (s.kind === 'Tanda' && s.tandaParticipantId) {
+                tandaIds.push(s.tandaParticipantId);
+                orderedStopIds.push(`tanda:${s.tandaParticipantId}`);
+            }
         }
 
         this.saving.set(true);
@@ -1349,7 +1444,7 @@ export class RouteBuilderComponent implements OnInit {
             });
         } else {
             // New route
-            this.api.createRoute(orderIds, false, tandaIds, true).subscribe({
+            this.api.createRoute(orderIds, false, tandaIds, true, orderedStopIds).subscribe({
                 next: (res) => {
                     this.saving.set(false);
                     if (res.skipped && res.skipped.length > 0) {
@@ -1436,13 +1531,20 @@ export class RouteBuilderComponent implements OnInit {
     onAddressConfirmed(result: { address: string; lat: number; lng: number; deliveryInstructions: string }): void {
         const row = this.pickingAddressFor();
         if (!row || !row.clientId) { this.pickingAddressFor.set(null); return; }
-        this.api.setClientCoordinates(
-            row.clientId,
-            result.lat,
-            result.lng,
-            result.address,
-            result.deliveryInstructions
-        ).subscribe({
+        const saveCoordinates = row.consolidationId != null
+            ? this.api.setOrderConsolidationCoordinates(
+                row.consolidationId,
+                result.lat,
+                result.lng,
+                result.address,
+                result.deliveryInstructions)
+            : this.api.setClientCoordinates(
+                row.clientId,
+                result.lat,
+                result.lng,
+                result.address,
+                result.deliveryInstructions);
+        saveCoordinates.subscribe({
             next: () => {
                 this.toast.success(`📍 Dirección guardada para ${row.clientName}`);
                 this.pickingAddressFor.set(null);

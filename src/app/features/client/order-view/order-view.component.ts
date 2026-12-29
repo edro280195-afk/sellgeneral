@@ -1,14 +1,15 @@
 import { Component, OnInit, OnDestroy, signal, computed, AfterViewInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../../core/services/api.service';
 import { SignalRService } from '../../../core/services/signalr.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { PushNotificationService } from '../../../core/services/push-notification.service';
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { PwaInstallService } from '../../../core/services/pwa-install.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
-import { OrderSummaryDto, OrderStatus, ORDER_STATUS_LABELS, ORDER_STATUS_EMOJI } from '../../../core/models';
+import { ORDER_STATUS_LABELS, ORDER_STATUS_EMOJI, PublicPayoutAccountDto, OrderPaymentReportDto } from '../../../core/models';
 import { environment } from '../../../../environments/environment';
 import confetti from 'canvas-confetti';
 import gsap from 'gsap';
@@ -20,7 +21,7 @@ const API_BASE = environment.apiUrl.replace(/\/api\/?$/, '');
 @Component({
   selector: 'app-order-view',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink],
   template: `
     <div class="relative min-h-[100dvh] min-w-0 overflow-hidden bg-gradient-to-b from-pink-50 via-rose-50 to-purple-50 pb-24 font-sans text-stone-800">
          
@@ -87,7 +88,11 @@ const API_BASE = environment.apiUrl.replace(/\/api\/?$/, '');
           <div class="flex flex-col items-center justify-center min-h-[60vh] text-center animate-fade-in">
             <span class="text-6xl mb-4 drop-shadow-md">⏰</span>
             <h2 class="text-2xl font-black text-pink-900 mb-2 font-display">Enlace expirado</h2>
-            <p class="text-pink-600 px-4">Este enlace ya no está disponible. Contacta a tu vendedora para más información 💕</p>
+            <p class="text-pink-600 px-4 mb-6">Este enlace ya no está disponible de forma pública. Si ya tienes cuenta en Neni's App, entra a Mis Compras para consultar tu historial 💕</p>
+            <a routerLink="/mis-compras"
+               class="inline-flex items-center justify-center min-h-11 px-6 py-3 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 text-white font-black text-sm shadow-lg">
+              🛍️ Ver todas mis compras en Neni's App
+            </a>
           </div>
         }
 
@@ -102,47 +107,121 @@ const API_BASE = environment.apiUrl.replace(/\/api\/?$/, '');
         @if (order(); as o) {
           
           <!-- Header -->
-          <div id="view-header" class="text-center mb-8 animate-slide-down relative">
-            <div class="text-5xl mb-2 animate-wiggle inline-block drop-shadow-[0_0_15px_rgba(244,114,182,0.5)]">🎀</div>
+          <div id="view-header" class="text-center mb-6 animate-slide-down relative">
+            <!-- Store Identity Pill -->
+            <div class="inline-flex items-center gap-2.5 bg-white/90 backdrop-blur-md border border-pink-200/80 rounded-full pl-2 pr-4 py-1.5 shadow-sm mb-4">
+              @if (o.businessLogoUrl) {
+                <img [src]="resolveImageUrl(o.businessLogoUrl)" [alt]="storeName()" class="w-8 h-8 rounded-full object-cover border border-pink-100" />
+              } @else {
+                <div class="w-8 h-8 rounded-full bg-gradient-to-br from-pink-500 to-rose-500 text-white font-black text-sm flex items-center justify-center">
+                  {{ storeName().charAt(0).toUpperCase() }}
+                </div>
+              }
+              <div class="text-left leading-tight">
+                <span class="block text-xs font-black text-pink-950">{{ storeName() }}</span>
+                <span class="block text-[10px] font-bold text-pink-500">Pedido #{{ o.orderId || '' }} · {{ orderStatusBadge(o.status) }}</span>
+              </div>
+            </div>
+
             <h1 class="text-2xl sm:text-3xl font-black text-pink-600 tracking-tight font-display drop-shadow-sm">
               {{ greeting() }}, {{ o.clientName }}! 💖
             </h1>
-            <p class="text-rose-500 font-medium mt-1">
+            <p class="text-rose-600/85 font-medium text-sm mt-1">
               @if (o.status === 'Delivered') {
-                ¡Abre tu regalito, esperamos que te encante! 🌸
+                ¡Esperamos que te encante tu pedido! 🌸
               } @else if (o.status === 'NotDelivered') {
                 Hubo un pequeñito problema con tu entrega 💌
               } @else {
-                Aquí está el detalle de tu compra ✨
+                Aquí tienes el resumen, pagos y seguimiento de tu compra ✨
               }
             </p>
             
-            @if (o.scheduledDeliveryDate) {
-              <div class="mt-4 bg-white/60 backdrop-blur-sm border border-pink-200 rounded-2xl px-4 py-3 inline-block animate-fade-in-up">
+            @if (o.scheduledDeliveryDate || o.deliveryTime) {
+              <div class="mt-4 bg-white/80 backdrop-blur-sm border border-pink-200 rounded-2xl px-4 py-3 inline-block animate-fade-in-up shadow-sm">
                 <p class="text-[9px] font-black text-pink-500 uppercase tracking-[0.2em] mb-1">📅 Entrega Programada</p>
-                <p class="text-base font-black text-pink-900">{{ o.scheduledDeliveryDate | date:"EEEE d 'de' MMMM" }}</p>
+                @if (o.scheduledDeliveryDate) {
+                  <p class="text-base font-black text-pink-950 capitalize">{{ o.scheduledDeliveryDate | date:"EEEE d 'de' MMMM" }}</p>
+                }
+                @if (o.deliveryTime) {
+                  <p class="text-xs font-bold text-rose-600 mt-0.5">⏰ Horario: {{ o.deliveryTime }}</p>
+                }
               </div>
             }
             
-            <!-- RegiPuntos (Gamification) -->
-            <div class="mt-4 inline-flex items-center gap-1.5 bg-gradient-to-r from-violet-100 to-pink-100 px-4 py-1.5 rounded-full border border-pink-200 shadow-sm animate-fade-in-up" title="Puntos acumulados por tus compras">
-              <span class="text-lg animate-pulse-slow">💎</span>
-              <span class="text-xs font-black text-transparent bg-clip-text bg-gradient-to-r from-violet-600 to-pink-600 uppercase tracking-widest">{{ regiPuntos() }} RegiPuntos</span>
+            <!-- Puntos + Quick Notification Trigger -->
+            <div class="mt-3 flex flex-wrap items-center justify-center gap-2 animate-fade-in-up">
+              <div class="inline-flex items-center gap-1.5 bg-gradient-to-r from-violet-100 to-pink-100 px-4 py-1.5 rounded-full border border-pink-200 shadow-sm" title="Puntos acumulados en esta tienda">
+                <span class="text-base animate-pulse-slow">💎</span>
+                <span class="text-xs font-black text-transparent bg-clip-text bg-gradient-to-r from-violet-600 to-pink-600 uppercase tracking-wider">{{ regiPuntos() }} Puntos</span>
+              </div>
+
+              @if (pushState() === 'prompt' || pushState() === 'ios-needs-pwa') {
+                <button type="button" (click)="scrollToSection('notifications-card')"
+                        class="inline-flex items-center gap-1.5 bg-white/90 hover:bg-white text-pink-700 px-3.5 py-1.5 rounded-full border border-pink-300 text-xs font-black shadow-sm transition active:scale-95">
+                  🔔 Activar avisos
+                </button>
+              } @else if (pushState() === 'active') {
+                <span class="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 px-3 py-1.5 rounded-full border border-emerald-200 text-xs font-black">
+                  🔔 Avisos activos
+                </span>
+              }
             </div>
           </div>
 
+          <!-- Live Payment Validation Banners -->
+          @if (pendingPaymentReport(); as pr) {
+            <div class="mb-4 rounded-3xl border-2 border-amber-300 bg-amber-50/95 p-4 shadow-sm animate-fade-in">
+              <div class="flex items-start gap-3">
+                <span class="text-2xl leading-none">⏳</span>
+                <div class="min-w-0 flex-1">
+                  <p class="text-xs font-black uppercase tracking-wider text-amber-800">Pago reportado en validación</p>
+                  <p class="text-sm font-bold text-amber-950 mt-0.5">
+                    Reportaste {{ pr.amount | currency:'MXN':'symbol-narrow' }} ({{ pr.method }})
+                  </p>
+                  <p class="text-xs text-amber-800/90 mt-1">
+                    En cuanto {{ storeName() }} confirme de recibido, tu saldo se actualizará aquí y te avisaremos ✨
+                  </p>
+                </div>
+              </div>
+            </div>
+          } @else if (rejectedPaymentReport(); as rr) {
+            <div class="mb-4 rounded-3xl border-2 border-rose-300 bg-rose-50/95 p-4 shadow-sm animate-fade-in">
+              <div class="flex items-start gap-3">
+                <span class="text-2xl leading-none">⚠️</span>
+                <div class="min-w-0 flex-1">
+                  <p class="text-xs font-black uppercase tracking-wider text-rose-800">No pudimos validar tu último comprobante</p>
+                  @if (rr.rejectionReason) {
+                    <p class="text-sm font-bold text-rose-950 mt-0.5">"{{ rr.rejectionReason }}"</p>
+                  }
+                  <button type="button" (click)="openReportPaymentFlow()"
+                          class="mt-2 inline-flex items-center min-h-10 px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-black">
+                    Volver a reportar pago →
+                  </button>
+                </div>
+              </div>
+            </div>
+          } @else if (o.balanceDue <= 0 && (o.amountPaid > 0 || totalAbonado() > 0)) {
+            <div class="mb-4 rounded-3xl border-2 border-emerald-200 bg-emerald-50/95 px-4 py-3 shadow-sm flex items-center gap-3 animate-fade-in">
+              <span class="text-2xl">✅</span>
+              <div>
+                <p class="text-sm font-black text-emerald-800">¡Pedido liquidado! Gracias por tu compra 💕</p>
+                <p class="text-xs text-emerald-700/85">Total pagado: {{ (o.amountPaid || totalAbonado()) | currency:'MXN':'symbol-narrow' }}</p>
+              </div>
+            </div>
+          }
+
           <!-- Smart Dashboard Top Bar (Sticky) -->
           <div id="balance-summary" class="sticky top-2 z-30 px-2 -mx-2 mb-6" [style.opacity]="isUnboxed() ? 1 : 0">
-            <div class="bg-white/95 backdrop-blur-2xl rounded-3xl p-3 shadow-md border border-pink-100 flex items-center justify-between">
+            <div class="bg-white/95 backdrop-blur-2xl rounded-3xl p-3 shadow-md border border-pink-100 flex items-center justify-between gap-2">
               <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-2xl bg-pink-100 flex items-center justify-center text-xl">💰</div>
+                <div class="w-10 h-10 rounded-2xl bg-pink-100 flex items-center justify-center text-xl">{{ o.balanceDue > 0 ? '💰' : '✅' }}</div>
                 <div>
-                  <p class="text-[9px] text-pink-500 font-black uppercase tracking-widest leading-none mb-1">Balance</p>
-                  <p class="text-xl font-black font-display text-pink-900 leading-none Irish Grover">{{ o.balanceDue | currency:'MXN':'symbol-narrow' }}</p>
+                  <p class="text-[9px] text-pink-500 font-black uppercase tracking-widest leading-none mb-1">{{ o.balanceDue > 0 ? 'Saldo pendiente' : 'Pedido pagado' }}</p>
+                  <p class="text-xl font-black font-display text-pink-900 leading-none">{{ o.balanceDue | currency:'MXN':'symbol-narrow' }}</p>
                 </div>
               </div>
               @if (activeTab() !== 'payment' && (o.balanceDue > 0)) {
-                <button (click)="activeTab.set('payment')" class="bg-pink-500 text-white text-[10px] font-black px-4 py-2 rounded-xl shadow-lg">Pagar ✨</button>
+                <button type="button" (click)="activeTab.set('payment')" class="min-h-11 bg-gradient-to-r from-pink-500 to-rose-500 text-white text-xs font-black px-4 py-2 rounded-xl shadow-lg active:scale-95 transition">Pagar ✨</button>
               }
             </div>
           </div>
@@ -293,6 +372,61 @@ const API_BASE = environment.apiUrl.replace(/\/api\/?$/, '');
                       <p class="text-xs text-pink-400 font-medium">✍️ No se capturó firma en la entrega</p>
                     </div>
                   }
+
+                  <!-- Calificación de entrega -->
+                  <div class="bg-white/95 rounded-[2.2rem] p-6 border border-pink-200 shadow-sm">
+                    @if (o.rating; as rt) {
+                      <div class="text-center">
+                        <p class="text-[10px] font-black text-pink-500 uppercase tracking-[0.2em] mb-1">⭐ Tu calificación</p>
+                        <div class="text-2xl tracking-widest mb-1">{{ '⭐'.repeat(rt.stars || 5) }}</div>
+                        @if (rt.reasons?.length) {
+                          <div class="flex flex-wrap justify-center gap-1.5 my-2">
+                            @for (r of rt.reasons; track r) {
+                              <span class="px-2.5 py-1 rounded-full bg-pink-50 text-pink-700 text-xs font-bold border border-pink-200">{{ r }}</span>
+                            }
+                          </div>
+                        }
+                        @if (rt.comment) {
+                          <p class="text-xs text-pink-900/80 italic mt-1">"{{ rt.comment }}"</p>
+                        }
+                        <p class="text-[11px] font-bold text-emerald-700 mt-2">¡Gracias por calificar a {{ storeName() }}! 💖</p>
+                      </div>
+                    } @else {
+                      <h4 class="text-center text-sm font-black text-pink-950 mb-1">¿Qué tal estuvo tu entrega? ⭐</h4>
+                      <p class="text-center text-xs text-pink-700/75 mb-3">Tu opinión ayuda muchísimo a {{ storeName() }}</p>
+
+                      <div class="flex justify-center gap-2 mb-4">
+                        @for (s of [1, 2, 3, 4, 5]; track s) {
+                          <button type="button" (click)="ratingStars.set(s)"
+                                  class="w-11 h-11 rounded-2xl text-2xl transition active:scale-90 border"
+                                  [ngClass]="ratingStars() >= s ? 'bg-amber-50 border-amber-300 scale-105' : 'bg-pink-50/40 border-pink-100 opacity-50'"
+                                  [attr.aria-label]="s + ' estrellas'">
+                            ⭐
+                          </button>
+                        }
+                      </div>
+
+                      <div class="flex flex-wrap justify-center gap-1.5 mb-3">
+                        @for (chip of ratingReasonOptions; track chip) {
+                          <button type="button" (click)="toggleRatingReason(chip)"
+                                  class="min-h-9 px-3 py-1.5 rounded-full text-xs font-bold border transition"
+                                  [ngClass]="ratingReasons().includes(chip) ? 'bg-pink-500 text-white border-pink-500' : 'bg-white text-pink-800 border-pink-200'">
+                            {{ chip }}
+                          </button>
+                        }
+                      </div>
+
+                      <textarea [(ngModel)]="ratingComment" rows="2" maxlength="500" style="font-size:16px"
+                                placeholder="Cuéntanos algo opcional..."
+                                class="w-full rounded-2xl border border-pink-200 bg-pink-50/40 p-3 text-sm focus:outline-none focus:border-pink-400 mb-3"></textarea>
+
+                      <button type="button" [disabled]="submittingRating() || ratingStars() === 0"
+                              (click)="submitRating()"
+                              class="w-full min-h-12 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 text-white font-black text-xs uppercase tracking-wider shadow-md disabled:opacity-50">
+                        {{ submittingRating() ? 'Enviando...' : 'Enviar calificación ✨' }}
+                      </button>
+                    }
+                  </div>
                 </div>
               }
 
@@ -346,11 +480,21 @@ const API_BASE = environment.apiUrl.replace(/\/api\/?$/, '');
             <!-- ════════════ TAB: PAGAR ════════════ -->
             <div class="animate-fade-in-up space-y-6">
               
-              <!-- Financial Summary (Small Inline) -->
-              <div class="bg-white/90 rounded-[2.5rem] p-8 border border-pink-100/50 shadow-sm text-center">
-                <div class="flex justify-between items-end mb-2 max-w-[200px] mx-auto">
-                    <span class="font-black text-pink-950 uppercase text-[10px] tracking-widest">Saldo Restante</span>
-                    <span class="text-4xl font-black text-pink-600 font-display leading-none">{{ o.balanceDue | currency:'MXN':'symbol-narrow' }}</span>
+              <!-- Financial Summary -->
+              <div class="bg-white/95 rounded-[2.2rem] p-6 border border-pink-100 shadow-sm">
+                <div class="grid grid-cols-3 gap-2 text-center">
+                  <div class="rounded-2xl bg-pink-50/60 p-3">
+                    <span class="block text-[10px] font-black uppercase tracking-wider text-pink-500">Total</span>
+                    <span class="block text-sm font-black text-pink-950 mt-0.5">{{ o.total | currency:'MXN':'symbol-narrow' }}</span>
+                  </div>
+                  <div class="rounded-2xl bg-emerald-50/70 p-3">
+                    <span class="block text-[10px] font-black uppercase tracking-wider text-emerald-600">Abonado</span>
+                    <span class="block text-sm font-black text-emerald-800 mt-0.5">{{ (o.amountPaid || totalAbonado()) | currency:'MXN':'symbol-narrow' }}</span>
+                  </div>
+                  <div class="rounded-2xl bg-rose-50/90 p-3 border border-pink-200">
+                    <span class="block text-[10px] font-black uppercase tracking-wider text-rose-600">Restante</span>
+                    <span class="block text-base font-black text-pink-600 mt-0.5">{{ o.balanceDue | currency:'MXN':'symbol-narrow' }}</span>
+                  </div>
                 </div>
               </div>
 
@@ -360,18 +504,18 @@ const API_BASE = environment.apiUrl.replace(/\/api\/?$/, '');
                 <p class="text-center text-xs text-pink-700/70 font-medium mb-4">Elige cómo quieres pagar tu saldo restante</p>
 
                 <!-- Custom Tabs -->
-                <div class="grid grid-cols-2 gap-1 p-1 bg-white/50 backdrop-blur-md rounded-2xl mb-4 border border-white">
-                  <button class="py-2 text-xs font-bold rounded-xl transition-all"
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-1 p-1 bg-white/50 backdrop-blur-md rounded-2xl mb-4 border border-white">
+                  <button type="button" class="min-h-11 px-2 py-2 text-xs font-bold rounded-xl transition-all"
+                          [attr.aria-pressed]="paymentTab() === 'cash'"
                           [ngClass]="paymentTab() === 'cash' ? 'bg-white text-pink-600 shadow-sm' : 'text-pink-400 hover:text-pink-500'"
                           (click)="setPaymentTab('cash')">💵 Efectivo</button>
-                  <button class="py-2 text-xs font-bold rounded-xl transition-all"
+                  <button type="button" class="min-h-11 px-2 py-2 text-xs font-bold rounded-xl transition-all"
+                          [attr.aria-pressed]="paymentTab() === 'transfer'"
                           [ngClass]="paymentTab() === 'transfer' ? 'bg-white text-pink-600 shadow-sm' : 'text-pink-400 hover:text-pink-500'"
-                          (click)="setPaymentTab('transfer')">🏦 Transfer</button>
-                  <button class="py-2 text-xs font-bold rounded-xl transition-all"
-                          [ngClass]="paymentTab() === 'oxxo' ? 'bg-white text-pink-600 shadow-sm' : 'text-pink-400 hover:text-pink-500'"
-                          (click)="setPaymentTab('oxxo')">🏪 OXXO</button>
+                          (click)="setPaymentTab('transfer')">🏦 Transferir / depositar</button>
                   @if (o.mercadoPagoPublicKey) {
-                    <button class="py-2 text-xs font-bold rounded-xl transition-all"
+                    <button type="button" class="min-h-11 px-2 py-2 text-xs font-bold rounded-xl transition-all"
+                            [attr.aria-pressed]="paymentTab() === 'card'"
                             [ngClass]="paymentTab() === 'card' ? 'bg-white text-violet-600 shadow-sm' : 'text-violet-400 hover:text-violet-500'"
                             (click)="setPaymentTab('card')">💳 Tarjeta</button>
                   }
@@ -389,47 +533,122 @@ const API_BASE = environment.apiUrl.replace(/\/api\/?$/, '');
                       </div>
                     }
                     @case ('transfer') {
-                      <div class="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-3xl p-5 border border-blue-100 shadow-sm animate-fade-in relative overflow-hidden">
-                        <div class="absolute -right-4 -top-4 text-7xl opacity-10 rotate-12">🏦</div>
+                      <div class="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-3xl p-4 sm:p-5 border border-blue-100 shadow-sm animate-fade-in relative overflow-hidden">
+                        <div class="absolute -right-4 -top-4 text-7xl opacity-10 rotate-12" aria-hidden="true">🏦</div>
                         <div class="flex items-center gap-3 mb-4 relative z-10">
-                          <div class="text-3xl">🏦</div>
-                          <div>
-                            <h4 class="font-bold text-blue-900 text-sm leading-tight">Transferencia</h4>
-                            <span class="text-xs font-bold text-blue-600 uppercase">Citibanamex</span>
+                          <div class="text-3xl" aria-hidden="true">🏦</div>
+                          <div class="min-w-0">
+                            <h4 class="font-bold text-blue-900 text-sm leading-tight">Transferencia o depósito</h4>
+                            <p class="text-xs text-blue-700/80 mt-1">Elige cualquiera de las cuentas disponibles</p>
                           </div>
                         </div>
-                        <div class="bg-white/60 rounded-xl p-3 border border-blue-200/50 mb-3 relative z-10">
-                          <div class="flex justify-between items-center mb-1">
-                            <span class="text-[10px] text-blue-700/70 font-bold uppercase tracking-widest">Número de Tarjeta</span>
+                        @if (o.paymentAccounts?.length) {
+                          <div class="grid gap-3 relative z-10">
+                            @for (account of o.paymentAccounts; track account.id) {
+                              <article class="min-w-0 rounded-2xl border border-blue-200/70 bg-white/75 p-3 sm:p-4">
+                                <div class="flex min-w-0 items-start justify-between gap-2 mb-3">
+                                  <div class="min-w-0">
+                                    <h5 class="font-bold text-blue-950 text-sm break-words">{{ account.alias || account.kindLabel }}</h5>
+                                    <p class="text-xs text-blue-700/80 mt-0.5 break-words">{{ account.bankName || account.kindLabel }}</p>
+                                  </div>
+                                  @if (account.isDefault) {
+                                    <span class="shrink-0 rounded-full bg-blue-100 px-2 py-1 text-[10px] font-bold text-blue-800">Principal</span>
+                                  }
+                                </div>
+                                <div class="flex min-w-0 items-center gap-2 rounded-xl border border-blue-100 bg-white p-2.5">
+                                  <div class="min-w-0 flex-1">
+                                    <span class="block text-[10px] font-bold uppercase tracking-wider text-blue-700/70">{{ payoutNumberLabel(account) }}</span>
+                                    <span class="block break-all font-mono text-sm font-bold tracking-wide text-blue-950">{{ formatPayoutAccountNumber(account) }}</span>
+                                  </div>
+                                  <button type="button" class="min-h-11 min-w-11 shrink-0 rounded-lg bg-blue-600 px-3 text-xs font-bold text-white transition hover:bg-blue-700 active:scale-95" [attr.aria-label]="'Copiar ' + payoutNumberLabel(account)" (click)="copyText(account.accountNumber)">Copiar</button>
+                                </div>
+                                <p class="mt-2 text-xs font-medium text-blue-800">A nombre de: <strong>{{ account.holderName }}</strong></p>
+                                @if (account.notes) {
+                                  <p class="mt-2 break-words rounded-lg bg-blue-50 px-3 py-2 text-xs leading-relaxed text-blue-900">{{ account.notes }}</p>
+                                }
+                              </article>
+                            }
                           </div>
-                          <div class="flex justify-between items-center">
-                            <span class="font-mono font-bold text-blue-900 tracking-wider text-sm">5256 7861 3758 3898</span>
-                            <button class="bg-blue-500 text-white text-[10px] font-bold px-3 py-1.5 rounded-lg active:scale-95 transition-all" (click)="copyText('5256786137583898')">COPIAR</button>
+                        } @else {
+                          <div class="relative z-10 rounded-2xl border border-dashed border-blue-300 bg-white/70 p-4 text-center">
+                            <p class="font-semibold text-blue-950">Esta tienda aún no configuró cuentas para transferencias o depósitos.</p>
+                            <p class="mt-1 text-xs text-blue-800">Consulta con tu vendedora para recibir instrucciones de pago.</p>
                           </div>
-                        </div>
-                        <p class="text-[10px] text-blue-700/80 text-center font-bold">A nombre de: Yazmin Vara ✨</p>
-                      </div>
-                    }
-                    @case ('oxxo') {
-                      <div class="bg-gradient-to-br from-red-50 to-orange-50 rounded-3xl p-5 border border-red-100 shadow-sm animate-fade-in relative overflow-hidden">
-                        <div class="absolute -right-4 -top-4 text-7xl opacity-10 rotate-12">🏪</div>
-                        <div class="flex items-center gap-3 mb-4 relative z-10">
-                          <div class="text-3xl">🏪</div>
-                          <div>
-                            <h4 class="font-bold text-red-900 text-sm leading-tight">Depósito OXXO</h4>
-                            <span class="text-xs font-bold text-red-600 uppercase">BBVA</span>
+                        }
+
+                        <!-- Reportar pago / subir comprobante -->
+                        @if (o.balanceDue > 0) {
+                          <div id="payment-report-card" class="relative z-10 mt-4 rounded-2xl border-2 border-pink-200 bg-white p-4 shadow-sm">
+                            @if (!showReportForm()) {
+                              <div class="text-center">
+                                <p class="text-xs font-bold text-pink-900 mb-2.5">¿Ya realizaste tu transferencia o depósito?</p>
+                                <button type="button" (click)="openReportPaymentForm()"
+                                        class="w-full min-h-12 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 text-white font-black text-xs uppercase tracking-wider shadow-md active:scale-95 transition">
+                                  💸 Ya pagué — Avisar a {{ storeName() }}
+                                </button>
+                              </div>
+                            } @else {
+                              <div class="space-y-3">
+                                <div class="flex items-center justify-between">
+                                  <h5 class="text-sm font-black text-pink-950">💸 Reportar mi pago</h5>
+                                  <button type="button" (click)="showReportForm.set(false)" class="text-xs font-bold text-pink-500 px-2 py-1">Cerrar</button>
+                                </div>
+
+                                <div class="grid grid-cols-3 gap-1.5">
+                                  @for (m of ['Transferencia', 'Depósito OXXO', 'Otro']; track m) {
+                                    <button type="button" (click)="reportMethod = m"
+                                            class="min-h-10 rounded-xl text-[11px] font-bold border px-2 transition"
+                                            [ngClass]="reportMethod === m ? 'bg-pink-500 text-white border-pink-500' : 'bg-pink-50/40 text-pink-900 border-pink-200'">
+                                      {{ m }}
+                                    </button>
+                                  }
+                                </div>
+
+                                <div>
+                                  <label class="block text-[11px] font-extrabold text-pink-800 mb-1">Monto enviado (MXN)</label>
+                                  <input type="number" inputmode="decimal" step="0.01" min="1" [(ngModel)]="reportAmount"
+                                         style="font-size:16px"
+                                         class="w-full min-h-11 rounded-xl border border-pink-200 px-3 py-2 font-bold text-pink-950 bg-pink-50/30 focus:outline-none focus:border-pink-400" />
+                                </div>
+
+                                <div>
+                                  <label class="block text-[11px] font-extrabold text-pink-800 mb-1">Folio / referencia o titular (opcional)</label>
+                                  <input type="text" [(ngModel)]="reportReference" maxlength="120" style="font-size:16px"
+                                         placeholder="Ej. Transferencia de Ana / Folio 8821"
+                                         class="w-full min-h-11 rounded-xl border border-pink-200 px-3 py-2 text-sm text-pink-950 bg-pink-50/30 focus:outline-none focus:border-pink-400" />
+                                </div>
+
+                                <div>
+                                  <label class="block text-[11px] font-extrabold text-pink-800 mb-1">Foto o captura del comprobante (opcional)</label>
+                                  @if (reportPreviewUrl()) {
+                                    <div class="relative inline-block">
+                                      <img [src]="reportPreviewUrl()!" alt="Vista previa comprobante" class="h-28 rounded-xl border border-pink-200 object-cover" />
+                                      <button type="button" (click)="clearReportFile()"
+                                              class="absolute -top-2 -right-2 w-7 h-7 rounded-full bg-rose-600 text-white text-xs font-black shadow">✕</button>
+                                    </div>
+                                  } @else {
+                                    <label class="flex items-center justify-center gap-2 min-h-11 rounded-xl border-2 border-dashed border-pink-300 bg-pink-50/40 text-pink-700 text-xs font-bold cursor-pointer px-3 py-2">
+                                      📸 Subir captura de comprobante
+                                      <input type="file" accept="image/*" class="hidden" (change)="onReportFileSelected($event)" />
+                                    </label>
+                                  }
+                                </div>
+
+                                <div>
+                                  <label class="block text-[11px] font-extrabold text-pink-800 mb-1">Nota para la vendedora (opcional)</label>
+                                  <input type="text" [(ngModel)]="reportNotes" maxlength="300" style="font-size:16px"
+                                         placeholder="Ej. Te envié el total completo"
+                                         class="w-full min-h-11 rounded-xl border border-pink-200 px-3 py-2 text-sm text-pink-950 bg-pink-50/30 focus:outline-none focus:border-pink-400" />
+                                </div>
+
+                                <button type="button" [disabled]="submittingReport()" (click)="submitPaymentReport()"
+                                        class="w-full min-h-12 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 text-white font-black text-xs uppercase tracking-wider shadow-lg disabled:opacity-50">
+                                  {{ submittingReport() ? 'Enviando aviso...' : '✅ Enviar aviso de pago' }}
+                                </button>
+                              </div>
+                            }
                           </div>
-                        </div>
-                        <div class="bg-white/60 rounded-xl p-3 border border-red-200/50 relative z-10 mb-3">
-                          <div class="flex justify-between items-center mb-1">
-                            <span class="text-[10px] text-red-700/70 font-bold uppercase tracking-widest">Número de Tarjeta</span>
-                          </div>
-                          <div class="flex justify-between items-center">
-                            <span class="font-mono font-bold text-red-900 tracking-wider text-sm">4152 3144 9667 1333</span>
-                            <button class="bg-red-500 text-white text-[10px] font-bold px-3 py-1.5 rounded-lg active:scale-95 transition-all" (click)="copyText('4152314496671333')">COPIAR</button>
-                          </div>
-                        </div>
-                        <p class="text-[10px] text-red-700/80 text-center font-bold">Envía foto del ticket a tu vendedora ✨</p>
+                        }
                       </div>
                     }
                     @case ('card') {
@@ -542,6 +761,47 @@ const API_BASE = environment.apiUrl.replace(/\/api\/?$/, '');
                   }
                 </div>
               </div>
+
+              <!-- Historial de comprobantes reportados y pagos confirmados -->
+              @if (o.paymentReports?.length || o.payments?.length) {
+                <div class="bg-white/95 rounded-[2rem] p-5 border border-pink-100 shadow-sm space-y-3">
+                  <h4 class="text-xs font-black uppercase tracking-wider text-pink-700">🧾 Historial de pagos</h4>
+                  @for (rep of o.paymentReports || []; track rep.id) {
+                    <div class="flex items-center justify-between gap-2 rounded-2xl bg-pink-50/50 border border-pink-100 p-3">
+                      <div class="min-w-0">
+                        <p class="text-sm font-black text-pink-950">{{ rep.amount | currency:'MXN':'symbol-narrow' }} · {{ rep.method }}</p>
+                        <p class="text-[11px] text-pink-700/80">{{ rep.createdAt | date:'d MMM, h:mm a' }} @if (rep.reference) { · {{ rep.reference }} }</p>
+                        @if (rep.proofImageUrl) {
+                          <button type="button" (click)="evidenceLightbox.set(rep.proofImageUrl)"
+                                  class="mt-1 inline-flex items-center gap-1 text-[11px] font-extrabold text-pink-600 underline">
+                            📎 Ver comprobante
+                          </button>
+                        }
+                        @if (rep.status === 'Rejected' && rep.rejectionReason) {
+                          <p class="text-[11px] font-bold text-rose-700 mt-0.5">Motivo: {{ rep.rejectionReason }}</p>
+                        }
+                      </div>
+                      <span class="shrink-0 px-2.5 py-1 rounded-full text-[10px] font-black"
+                            [ngClass]="{
+                              'bg-amber-100 text-amber-800': rep.status === 'Pending',
+                              'bg-emerald-100 text-emerald-800': rep.status === 'Confirmed',
+                              'bg-rose-100 text-rose-800': rep.status === 'Rejected'
+                            }">
+                        {{ rep.status === 'Pending' ? '⏳ En revisión' : (rep.status === 'Confirmed' ? '✅ Confirmado' : '❌ Rechazado') }}
+                      </span>
+                    </div>
+                  }
+                  @for (p of o.payments || []; track p.id) {
+                    <div class="flex items-center justify-between gap-2 rounded-2xl bg-emerald-50/60 border border-emerald-100 p-3">
+                      <div>
+                        <p class="text-sm font-black text-emerald-900">{{ p.amount | currency:'MXN':'symbol-narrow' }} · {{ p.method }}</p>
+                        <p class="text-[11px] text-emerald-700/80">{{ p.date | date:'d MMM, h:mm a' }}</p>
+                      </div>
+                      <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800">✅ Abonado</span>
+                    </div>
+                  }
+                </div>
+              }
             </div>
           }
 
@@ -694,8 +954,123 @@ const API_BASE = environment.apiUrl.replace(/\/api\/?$/, '');
             </div>
           }
 
-          <p class="text-center mt-12 mb-8 font-script text-rose-300 text-xl opacity-60">
-            Hecho con 🎀 para ti
+          <!-- ════════════ NOTIFICACIONES + INSTALA NENI'S APP (MULTI-VENDEDORA) ════════════ -->
+          <section class="mt-8 space-y-4 animate-fade-in-up">
+
+            <!-- Card 1: Notificaciones Push -->
+            <div id="notifications-card" class="rounded-[2rem] p-5 border shadow-sm transition-all"
+                 [ngClass]="pushState() === 'active'
+                   ? 'bg-gradient-to-br from-emerald-50 via-white to-pink-50 border-emerald-200'
+                   : 'bg-white/95 border-pink-200'">
+              <div class="flex items-start gap-3">
+                <div class="w-11 h-11 rounded-2xl flex items-center justify-center text-2xl shrink-0"
+                     [ngClass]="pushState() === 'active' ? 'bg-emerald-100' : 'bg-pink-100'">
+                  {{ pushState() === 'active' ? '🔔' : '📲' }}
+                </div>
+                <div class="min-w-0 flex-1">
+                  @if (pushState() === 'active') {
+                    <h3 class="text-sm font-black text-emerald-800">¡Notificaciones activas para tu pedido! ✨</h3>
+                    <p class="text-xs text-emerald-700/85 mt-1 leading-relaxed">
+                      Te avisaremos al instante cuando {{ storeName() }} confirme tu pago, empacan tu pedido y cuando tu repartidor vaya en camino.
+                    </p>
+                  } @else if (pushState() === 'ios-needs-pwa') {
+                    <h3 class="text-sm font-black text-pink-950">Activa notificaciones en tu iPhone 🔔</h3>
+                    <p class="text-xs text-pink-800/85 mt-1 leading-relaxed">
+                      En iPhone, primero agrega Neni's App a tu pantalla de inicio (te mostramos abajo cómo en 2 toques) y ábrela desde ahí para activar tus alertas al instante.
+                    </p>
+                  } @else if (pushState() === 'denied') {
+                    <h3 class="text-sm font-black text-pink-950">Tienes las notificaciones bloqueadas 🔕</h3>
+                    <p class="text-xs text-pink-800/85 mt-1 leading-relaxed">
+                      Toca el icono de candado/ajustes junto a la barra de dirección de tu navegador y permite las notificaciones para no perderte tus avisos de entrega.
+                    </p>
+                  } @else {
+                    <h3 class="text-sm font-black text-pink-950">Activa las notificaciones de tu pedido 🔔</h3>
+                    <p class="text-xs text-pink-800/85 mt-1 leading-relaxed">
+                      Entérate al momento cuando {{ storeName() }} confirme tu pago, prepare tu paquete o el repartidor vaya llegando a tu casa.
+                    </p>
+                  }
+                </div>
+              </div>
+
+              @if (pushState() === 'prompt' || pushState() === 'idle') {
+                <button type="button" [disabled]="enablingPush()" (click)="enableNotifications()"
+                        class="mt-4 w-full min-h-12 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 text-white font-black text-xs uppercase tracking-wider shadow-md active:scale-95 transition disabled:opacity-50">
+                  {{ enablingPush() ? 'Activando notificaciones...' : '🔔 Activar notificaciones ahora' }}
+                </button>
+              }
+            </div>
+
+            <!-- Card 2: Instala Neni's App & Multi-Vendedora -->
+            <div id="install-nenis-card"
+                 class="relative overflow-hidden rounded-[2.2rem] p-6 border-2 border-pink-300 bg-gradient-to-br from-pink-500 via-rose-500 to-fuchsia-600 text-white shadow-xl">
+              <div class="absolute -right-8 -top-8 w-36 h-36 rounded-full bg-white/10 blur-2xl pointer-events-none"></div>
+              <div class="relative z-10">
+                <div class="inline-flex items-center gap-1.5 bg-white/20 backdrop-blur-sm px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider mb-3">
+                  ✨ Gratis · Todas tus vendedoras en una app
+                </div>
+
+                <h3 class="text-xl font-black font-display leading-tight">
+                  Instala Neni's App y lleva el control de todas tus compras 🛍️
+                </h3>
+
+                <p class="text-xs text-pink-50/95 leading-relaxed mt-2">
+                  No solo para {{ storeName() }}: si instalas <strong>Neni's App</strong>, puedes llevar el registro de tus pedidos, pagos, puntos y rastreo en vivo con <strong>todas las vendedoras que usen Neni's App</strong>, además de recibir notificaciones al instante.
+                </p>
+
+                <div class="grid grid-cols-2 gap-2 my-4 text-[11px] font-extrabold">
+                  <div class="bg-white/15 backdrop-blur-sm rounded-xl px-3 py-2">🏪 Todas tus tiendas juntas</div>
+                  <div class="bg-white/15 backdrop-blur-sm rounded-xl px-3 py-2">🔔 Avisos al instante</div>
+                  <div class="bg-white/15 backdrop-blur-sm rounded-xl px-3 py-2">💎 Tus puntos y saldos</div>
+                  <div class="bg-white/15 backdrop-blur-sm rounded-xl px-3 py-2">⚡ Sin ocupar espacio</div>
+                </div>
+
+                <div class="space-y-2.5">
+                  <a [routerLink]="['/mis-compras']" [queryParams]="{ claimToken: orderToken() }"
+                     class="flex items-center justify-center gap-2 w-full min-h-12 rounded-2xl bg-white text-pink-600 font-black text-xs uppercase tracking-wider shadow-lg active:scale-95 transition">
+                    🛍️ Guardar pedido y ver todas mis compras →
+                  </a>
+
+                  @if (pwaInstall.canInstall()) {
+                    <button type="button" (click)="installPwa()"
+                            class="w-full min-h-12 rounded-2xl bg-pink-950/35 hover:bg-pink-950/45 border border-white/40 text-white font-black text-xs uppercase tracking-wider active:scale-95 transition">
+                      📲 Instalar Neni's App en mi celular
+                    </button>
+                  } @else if (pwaInstall.isInstalled()) {
+                    <div class="w-full rounded-2xl bg-white/20 px-4 py-2.5 text-center text-xs font-black">
+                      ✅ ¡Ya tienes Neni's App instalada!
+                    </div>
+                  } @else {
+                    <button type="button" (click)="showInstallGuide.set(!showInstallGuide())"
+                            class="w-full min-h-11 rounded-2xl bg-pink-950/30 border border-white/35 text-white font-extrabold text-xs active:scale-95 transition">
+                      {{ showInstallGuide() ? 'Ocultar pasos de instalación' : '📲 ¿Cómo instalar Neni\'s App en mi celular? (2 pasos)' }}
+                    </button>
+                  }
+
+                  @if (showInstallGuide()) {
+                    <div class="rounded-2xl bg-white/95 text-pink-950 p-4 text-xs space-y-2 shadow-inner animate-fade-in">
+                      @if (pwaInstall.isInAppBrowser()) {
+                        <p class="font-black text-pink-700">Estás viendo este enlace dentro de Facebook / Messenger / Instagram:</p>
+                        <p><strong>Paso 1:</strong> Toca el menú <strong>⋯</strong> o <strong>⋮</strong> en la esquina y elige <strong>"Abrir en Chrome"</strong> (Android) o <strong>"Abrir en Safari"</strong> (iPhone).</p>
+                        <p><strong>Paso 2:</strong> Ya abierto ahí, elige <strong>"Instalar app"</strong> o <strong>"Agregar a pantalla de inicio"</strong> y activa tus notificaciones 🔔.</p>
+                      } @else if (pwaInstall.isIos()) {
+                        <p class="font-black text-pink-700">Para instalar en iPhone / iPad (Safari):</p>
+                        <p><strong>Paso 1:</strong> Toca el botón <strong>Compartir ⬆️</strong> en la parte inferior de Safari.</p>
+                        <p><strong>Paso 2:</strong> Desliza hacia arriba, elige <strong>"Agregar a pantalla de inicio" ➕</strong> y toca <strong>Agregar</strong>.</p>
+                        <p class="text-[11px] text-pink-700">¡Listo! Abre Neni's App desde tu pantalla y podrás activar tus notificaciones 🔔.</p>
+                      } @else {
+                        <p class="font-black text-pink-700">Para instalar en Android / Chrome:</p>
+                        <p><strong>Paso 1:</strong> Toca el menú <strong>⋮</strong> arriba a la derecha en Chrome.</p>
+                        <p><strong>Paso 2:</strong> Elige <strong>"Instalar aplicación"</strong> o <strong>"Agregar a pantalla principal"</strong>.</p>
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <p class="text-center mt-10 mb-8 font-script text-rose-300 text-xl opacity-60">
+            Hecho con 🎀 en Neni's App para ti
           </p>
 
           <!-- Action Toast Notification -->
@@ -716,7 +1091,7 @@ const API_BASE = environment.apiUrl.replace(/\/api\/?$/, '');
           @if (evidenceLightbox()) {
             <div class="fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-4"
                  (click)="evidenceLightbox.set(null)">
-              <img [src]="evidenceLightbox()!" alt="Foto de entrega"
+              <img [src]="resolveImageUrl(evidenceLightbox()!)" alt="Foto de evidencia"
                    class="max-w-full max-h-full rounded-3xl shadow-2xl object-contain border-2 border-white/10" />
               <button class="absolute top-5 right-5 w-10 h-10 rounded-full bg-white/10 text-white text-xl flex items-center justify-center"
                       (click)="evidenceLightbox.set(null)">✕</button>
@@ -879,8 +1254,41 @@ const API_BASE = environment.apiUrl.replace(/\/api\/?$/, '');
 export class OrderViewComponent implements OnInit, OnDestroy, AfterViewInit {
 
   private accessToken = '';
+  orderToken = signal('');
 
   order = signal<any | null>(null);
+  storeName = computed(() => this.order()?.businessName || "Neni's App");
+  pendingPaymentReport = computed<OrderPaymentReportDto | null>(() => {
+    const reports: OrderPaymentReportDto[] = this.order()?.paymentReports || [];
+    return reports.find(r => r.status === 'Pending') ?? null;
+  });
+  rejectedPaymentReport = computed<OrderPaymentReportDto | null>(() => {
+    const reports: OrderPaymentReportDto[] = this.order()?.paymentReports || [];
+    if (reports.some(r => r.status === 'Pending')) return null;
+    return reports.find(r => r.status === 'Rejected') ?? null;
+  });
+
+  // Payment report form state
+  showReportForm = signal(false);
+  reportMethod = 'Transferencia';
+  reportAmount: number | null = null;
+  reportReference = '';
+  reportNotes = '';
+  reportFile: File | null = null;
+  reportPreviewUrl = signal<string | null>(null);
+  submittingReport = signal(false);
+
+  // Delivery rating state
+  ratingStars = signal(5);
+  ratingReasons = signal<string[]>([]);
+  ratingComment = '';
+  submittingRating = signal(false);
+  readonly ratingReasonOptions = ['🎀 El producto', '⚡ La entrega', '💖 Atención', '📦 Empaque'];
+
+  // Push notifications & PWA install state
+  pushState = signal<'idle' | 'prompt' | 'active' | 'denied' | 'ios-needs-pwa' | 'unsupported'>('idle');
+  enablingPush = signal(false);
+  showInstallGuide = signal(false);
 
   // New UI states
   isUnboxed = signal(true); // Default true until loaded
@@ -911,7 +1319,7 @@ export class OrderViewComponent implements OnInit, OnDestroy, AfterViewInit {
   etaText = signal<string>('');
 
 
-  paymentTab = signal<'cash' | 'transfer' | 'oxxo' | 'card'>('transfer');
+  paymentTab = signal<'cash' | 'transfer' | 'card'>('transfer');
 
   // MercadoPago card payment
   mpSdkLoaded = signal(false);
@@ -1150,6 +1558,8 @@ export class OrderViewComponent implements OnInit, OnDestroy, AfterViewInit {
     private signalr: SignalRService,
     private toast: ToastService,
     private push: PushNotificationService,
+    public pwaInstall: PwaInstallService,
+    private auth: AuthService,
     private sanitizer: DomSanitizer
   ) { }
 
@@ -1163,15 +1573,16 @@ export class OrderViewComponent implements OnInit, OnDestroy, AfterViewInit {
 
   ngOnInit() {
     this.accessToken = this.route.snapshot.paramMap.get('token') || '';
+    this.orderToken.set(this.accessToken);
     if (!this.accessToken) {
       this.notFound.set(true);
       this.loading.set(false);
       return;
     }
 
-    this.loadOrder();
+    this.loadOrder(true);
     this.initSignalR(this.accessToken);
-    this.initPush();
+    void this.checkPushState();
   }
 
   ngAfterViewInit() {
@@ -1249,19 +1660,178 @@ export class OrderViewComponent implements OnInit, OnDestroy, AfterViewInit {
 
 
 
-  private initPush(): void {
-    this.push.requestPermission().then(granted => {
-      if (granted) {
-        const checkOrder = setInterval(() => {
-          const ord = this.order();
-          if (ord) {
-            // Antes se mandaba `ord.id`, que la vista pública del pedido nunca trae
-            // (solo `clientId`/`orderId`): la suscripción quedaba sin clienta y jamás recibía avisos.
-            // Ahora se manda el token del pedido y el backend deriva de ahí a la clienta.
-            this.push.subscribeToNotifications('client', { orderToken: this.accessToken });
-            clearInterval(checkOrder);
-          }
-        }, 1000);
+  private async checkPushState(): Promise<void> {
+    if (this.pwaInstall.isIos() && !this.pwaInstall.isInstalled()) {
+      this.pushState.set('ios-needs-pwa');
+      return;
+    }
+    const perm = this.push.getPermissionState();
+    if (perm === 'unsupported') {
+      this.pushState.set('unsupported');
+      return;
+    }
+    if (perm === 'denied') {
+      this.pushState.set('denied');
+      return;
+    }
+    if (perm === 'granted') {
+      const subscribed = await this.push.isSubscribed();
+      if (subscribed) {
+        this.pushState.set('active');
+        this.syncPushSubscriptionSilent();
+        return;
+      }
+    }
+    this.pushState.set('prompt');
+  }
+
+  private syncPushSubscriptionSilent(): void {
+    if (!this.accessToken) return;
+    this.push.subscribeToNotifications('client', { orderToken: this.accessToken }).catch(() => { /* silent */ });
+    if (this.auth.isLoggedIn()) {
+      this.push.subscribeToNotifications('buyer').catch(() => { /* silent */ });
+    }
+  }
+
+  async enableNotifications(): Promise<void> {
+    this.enablingPush.set(true);
+    try {
+      const granted = await this.push.requestPermission();
+      if (!granted) {
+        this.pushState.set(this.push.getPermissionState() === 'denied' ? 'denied' : 'prompt');
+        this.showToast('No se activaron las notificaciones.');
+        return;
+      }
+      await this.push.subscribeToNotifications('client', { orderToken: this.accessToken });
+      if (this.auth.isLoggedIn()) {
+        await this.push.subscribeToNotifications('buyer').catch(() => { /* optional */ });
+      }
+      this.pushState.set('active');
+      this.showToast('🔔 ¡Notificaciones activadas! Te avisaremos todo al instante ✨');
+    } catch {
+      this.showToast('No pudimos activar notificaciones en este navegador.');
+    } finally {
+      this.enablingPush.set(false);
+    }
+  }
+
+  async installPwa(): Promise<void> {
+    const res = await this.pwaInstall.install();
+    if (res === 'accepted') {
+      this.showToast('🎉 ¡Neni\'s App instalada en tu celular!');
+      void this.checkPushState();
+    }
+  }
+
+  scrollToSection(elementId: string): void {
+    const el = document.getElementById(elementId);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  orderStatusBadge(status: string): string {
+    switch (status) {
+      case 'Pending': return '⏳ Por confirmar';
+      case 'Confirmed': return '✅ Confirmado';
+      case 'Shipped': return '📦 Empacado';
+      case 'InRoute': return '🚚 En camino';
+      case 'InTransit': return '🚗 Llegando';
+      case 'Delivered': return '🎉 Entregado';
+      case 'NotDelivered': return '⚠️ Reprogramar';
+      case 'Postponed': return '📅 Pospuesto';
+      case 'Canceled': return '❌ Cancelado';
+      default: return status;
+    }
+  }
+
+  openReportPaymentForm(): void {
+    const o = this.order();
+    this.reportAmount = o?.balanceDue > 0 ? Number(o.balanceDue) : null;
+    this.showReportForm.set(true);
+  }
+
+  openReportPaymentFlow(): void {
+    this.activeTab.set('payment');
+    this.setPaymentTab('transfer');
+    this.openReportPaymentForm();
+    setTimeout(() => this.scrollToSection('payment-report-card'), 150);
+  }
+
+  onReportFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    if (file.size > 8_000_000) {
+      this.showToast('La imagen supera 8 MB. Elige una más ligera.');
+      return;
+    }
+    this.reportFile = file;
+    const reader = new FileReader();
+    reader.onload = () => this.reportPreviewUrl.set(typeof reader.result === 'string' ? reader.result : null);
+    reader.readAsDataURL(file);
+  }
+
+  clearReportFile(): void {
+    this.reportFile = null;
+    this.reportPreviewUrl.set(null);
+  }
+
+  submitPaymentReport(): void {
+    const amount = Number(this.reportAmount || 0);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      this.showToast('Escribe un monto válido mayor a $0.');
+      return;
+    }
+    this.submittingReport.set(true);
+    this.api.publicReportPayment(this.accessToken, {
+      method: this.reportMethod,
+      amount,
+      reference: this.reportReference,
+      notes: this.reportNotes,
+      file: this.reportFile
+    }).subscribe({
+      next: (created) => {
+        this.submittingReport.set(false);
+        this.showReportForm.set(false);
+        this.reportReference = '';
+        this.reportNotes = '';
+        this.clearReportFile();
+        this.order.update(prev => prev
+          ? { ...prev, paymentReports: [created, ...(prev.paymentReports || [])] }
+          : null);
+        this.fireConfetti('celebration');
+        this.showToast('💸 ¡Aviso enviado! En cuanto lo validen se actualizará tu saldo ✨');
+      },
+      error: (err) => {
+        this.submittingReport.set(false);
+        this.showToast(err?.error?.message || 'No pudimos enviar tu aviso de pago.');
+      }
+    });
+  }
+
+  toggleRatingReason(reason: string): void {
+    this.ratingReasons.update(list =>
+      list.includes(reason) ? list.filter(r => r !== reason) : [...list, reason]
+    );
+  }
+
+  submitRating(): void {
+    const stars = this.ratingStars();
+    if (stars < 1 || stars > 5) return;
+    this.submittingRating.set(true);
+    this.api.publicSubmitRating(this.accessToken, {
+      stars,
+      reasons: this.ratingReasons(),
+      comment: this.ratingComment.trim() || undefined
+    }).subscribe({
+      next: (rating) => {
+        this.submittingRating.set(false);
+        this.order.update(prev => prev ? { ...prev, rating } : null);
+        this.fireConfetti('celebration');
+        this.showToast('¡Muchas gracias por tu calificación! 💖');
+      },
+      error: (err) => {
+        this.submittingRating.set(false);
+        this.showToast(err?.error?.message || 'No pudimos guardar tu calificación.');
       }
     });
   }
@@ -1337,7 +1907,7 @@ export class OrderViewComponent implements OnInit, OnDestroy, AfterViewInit {
     this.unmountCardForm();
   }
 
-  loadOrder() {
+  loadOrder(isInitial = false) {
     this.api.publicGetOrder(this.accessToken).subscribe({
       next: (data) => {
         this.order.set(data);
@@ -1345,15 +1915,15 @@ export class OrderViewComponent implements OnInit, OnDestroy, AfterViewInit {
         this.loading.set(false);
         this.loadChat();
 
-        // Check Unboxing Session Status
-        const unboxedKey = `regibazar_unboxed_${data.id}`;
-        if (!sessionStorage.getItem(unboxedKey)) {
+        // Check Unboxing Session Status (per order token)
+        const unboxedKey = `nenis_unboxed_${this.accessToken}`;
+        if (!sessionStorage.getItem(unboxedKey) && data.status !== 'Delivered') {
           this.isUnboxed.set(false);
         } else {
           this.isUnboxed.set(true);
         }
 
-        if (this.isUnboxed()) {
+        if (isInitial && this.isUnboxed()) {
           setTimeout(() => {
             this.animateTicketReveal();
             if (data.status === 'Delivered') this.fireConfetti('unboxing');
@@ -1361,8 +1931,9 @@ export class OrderViewComponent implements OnInit, OnDestroy, AfterViewInit {
           }, 500);
         }
 
-        // Note: Default tab is 'details' (Pedido) as requested by user.
-        this.activeTab.set('details');
+        if (isInitial) {
+          this.activeTab.set('details');
+        }
 
         if (data.expiresAt) {
           // Fallback if API hasn't updated its DTO yet or sync Issues
@@ -1837,7 +2408,7 @@ export class OrderViewComponent implements OnInit, OnDestroy, AfterViewInit {
 
   // ── MercadoPago Card Payment ──
 
-  setPaymentTab(tab: 'cash' | 'transfer' | 'oxxo' | 'card') {
+  setPaymentTab(tab: 'cash' | 'transfer' | 'card') {
     if (this.paymentTab() === 'card' && tab !== 'card') {
       this.unmountCardForm();
       this.mpResult.set(null);
@@ -1980,9 +2551,30 @@ export class OrderViewComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   copyText(val: string) {
+    if (!navigator.clipboard?.writeText) {
+      this.showToast('No se pudo copiar. Mantén presionado el número para seleccionarlo.');
+      return;
+    }
     navigator.clipboard.writeText(val).then(() => {
-      this.showToast('Copiar Cuenta 📋✨');
-    });
+      this.showToast('Cuenta copiada 📋✨');
+    }).catch(() => this.showToast('No se pudo copiar. Mantén presionado el número para seleccionarlo.'));
+  }
+
+  payoutNumberLabel(account: PublicPayoutAccountDto): string {
+    switch (account.kind) {
+      case 'clabe': return 'CLABE interbancaria';
+      case 'debitCard': return 'Número de tarjeta';
+      case 'phone': return 'Celular SPEI';
+      default: return 'Número de cuenta';
+    }
+  }
+
+  formatPayoutAccountNumber(account: PublicPayoutAccountDto): string {
+    const digits = account.accountNumber.replace(/\D/g, '');
+    if (account.kind === 'phone' && digits.length === 10) {
+      return `${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6)}`;
+    }
+    return digits.replace(/(.{4})/g, '$1 ').trim();
   }
 
   showToast(msg: string) {
@@ -2106,7 +2698,7 @@ export class OrderViewComponent implements OnInit, OnDestroy, AfterViewInit {
     const tl = gsap.timeline({
       onComplete: () => {
         this.isUnboxed.set(true);
-        sessionStorage.setItem(`regibazar_unboxed_${o.id}`, 'true');
+        sessionStorage.setItem(`nenis_unboxed_${this.accessToken}`, 'true');
         // Give a tiny frame for Angular to render the ticket before staggering items
         setTimeout(() => {
           this.animateTicketReveal();

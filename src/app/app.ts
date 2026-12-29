@@ -31,7 +31,7 @@ export class App implements OnInit {
       try {
         const urlObj = new URL(data.url);
         const path = urlObj.pathname;
-        if (path.startsWith('/repartidor/')) {
+        if (path.startsWith('/repartidor/') || /^\/[^/]+\/repartidor\//.test(path)) {
           this.zone.run(() => {
             this.router.navigateByUrl(path);
           });

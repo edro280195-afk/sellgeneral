@@ -37,15 +37,20 @@ export function buildOrderMessage(data: OrderMessageData): string {
     const deliveryDate = formatSpanishDate(deliveryIso);
     const pickupLimit = formatSpanishDate(pickupLimitIso);
     const lines = [
-        `Hola ${name}, aquí te dejo tu total de compras ✅🛍️`,
-        `Consulta tu pedido y su estado aquí: ${data.publicLink}`,
+        `Hola ${name}, aquí te dejo tu resumen de compra ✅🛍️`,
+        `Revisa tu pedido, reporta tu pago, activa avisos y sigue tu entrega aquí:`,
+        data.publicLink,
         ''
     ];
 
-    if (deliveryDate) lines.push(`Fecha de entrega es el ${deliveryDate}.`);
-    if (pickupLimit) lines.push(`Fecha límite para pasar a recoger tu pedido: ${pickupLimit}.`);
+    if (deliveryDate) lines.push(`📅 Fecha de entrega: ${deliveryDate}.`);
+    if (pickupLimit) lines.push(`⏰ Fecha límite para pasar a recoger tu pedido: ${pickupLimit}.`);
 
-    lines.push('', 'Cualquier duda quedamos al pendiente. ❤️✨');
+    lines.push(
+        '',
+        `💡 Tip: instala Neni's App desde tu enlace para ver todas tus compras con tus vendedoras y recibir notificaciones al instante.`,
+        'Cualquier duda quedamos al pendiente. ❤️✨'
+    );
     return lines.join('\n');
 }
 

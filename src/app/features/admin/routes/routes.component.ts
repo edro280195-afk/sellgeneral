@@ -411,6 +411,9 @@ interface GeocodedOrder extends OrderSummaryDto {
                         <div class="flex-1 min-w-0">
                           <p class="text-sm font-bold text-gray-800 truncate flex items-center gap-2">
                             {{ d.clientName }}
+                            @if (d.consolidationId != null) {
+                              <span class="text-[9px] px-1.5 py-0.5 bg-violet-100 text-violet-700 rounded-md font-black uppercase tracking-wider">🛍️ Bolsa #{{ d.consolidationId }} · pedido de {{ d.consolidationOwnerName }}</span>
+                            }
                             @if (d.kind === 'Tanda') {
                               <span class="text-[9px] px-1.5 py-0.5 bg-fuchsia-100 text-fuchsia-700 rounded-md font-black uppercase tracking-wider">✨ Tanda</span>
                             }
@@ -1985,11 +1988,15 @@ export class RoutesComponent implements OnInit, OnDestroy {
 
   // ─── ROUTE MUTATION ───
   removeOrderFromRoute(route: any, orderId: number) {
-    if (!confirm('¿Seguro que quieres quitar este pedido de la ruta?')) return;
+    const delivery = route.deliveries?.find((candidate: RouteDeliveryDto) => candidate.orderId === orderId);
+    const prompt = delivery?.consolidationId != null
+      ? `¿Quitar la bolsa #${delivery.consolidationId} completa de la ruta? Todos sus pedidos volverán a pendientes.`
+      : '¿Seguro que quieres quitar este pedido de la ruta?';
+    if (!confirm(prompt)) return;
 
     this.api.removeOrderFromRoute(route.id, orderId).subscribe({
       next: () => {
-        this.toast.success('Pedido removido de la ruta ✨');
+        this.toast.success(delivery?.consolidationId != null ? 'Bolsa completa removida de la ruta ✨' : 'Pedido removido de la ruta ✨');
         this.loadRoutes();
       },
       error: (err) => this.toast.error('Error al remover pedido')

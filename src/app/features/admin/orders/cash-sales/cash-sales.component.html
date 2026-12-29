@@ -1,0 +1,384 @@
+<div class="rb-cash-shell space-y-5 animate-slide-down">
+  <header class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div>
+      <a routerLink="/admin/orders" class="text-xs font-bold text-pink-600 hover:text-pink-800 uppercase tracking-widest inline-flex items-center gap-1 mb-1">
+        ← Volver a Pedidos
+      </a>
+      <h1 class="text-2xl sm:text-3xl font-black text-pink-900 m-0">Ventas al Contado 🌸</h1>
+      <p class="text-xs sm:text-sm text-pink-700 font-medium m-0">
+        Artículos de tanda a precio de contado con fecha abierta para entrega en ruta.
+      </p>
+    </div>
+
+    <div class="flex items-center bg-pink-100/70 p-1.5 rounded-2xl gap-1 self-start sm:self-auto border border-pink-200/70">
+      <button type="button" class="px-3.5 py-2 rounded-xl text-xs font-black transition-all"
+              [class.bg-white]="activeTab() === 'form'"
+              [class.text-pink-900]="activeTab() === 'form'"
+              [class.shadow-sm]="activeTab() === 'form'"
+              [class.text-pink-700]="activeTab() !== 'form'"
+              (click)="activeTab.set('form')">
+        ✨ Nueva Venta
+      </button>
+      <button type="button" class="px-3.5 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-1.5"
+              [class.bg-white]="activeTab() === 'list'"
+              [class.text-pink-900]="activeTab() === 'list'"
+              [class.shadow-sm]="activeTab() === 'list'"
+              [class.text-pink-700]="activeTab() !== 'list'"
+              (click)="activeTab.set('list')">
+        📦 Fecha Abierta
+        @if (openOrders().length > 0) {
+          <span class="px-1.5 py-0.5 rounded-full text-[10px] bg-pink-600 text-white font-bold">{{ openOrders().length }}</span>
+        }
+      </button>
+    </div>
+  </header>
+
+  @if (activeTab() === 'form') {
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 pb-10">
+      <div class="lg:col-span-7 space-y-5">
+        <!-- Clienta -->
+        <section class="card-coquette p-5 border border-pink-100 bg-white/95 rounded-3xl relative">
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <span class="w-8 h-8 rounded-xl bg-pink-100 text-pink-700 flex items-center justify-center font-black text-sm">1</span>
+              <div>
+                <h2 class="text-sm font-black text-pink-900 uppercase">Clienta</h2>
+                <p class="text-xs text-pink-600">Busca una clienta o escribe un nombre nuevo</p>
+              </div>
+            </div>
+            @if (selectedClient()) {
+              <button type="button" (click)="clearSelectedClient()" class="text-xs font-bold text-pink-700 underline">Cambiar</button>
+            }
+          </div>
+
+          <div class="relative">
+            <input type="text" class="input-coquette w-full text-sm font-bold"
+                   placeholder="Nombre de la clienta..."
+                   [ngModel]="clientSearch()"
+                   (ngModelChange)="clientSearch.set($event); showClientSuggestions.set(true)"
+                   (focus)="showClientSuggestions.set(true)" />
+            @if (showClientSuggestions() && filteredClients().length > 0 && !selectedClient()) {
+              <div class="absolute left-0 right-0 top-full mt-1.5 bg-white rounded-2xl shadow-xl border border-pink-200 z-30 max-h-56 overflow-y-auto p-1.5">
+                @for (c of filteredClients(); track c.id) {
+                  <button type="button" class="w-full text-left p-2.5 rounded-xl hover:bg-pink-50 flex items-center justify-between text-xs" (click)="selectClient(c)">
+                    <div>
+                      <p class="font-bold text-pink-900">{{ c.name }}</p>
+                      <p class="text-[11px] text-pink-600 truncate max-w-xs">{{ c.address || 'Sin dirección registrada' }}</p>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-pink-100 text-pink-800">{{ c.type || 'Nueva' }}</span>
+                  </button>
+                }
+              </div>
+            }
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+            <div>
+              <label class="label-coquette text-xs">📱 Teléfono</label>
+              <input type="tel" class="input-coquette text-xs" placeholder="10 dígitos" [ngModel]="clientPhone()" (ngModelChange)="clientPhone.set($event)" />
+            </div>
+            <div>
+              <label class="label-coquette text-xs">🎀 Tipo de clienta</label>
+              <select class="input-coquette text-xs" [ngModel]="clientType()" (ngModelChange)="clientType.set($event)">
+                <option value="Nueva">Nueva</option>
+                <option value="Frecuente">Frecuente</option>
+              </select>
+            </div>
+            <div class="sm:col-span-2">
+              <label class="label-coquette text-xs">📍 Dirección de entrega</label>
+              <input type="text" class="input-coquette text-xs" placeholder="Calle, número, colonia..." [ngModel]="clientAddress()" (ngModelChange)="clientAddress.set($event)" />
+            </div>
+          </div>
+        </section>
+
+        <!-- Artículo -->
+        <section class="card-coquette p-5 border border-pink-100 bg-white/95 rounded-3xl relative">
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <span class="w-8 h-8 rounded-xl bg-pink-100 text-pink-700 flex items-center justify-center font-black text-sm">2</span>
+              <div>
+                <h2 class="text-sm font-black text-pink-900 uppercase">Artículo de Tanda</h2>
+                <p class="text-xs text-pink-600">Elige del catálogo o captura uno nuevo</p>
+              </div>
+            </div>
+            <button type="button" (click)="openNewProductModal()" class="text-xs font-bold text-pink-700 bg-pink-50 px-3 py-1.5 rounded-xl border border-pink-200">
+              ＋ Nuevo en catálogo
+            </button>
+          </div>
+
+          <div class="relative">
+            <input type="text" class="input-coquette w-full text-sm font-bold"
+                   placeholder="Buscar artículo de tanda..."
+                   [ngModel]="productSearch()"
+                   (ngModelChange)="productSearch.set($event); showProductSuggestions.set(true)"
+                   (focus)="showProductSuggestions.set(true)" />
+            @if (showProductSuggestions() && filteredProducts().length > 0 && !selectedProduct()) {
+              <div class="absolute left-0 right-0 top-full mt-1.5 bg-white rounded-2xl shadow-xl border border-pink-200 z-30 max-h-56 overflow-y-auto p-1.5">
+                @for (p of filteredProducts(); track p.id) {
+                  <button type="button" class="w-full text-left p-2.5 rounded-xl hover:bg-pink-50 flex items-center justify-between text-xs" (click)="selectProduct(p)">
+                    <div>
+                      <p class="font-bold text-pink-900">{{ p.name }}</p>
+                      <p class="text-[11px] text-pink-600">
+                        Tanda: {{ p.basePrice | currency:'MXN':'symbol-narrow':'1.0-0' }}
+                        @if (p.cashPrice) { · Contado: <strong>{{ p.cashPrice | currency:'MXN':'symbol-narrow':'1.0-0' }}</strong> }
+                      </p>
+                    </div>
+                    <span class="font-black text-pink-700">{{ (p.cashPrice || p.basePrice) | currency:'MXN':'symbol-narrow':'1.0-0' }}</span>
+                  </button>
+                }
+              </div>
+            }
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 mt-3 bg-pink-50/60 p-3 rounded-2xl border border-pink-100">
+            <div class="sm:col-span-5">
+              <label class="label-coquette text-xs">💵 Precio Contado</label>
+              <input type="number" class="input-coquette font-black text-pink-900 text-sm" placeholder="0" min="0" step="10"
+                     [ngModel]="itemCashPrice()" (ngModelChange)="itemCashPrice.set($event)" />
+            </div>
+            <div class="sm:col-span-3">
+              <label class="label-coquette text-xs">Cant.</label>
+              <input type="number" class="input-coquette text-center font-bold text-sm" min="1"
+                     [ngModel]="itemQuantity()" (ngModelChange)="itemQuantity.set($event)" />
+            </div>
+            <div class="sm:col-span-4">
+              <label class="label-coquette text-xs">Variante</label>
+              <input type="text" class="input-coquette text-xs" placeholder="Color / talla"
+                     [ngModel]="itemVariant()" (ngModelChange)="itemVariant.set($event)" />
+            </div>
+            @if (selectedProduct()) {
+              <label class="sm:col-span-12 flex items-center gap-2 text-xs text-pink-800 cursor-pointer">
+                <input type="checkbox" [ngModel]="updateProductDefaultPrice()" (ngModelChange)="updateProductDefaultPrice.set($event)" />
+                <span>Guardar este precio como precio de contado por defecto para <strong>{{ selectedProduct()?.name }}</strong></span>
+              </label>
+            }
+            <div class="sm:col-span-12 flex justify-end">
+              <button type="button" class="btn-coquette btn-outline-pink px-4 py-2 text-xs font-black" (click)="addItemToSale()">＋ Agregar a la venta</button>
+            </div>
+          </div>
+
+          @if (saleItems().length > 0) {
+            <div class="mt-4 space-y-2">
+              <p class="text-xs font-black text-pink-900 uppercase">Artículos ({{ saleItems().length }})</p>
+              <div class="divide-y divide-pink-100 rounded-2xl border border-pink-200 bg-white overflow-hidden">
+                @for (item of saleItems(); track item.id; let idx = $index) {
+                  <div class="p-3 flex items-center justify-between gap-2 text-xs">
+                    <div class="min-w-0">
+                      <p class="font-bold text-pink-900 truncate">{{ item.quantity }}× {{ item.productName }} @if (item.variant) { ({{ item.variant }}) }</p>
+                      <p class="text-[11px] text-pink-600">{{ item.cashPrice | currency:'MXN':'symbol-narrow':'1.0-0' }} c/u</p>
+                    </div>
+                    <div class="flex items-center gap-3 shrink-0">
+                      <span class="font-black text-pink-800">{{ (item.cashPrice * item.quantity) | currency:'MXN':'symbol-narrow':'1.0-0' }}</span>
+                      <button type="button" class="text-rose-600 font-bold w-7 h-7 rounded-full hover:bg-rose-50" (click)="removeItem(idx)">✕</button>
+                    </div>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+        </section>
+      </div>
+
+      <div class="lg:col-span-5 space-y-5">
+        <!-- Entrega -->
+        <section class="card-coquette p-5 border border-pink-100 bg-white/95 rounded-3xl space-y-3">
+          <h2 class="text-sm font-black text-pink-900 uppercase">3 · Entrega y Fecha</h2>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" class="p-2.5 rounded-2xl border text-xs font-black flex flex-col items-center gap-1"
+                    [class.border-pink-500]="deliveryType() === 'Delivery'" [class.bg-pink-50]="deliveryType() === 'Delivery'"
+                    (click)="deliveryType.set('Delivery')">
+              <span>🛵 A Domicilio</span>
+              <span class="text-[11px] font-medium">+{{ shippingCost() | currency:'MXN':'symbol-narrow':'1.0-0' }}</span>
+            </button>
+            <button type="button" class="p-2.5 rounded-2xl border text-xs font-black flex flex-col items-center gap-1"
+                    [class.border-pink-500]="deliveryType() === 'PickUp'" [class.bg-pink-50]="deliveryType() === 'PickUp'"
+                    (click)="deliveryType.set('PickUp')">
+              <span>🛍️ Recoger</span>
+              <span class="text-[11px] font-bold text-emerald-700">Gratis</span>
+            </button>
+          </div>
+
+          <div class="p-3.5 rounded-2xl border border-amber-200 bg-amber-50/70 space-y-2">
+            <label class="flex items-center justify-between text-xs font-black text-amber-900 cursor-pointer">
+              <span>🌸 Fecha Abierta</span>
+              <input type="checkbox" [ngModel]="isOpenDate()" (ngModelChange)="isOpenDate.set($event)" />
+            </label>
+            @if (isOpenDate()) {
+              <p class="text-xs text-amber-900 m-0">Queda sin fecha fija para sumarlo a la ruta cuando toque su zona.</p>
+            } @else {
+              <input type="date" class="input-coquette text-xs" [ngModel]="scheduledDate()" (ngModelChange)="scheduledDate.set($event)" />
+            }
+          </div>
+
+          <div>
+            <label class="label-coquette text-xs">📝 Instrucciones de entrega</label>
+            <input type="text" class="input-coquette text-xs" placeholder="Señas particulares..." [ngModel]="deliveryInstructions()" (ngModelChange)="deliveryInstructions.set($event)" />
+          </div>
+        </section>
+
+        <!-- Pago y guardar -->
+        <section class="card-coquette p-5 border border-pink-100 bg-white/95 rounded-3xl space-y-3">
+          <h2 class="text-sm font-black text-pink-900 uppercase">4 · Forma de Pago</h2>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" class="p-2 rounded-xl border text-xs font-bold"
+                    [class.border-pink-500]="paymentMode() === 'full'" [class.bg-pink-50]="paymentMode() === 'full'"
+                    (click)="paymentMode.set('full')">💖 Liquidado</button>
+            <button type="button" class="p-2 rounded-xl border text-xs font-bold"
+                    [class.border-pink-500]="paymentMode() === 'delivery'" [class.bg-pink-50]="paymentMode() === 'delivery'"
+                    (click)="paymentMode.set('delivery')">🛵 Al entregar</button>
+            <button type="button" class="p-2 rounded-xl border text-xs font-bold"
+                    [class.border-pink-500]="paymentMode() === 'partial'" [class.bg-pink-50]="paymentMode() === 'partial'"
+                    (click)="paymentMode.set('partial')">💳 Anticipo</button>
+          </div>
+
+          @if (paymentMode() !== 'delivery') {
+            <div class="grid grid-cols-2 gap-2">
+              @if (paymentMode() === 'partial') {
+                <div>
+                  <label class="label-coquette text-xs">Anticipo $</label>
+                  <input type="number" class="input-coquette text-xs font-bold" min="0" [ngModel]="partialAmount()" (ngModelChange)="partialAmount.set($event)" />
+                </div>
+              }
+              <div [class.col-span-2]="paymentMode() === 'full'">
+                <label class="label-coquette text-xs">Método</label>
+                <select class="input-coquette text-xs font-bold" [ngModel]="paymentMethod()" (ngModelChange)="paymentMethod.set($event)">
+                  <option value="Efectivo">💵 Efectivo</option>
+                  <option value="Transferencia">🏦 Transferencia</option>
+                  <option value="Tarjeta">💳 Tarjeta</option>
+                </select>
+              </div>
+            </div>
+          }
+
+          <div class="bg-pink-50/80 rounded-2xl p-3.5 space-y-1.5 border border-pink-100 text-xs">
+            <div class="flex justify-between"><span>Subtotal:</span><strong>{{ subtotal() | currency:'MXN':'symbol-narrow':'1.0-0' }}</strong></div>
+            @if (deliveryType() === 'Delivery') {
+              <div class="flex justify-between"><span>Envío:</span><strong>{{ shippingCost() | currency:'MXN':'symbol-narrow':'1.0-0' }}</strong></div>
+            }
+            <div class="border-t border-pink-200 pt-1.5 flex justify-between font-black text-pink-950 text-sm">
+              <span>Total:</span><span>{{ total() | currency:'MXN':'symbol-narrow':'1.0-0' }}</span>
+            </div>
+            <div class="flex justify-between text-emerald-700 font-bold"><span>Pagado hoy:</span><span>{{ amountPaid() | currency:'MXN':'symbol-narrow':'1.0-0' }}</span></div>
+            <div class="flex justify-between font-black" [class.text-rose-700]="balanceDue() > 0" [class.text-emerald-700]="balanceDue() === 0">
+              <span>Saldo al entregar:</span><span>{{ balanceDue() | currency:'MXN':'symbol-narrow':'1.0-0' }}</span>
+            </div>
+          </div>
+
+          <button type="button" class="btn-coquette btn-pink w-full py-3.5 text-sm font-black disabled:opacity-40"
+                  [disabled]="saving() || saleItems().length === 0 || !clientSearch().trim()"
+                  (click)="saveCashSale()">
+            {{ saving() ? 'Registrando venta…' : '🌸 Registrar Venta al Contado' }}
+          </button>
+        </section>
+      </div>
+    </div>
+  }
+
+  @if (activeTab() === 'list') {
+    <div class="space-y-4 pb-12">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white p-4 rounded-3xl border border-pink-100">
+        <div>
+          <h2 class="text-lg font-black text-pink-900 m-0">Ventas con Fecha Abierta 🌸</h2>
+          <p class="text-xs text-pink-700 m-0">Listas para incluir en tu próxima ruta.</p>
+        </div>
+        <button type="button" class="btn-coquette btn-pink px-4 py-2 text-xs font-black" (click)="goToRouteBuilder()">🗺️ Armar ruta</button>
+      </div>
+
+      @if (loadingOrders()) {
+        <div class="shimmer h-24 rounded-3xl"></div>
+      } @else if (openOrders().length === 0) {
+        <div class="card-coquette p-10 text-center rounded-3xl bg-white">
+          <span class="text-4xl block mb-2">🎉</span>
+          <p class="text-sm font-black text-pink-900">No hay ventas con fecha abierta pendientes</p>
+          <button type="button" (click)="activeTab.set('form')" class="btn-coquette btn-outline-pink text-xs mt-4 px-4 py-2">✨ Registrar nueva venta</button>
+        </div>
+      } @else {
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          @for (order of openOrders(); track order.id) {
+            <article class="card-coquette p-4 rounded-3xl border border-pink-100 bg-white flex flex-col justify-between gap-3">
+              <div>
+                <div class="flex items-start justify-between gap-2 mb-2">
+                  <div>
+                    <span class="text-[11px] font-black text-pink-600 uppercase">Pedido #{{ order.orderNumber || order.id }}</span>
+                    <h3 class="text-sm font-black text-pink-900">{{ order.clientName }}</h3>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900">🌸 Fecha abierta</span>
+                </div>
+                @if (order.clientAddress) {
+                  <p class="text-xs text-pink-700 line-clamp-2 mb-2">📍 {{ order.clientAddress }}</p>
+                }
+                <div class="bg-pink-50/70 rounded-xl p-2 mb-2 space-y-1">
+                  @for (item of order.items; track item.id) {
+                    <p class="text-xs text-pink-900 font-medium truncate">• {{ item.quantity }}× {{ item.productName }}</p>
+                  }
+                </div>
+                <div class="flex justify-between items-center text-xs">
+                  <span>Total: <strong>{{ order.total | currency:'MXN':'symbol-narrow':'1.0-0' }}</strong></span>
+                  <span class="font-black" [class.text-rose-700]="order.balanceDue > 0" [class.text-emerald-700]="order.balanceDue <= 0">
+                    {{ order.balanceDue > 0 ? ('Por cobrar: ' + (order.balanceDue | currency:'MXN':'symbol-narrow':'1.0-0')) : '✓ Liquidado' }}
+                  </span>
+                </div>
+              </div>
+              <div class="flex gap-2 pt-2 border-t border-pink-100">
+                <button type="button" class="btn-coquette btn-outline-pink flex-1 py-2 text-xs font-bold" (click)="copyTrackingLink(order)">🔗 Copiar link</button>
+                <button type="button" class="btn-coquette btn-pink flex-1 py-2 text-xs font-bold" (click)="openShareDialog(order)">💬 Compartir</button>
+              </div>
+            </article>
+          }
+        </div>
+      }
+    </div>
+  }
+
+  @if (showNewProductModal()) {
+    <div class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4" (click)="showNewProductModal.set(false)">
+      <div class="bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl border border-pink-200 space-y-3" (click)="$event.stopPropagation()">
+        <h3 class="text-base font-black text-pink-900">Nuevo Artículo de Tanda ✨</h3>
+        <div>
+          <label class="label-coquette text-xs">Nombre del artículo</label>
+          <input type="text" class="input-coquette text-xs font-bold" [ngModel]="newProductName()" (ngModelChange)="newProductName.set($event)" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="label-coquette text-xs">💵 Contado $</label>
+            <input type="number" class="input-coquette text-xs font-black" [ngModel]="newProductCashPrice()" (ngModelChange)="newProductCashPrice.set($event)" />
+          </div>
+          <div>
+            <label class="label-coquette text-xs">Ref. Tanda $</label>
+            <input type="number" class="input-coquette text-xs" [ngModel]="newProductBasePrice()" (ngModelChange)="newProductBasePrice.set($event)" />
+          </div>
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button type="button" class="btn-coquette btn-outline-pink flex-1 py-2 text-xs" (click)="showNewProductModal.set(false)">Cancelar</button>
+          <button type="button" class="btn-coquette btn-pink flex-1 py-2 text-xs font-black" [disabled]="savingNewProduct() || !newProductName().trim()" (click)="saveNewProduct()">
+            {{ savingNewProduct() ? 'Guardando…' : 'Guardar' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (createdOrder(); as created) {
+    <div class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4" (click)="createdOrder.set(null)">
+      <div class="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-pink-200 text-center space-y-3" (click)="$event.stopPropagation()">
+        <span class="text-5xl block">🎉</span>
+        <h3 class="text-xl font-black text-pink-900">¡Venta registrada!</h3>
+        <p class="text-xs text-pink-700">Pedido #{{ created.orderNumber || created.id }} · {{ created.clientName }}</p>
+        <div class="flex flex-col gap-2 pt-2">
+          <button type="button" class="btn-coquette btn-pink w-full py-2.5 text-xs font-black" (click)="openShareDialog(created)">💬 Enviar enlace a la clienta</button>
+          <button type="button" class="btn-coquette btn-outline-pink w-full py-2.5 text-xs font-bold" (click)="copyTrackingLink(created)">🔗 Copiar enlace</button>
+          <button type="button" class="text-xs text-pink-700 font-bold py-1.5" (click)="createdOrder.set(null)">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (shareRequest(); as req) {
+    <app-message-share-dialog
+      [title]="req.title"
+      [recipientName]="req.recipientName"
+      [message]="req.message"
+      (channelSelected)="shareMessage($event)"
+      (closed)="shareRequest.set(null)" />
+  }
+</div>

@@ -22,7 +22,7 @@ export class PushNotificationService {
      *  - 'client' → exige el token del pedido (`orderToken`); la clienta y el negocio salen de ese pedido.
      *  - 'driver' → exige el token de una ruta existente (`routeToken`).
      */
-    async subscribeToNotifications(role: 'admin' | 'driver' | 'client', identifiers: { orderToken?: string, routeToken?: string } = {}): Promise<void> {
+    async subscribeToNotifications(role: 'admin' | 'driver' | 'client' | 'buyer', identifiers: { orderToken?: string, routeToken?: string } = {}): Promise<void> {
         if (!('serviceWorker' in navigator)) return;
 
         const registration = await navigator.serviceWorker.ready;
@@ -48,6 +48,24 @@ export class PushNotificationService {
         }));
 
         console.log('Push Subscription synced with backend ✨');
+    }
+
+    getPermissionState(): NotificationPermission | 'unsupported' {
+        if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
+        return Notification.permission;
+    }
+
+    async isSubscribed(): Promise<boolean> {
+        if (typeof navigator === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+            return false;
+        }
+        try {
+            const registration = await navigator.serviceWorker.ready;
+            const sub = await registration.pushManager.getSubscription();
+            return !!sub;
+        } catch {
+            return false;
+        }
     }
 
     private urlBase64ToUint8Array(base64String: string) {

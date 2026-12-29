@@ -8,12 +8,13 @@ import { BusinessBootstrapService } from '../services/business-bootstrap.service
 const SUBSCRIPTION_ALLOWED_ROUTES = new Set([
     '/admin/subscription',
     '/admin/subscription/checkout',
+    '/admin/settings',
 ]);
 
 /**
- * Solo permite las páginas de plan y checkout cuando la suscripción está
- * bloqueada. Espera la consulta inicial para evitar que una pantalla interna
- * aparezca antes de conocer el estado de la cuenta.
+ * Permite plan, checkout y configuración de cobros aunque la suscripción esté
+ * bloqueada. Espera la consulta inicial para evitar abrir otras pantallas
+ * internas antes de conocer el estado de la cuenta.
  */
 export const subscriptionGuard: CanActivateFn = (route, state) => {
     const auth = inject(AuthService);

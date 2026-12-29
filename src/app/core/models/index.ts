@@ -176,6 +176,17 @@ export interface OrderSummaryDto {
     deliveredAt?: string;
     /** Evidencia de no-entrega (fotos del intento fallido). */
     nonDeliveryEvidenceUrls?: string[];
+    /** Bolsa de entrega compartida sin mezclar artículos ni pagos. */
+    orderConsolidationId?: number | null;
+    consolidationOwnerClientId?: number | null;
+    consolidationOwnerNameSnapshot?: string | null;
+    packagesConfirmed?: boolean;
+    totalPackages?: number | null;
+    isOpenDate?: boolean;
+    deliveryTime?: string | null;
+    deliveredWithoutPayment?: boolean;
+    unpaidDeliveryReason?: string | null;
+    clientFacebookProfileUrl?: string | null;
 }
 
 export interface PagedResult<T> {
@@ -196,6 +207,36 @@ export interface SalesPeriodDto {
 
 export interface MergeOrdersRequest {
     sourceOrderId: number;
+    mergeClients?: boolean;
+    useSourceClientName?: boolean;
+}
+
+export interface OrderConsolidationMemberDto {
+    orderId: number;
+    ownerClientId: number;
+    ownerNameSnapshot: string;
+    order: OrderSummaryDto;
+}
+
+export interface OrderConsolidationDto {
+    id: number;
+    primaryOrderId: number;
+    primaryClientId: number;
+    primaryClientName: string;
+    primaryAddress: string;
+    primaryLatitude: number | null;
+    primaryLongitude: number | null;
+    deliveryInstructions: string | null;
+    createdAtUtc: string;
+    orders: OrderConsolidationMemberDto[];
+    total: number;
+    amountPaid: number;
+    balanceDue: number;
+}
+
+export interface CreateOrderConsolidationRequest {
+    orderIds: number[];
+    primaryOrderId: number;
 }
 
 export interface ExcelUploadResultDto {
@@ -226,6 +267,7 @@ export interface ClientDto {
     latitude?: number | null;
     longitude?: number | null;
     aliases?: string[];
+    facebookProfileUrl?: string | null;
 }
 
 export interface CreateClientRequest {
@@ -472,6 +514,18 @@ export interface RouteDeliveryDto {
     tandaWeek?: number;
     tandaTotalWeeks?: number;
     tandaVariant?: string;
+    consolidationId?: number | null;
+    consolidationOwnerName?: string | null;
+    consolidationPrimaryClientName?: string | null;
+    isConsolidationPrimaryOrder?: boolean;
+}
+
+export interface ConsolidationOwnerSummaryDto {
+    ownerClientId: number;
+    ownerName: string;
+    orderIds: number[];
+    total: number;
+    balanceDue: number;
 }
 
 export interface AvailableTandaDto {
@@ -516,6 +570,9 @@ export interface PreviewStopDto {
     hasCoords: boolean;
     tandaName?: string;
     tandaWeek?: number;
+    consolidationId?: number | null;
+    consolidationOrderIds?: number[];
+    consolidationOwners?: ConsolidationOwnerSummaryDto[];
 }
 
 export interface PreviewRouteResponse {
@@ -608,6 +665,135 @@ export interface OrderStatsDto {
     pending: number;
     pendingAmount: number;
     collectedToday: number;
+    inRoute?: number;
+    unpaidDelivered?: number;
+}
+
+export interface OrderReminderDto {
+    id: number;
+    orderId: number;
+    targetAt: string;
+    leadMinutes: number;
+    remindAt: string;
+    note?: string | null;
+    sentAt?: string | null;
+}
+
+export interface SaveOrderReminderRequest {
+    targetAt: string;
+    leadMinutes: number;
+    note?: string;
+}
+
+export interface OrderPaymentReportDto {
+    id: number;
+    orderId: number;
+    amount: number;
+    method: string;
+    reference?: string | null;
+    notes?: string | null;
+    proofImageUrl?: string | null;
+    status: 'Pending' | 'Confirmed' | 'Rejected' | string;
+    createdAt: string;
+    reviewedAt?: string | null;
+    rejectionReason?: string | null;
+    clientName?: string | null;
+    clientPhone?: string | null;
+    orderTotal?: number | null;
+    orderBalanceDue?: number | null;
+}
+
+export interface DailyExchangeRateDto {
+    exchangeRate: number;
+    updatedAt?: string | null;
+}
+
+export interface BuyerStoreDto {
+    businessId: number;
+    name: string;
+    slug?: string | null;
+    brandPrimaryColor: string;
+    logoUrl?: string | null;
+    points: number;
+    isLive: boolean;
+}
+
+export interface BuyerActiveOrderDto {
+    orderId: number;
+    orderNumber: number;
+    businessId: number;
+    businessName: string;
+    brandPrimaryColor: string;
+    status: string;
+    accessToken?: string | null;
+    scheduledDeliveryDate?: string | null;
+    total: number;
+}
+
+export interface BuyerRecentOrderDto {
+    orderId: number;
+    orderNumber: number;
+    businessId: number;
+    businessName: string;
+    brandPrimaryColor: string;
+    status: string;
+    itemsCount: number;
+    total: number;
+    createdAt: string;
+    accessToken?: string | null;
+}
+
+export interface BuyerOrderDto {
+    orderId: number;
+    orderNumber: number;
+    businessId: number;
+    businessName: string;
+    brandPrimaryColor: string;
+    logoUrl?: string | null;
+    status: string;
+    itemsCount: number;
+    total: number;
+    accessToken?: string | null;
+    createdAt: string;
+    scheduledDeliveryDate?: string | null;
+}
+
+export interface BuyerHomeDto {
+    displayName: string;
+    totalPoints: number;
+    activeOrder?: BuyerActiveOrderDto | null;
+    stores: BuyerStoreDto[];
+    recentOrders: BuyerRecentOrderDto[];
+    liveCount: number;
+}
+
+export interface BuyerOrdersResponse {
+    orders: BuyerOrderDto[];
+    total: number;
+    page: number;
+    pageSize: number;
+    filter: string;
+    businessId?: number | null;
+}
+
+export interface ClientClaimCandidateDto {
+    clientId: number;
+    businessId: number;
+    businessName: string;
+    clientName: string;
+    city?: string | null;
+    ordersCount: number;
+    lastOrderAt?: string | null;
+    matchedBy: string;
+}
+
+export interface ClientClaimResultDto {
+    clientId: number;
+    businessId: number;
+    businessName: string;
+    clientName: string;
+    linkedBy: string;
+    claimedAt: string;
 }
 
 export interface ManualOrderRequest {
@@ -623,10 +809,16 @@ export interface ManualOrderRequest {
     deliveryInstructions?: string;
     alternativeAddress?: string;
     scheduledDeliveryDate?: string;
-    /** ID de clienta ya resuelto vía el resolver multi-señal. Si viene, el backend
-     *  salta el lookup por nombre y usa este ID, agregando el clientName tecleado
-     *  como alias automáticamente si difiere del nombre canónico. */
+    /** ID de clienta ya resuelto vía el resolver multi-señal. */
     clientId?: number;
+    targetOrderId?: number;
+    forceNew?: boolean;
+    isOpenDate?: boolean;
+    tags?: string;
+    initialPaymentAmount?: number;
+    initialPaymentMethod?: string;
+    totalPackages?: number;
+    deliveryTime?: string;
 }
 
 export interface LoginRequest {
@@ -841,6 +1033,9 @@ export interface UpdateOrderDetailsRequest {
     deliveryInstructions?: string;
     alternativeAddress?: string;
     scheduledDeliveryDate?: string;
+    clearScheduledDeliveryDate?: boolean;
+    isOpenDate?: boolean;
+    clientFacebookProfileUrl?: string;
 }
 
 export interface CreateAdminExpenseRequest {
@@ -1006,6 +1201,7 @@ export interface TandaProductDto {
     name: string;
     description?: string;
     basePrice: number;
+    cashPrice?: number | null;
     isActive: boolean;
     createdAt: string;
 }
@@ -1073,7 +1269,57 @@ export interface TandaViewDto {
     startDate: string;
     currentWeek: number;
     mercadoPagoPublicKey?: string | null;
+    paymentAccounts?: PublicPayoutAccountDto[];
     participants: TandaParticipantViewDto[];
+}
+
+export type PayoutAccountKind = 'clabe' | 'debitCard' | 'bankAccount' | 'phone';
+
+export interface PublicPayoutAccountDto {
+    id: number;
+    kind: PayoutAccountKind;
+    kindLabel: string;
+    holderName: string;
+    bankName?: string | null;
+    alias?: string | null;
+    accountNumber: string;
+    notes?: string | null;
+    isDefault: boolean;
+}
+
+export interface PayoutAccountDto {
+    id: number;
+    kind: PayoutAccountKind;
+    kindLabel: string;
+    holderName: string;
+    bankName?: string | null;
+    alias?: string | null;
+    maskedNumber: string;
+    numberLength: number;
+    notes?: string | null;
+    isDefault: boolean;
+    createdAt: string;
+    updatedAt: string;
+}
+
+export interface CreatePayoutAccountRequest {
+    kind: PayoutAccountKind;
+    holderName: string;
+    accountNumber: string;
+    bankName?: string | null;
+    alias?: string | null;
+    notes?: string | null;
+    isDefault: boolean;
+}
+
+export interface UpdatePayoutAccountRequest {
+    kind?: PayoutAccountKind;
+    holderName?: string;
+    accountNumber?: string;
+    bankName?: string | null;
+    alias?: string | null;
+    notes?: string | null;
+    isDefault?: boolean;
 }
 
 export interface MercadoPagoPaymentSettingsDto {

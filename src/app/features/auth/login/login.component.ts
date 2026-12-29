@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
 
@@ -11,7 +11,7 @@ const CURRENT_LEGAL_VERSION = '2026-08-17';
 
 @Component({
     selector: 'app-login',
-    imports: [FormsModule],
+    imports: [FormsModule, RouterLink],
     templateUrl: './login.component.html',
     styleUrl: './login.component.css',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -140,6 +140,9 @@ export class LoginComponent {
     }
 
     private afterAuth(): void {
+        try {
+            localStorage.removeItem('nenis_portal_mode');
+        } catch { /* ignore */ }
         // Las cuentas sin membresías deben completar primero el registro de su tienda.
         if (this.auth.memberships().length === 0) {
             this.router.navigate(['/onboarding']);

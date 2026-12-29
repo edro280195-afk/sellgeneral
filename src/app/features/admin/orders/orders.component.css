@@ -1,0 +1,223 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.rb-orders-shell {
+  --orders-pink: #ff5fa2;
+  --orders-deep: #bd2b70;
+  --orders-ink: #63314e;
+  --orders-muted: #93647f;
+  --orders-soft: #ffe4ef;
+  --orders-lilac: #e8ddff;
+  min-width: 0;
+  padding-bottom: env(safe-area-inset-bottom);
+  color: var(--orders-ink);
+}
+
+.rb-orders-heading p,
+.rb-orders-eyebrow {
+  margin: 0 0 4px;
+  color: var(--orders-pink);
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+.rb-orders-heading h1 {
+  margin: 0;
+  color: var(--orders-deep);
+  font-size: clamp(1.5rem, 4.5vw, 2rem);
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+}
+
+.rb-orders-header-actions button,
+.rb-orders-header-actions label,
+.rb-orders-header-actions a {
+  min-height: 44px;
+  border-radius: 15px;
+  font-weight: 900;
+}
+
+.rb-orders-summary {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.rb-orders-summary-card {
+  min-width: 0;
+  padding: 13px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  border-radius: 19px;
+  background: rgba(255, 250, 252, 0.86);
+  box-shadow: inset 2px 2px 7px rgba(255, 255, 255, 0.92), 0 6px 16px rgba(186, 94, 145, 0.06);
+  text-align: left;
+}
+
+.rb-orders-summary-card span,
+.rb-orders-summary-card small {
+  display: block;
+  color: var(--orders-muted);
+  font-size: 0.68rem;
+  font-weight: 900;
+}
+
+.rb-orders-summary-card strong {
+  display: block;
+  margin-top: 6px;
+  overflow: hidden;
+  color: var(--orders-deep);
+  font-size: clamp(1.1rem, 3vw, 1.4rem);
+  font-weight: 900;
+  line-height: 1.05;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rb-orders-summary-card small {
+  margin-top: 5px;
+  font-size: 0.65rem;
+  font-weight: 700;
+}
+
+.rb-orders-summary-card-primary {
+  border-color: transparent;
+  color: #fff;
+  background: linear-gradient(135deg, #ff82b8, #d83d83);
+  box-shadow: 0 5px 0 #c42e70, 0 10px 18px rgba(214, 57, 125, 0.16);
+}
+
+.rb-orders-summary-card-primary span,
+.rb-orders-summary-card-primary strong,
+.rb-orders-summary-card-primary small {
+  color: #fff;
+}
+
+.rb-orders-filters {
+  border-radius: 22px;
+  border-color: rgba(255, 255, 255, 0.86);
+  background: rgba(255, 250, 252, 0.84);
+  box-shadow: 0 10px 20px rgba(186, 94, 145, 0.06);
+}
+
+.rb-orders-filter-chips {
+  display: flex;
+  gap: 7px;
+  margin-top: 12px;
+  overflow-x: auto;
+  padding: 2px 2px 4px;
+  scrollbar-width: none;
+}
+
+.rb-orders-filter-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.rb-orders-chip {
+  display: inline-flex;
+  min-height: 34px;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+  padding: 0 12px;
+  border: 1px solid rgba(235, 194, 216, 0.72);
+  border-radius: 999px;
+  color: var(--orders-muted);
+  background: rgba(255, 255, 255, 0.76);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.rb-orders-chip strong {
+  color: var(--orders-ink);
+}
+
+.rb-orders-chip.is-active {
+  color: var(--orders-deep);
+  border-color: #f472b6;
+  background: var(--orders-soft);
+}
+
+.orders-advanced-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.rb-order-drawer {
+  max-width: 100vw;
+}
+
+.rb-drawer-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.rb-drawer-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.rb-drawer-tab {
+  flex: 1 0 auto;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 14px;
+  border: 1px solid transparent;
+  font-size: 0.74rem;
+  font-weight: 900;
+  white-space: nowrap;
+  color: var(--orders-muted);
+  background: rgba(255, 255, 255, 0.65);
+  transition: all 0.15s ease;
+}
+
+.rb-drawer-tab.is-active {
+  color: var(--orders-deep);
+  background: #fff;
+  border-color: rgba(244, 114, 182, 0.45);
+  box-shadow: 0 3px 10px rgba(236, 72, 153, 0.12);
+}
+
+.rb-focus-pulse {
+  animation: rbFocusPulse 1.4s ease-in-out 3;
+}
+
+@keyframes rbFocusPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(244, 114, 182, 0); }
+  50% { box-shadow: 0 0 0 10px rgba(244, 114, 182, 0.35); }
+}
+
+@media (max-width: 1024px) {
+  .rb-orders-summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 639px) {
+  .rb-orders-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .orders-advanced-filters:not(.is-open) {
+    display: none;
+  }
+
+  .orders-advanced-filters.is-open {
+    width: 100%;
+  }
+
+  .rb-order-drawer {
+    width: 100% !important;
+    border-radius: 0 !important;
+  }
+}

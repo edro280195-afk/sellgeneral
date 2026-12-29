@@ -1,23 +1,49 @@
-import { afterNextRender, Component, computed, DestroyRef, inject, OnInit, signal, ViewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  ViewChild,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { FormsModule } from '@angular/forms';
+import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TandaService } from '../../../core/services/tanda.service';
 import { ApiService } from '../../../core/services/api.service';
 import { ToastService } from '../../../core/services/toast.service';
-import { TandaDto, TandaParticipantDto, TandaPaymentDto, ClientDto, CLIENT_TAG_LABELS } from '../../../core/models';
-import { FormsModule } from '@angular/forms';
-import { DragDropModule, CdkDragDrop, moveItemInArray } from '@angular/cdk/drag-drop';
+import {
+  ClientDto,
+  CreateTandaParticipantItemDto,
+  TandaDto,
+  TandaParticipantDto,
+  TandaParticipantStatus,
+  TandaPaymentDto,
+  TandaPaymentProofAdminDto,
+  TandaProductDto,
+  TandaStatus,
+  UpdateTandaParticipantDto,
+} from '../../../core/models';
 import { RaffleAnimationComponent } from '../raffles/raffle-animation/raffle-animation.component';
 import {
   copyMessageToClipboard,
   MessageShareChannel,
   MessageShareRequest,
   openWhatsAppShare,
-  shareMessageToMessenger
+  shareMessageToMessenger,
 } from '../../../core/utils/message-sharing.util';
 import { MessageShareDialogComponent } from '../../../shared/components/message-share-dialog/message-share-dialog.component';
+import {
+  buildPlaceAssignments,
+  buildTandaSlots,
+  getVerifiedWeekPaidAmount,
+} from './tanda-admin.util';
 
-interface TandaPaymentForm {
+interface PaymentForm {
   amountPaid: number;
   penaltyPaid: number;
   paymentDate: string;
@@ -25,816 +51,101 @@ interface TandaPaymentForm {
   notes: string;
 }
 
+interface ParticipantForm {
+  customerId: number;
+  assignedTurn: number;
+  variant: string;
+  weeklyAmount?: number;
+  currency?: string;
+  itemCost?: number;
+  exchangeRate?: number;
+  status: TandaParticipantStatus;
+  isDelivered: boolean;
+  deliveryDate: string;
+}
+
+interface TandaEditForm {
+  productId: string;
+  name: string;
+  totalWeeks: number;
+  weeklyAmount: number;
+  penaltyAmount: number;
+  startDate: string;
+  currency?: string;
+  itemCost?: number;
+  exchangeRate?: number;
+  status: TandaStatus;
+}
+
 @Component({
   selector: 'app-tanda-detail',
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule, DragDropModule, RaffleAnimationComponent, MessageShareDialogComponent],
-  template: `
-    <div class="space-y-6 max-w-7xl mx-auto pb-20">
-      <!-- Breadcrumbs & Navigation -->
-      <div class="flex items-center justify-between mb-2">
-        <nav class="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-pink-400">
-          <a routerLink="/admin/tandas" class="hover:text-pink-600 transition-colors">Tandas</a>
-          <span class="opacity-50">/</span>
-          <span class="text-pink-900 font-black flex items-center gap-2">
-            {{ tanda()?.name || 'Cargando...' }}
-            @if (tanda() && !loading()) {
-              <button type="button" (click)="openEditModal()" aria-label="Editar tanda" class="min-h-11 min-w-11 text-pink-300 hover:text-pink-500 transition-colors text-sm">✎</button>
-            }
-          </span>
-        </nav>
-        <button [routerLink]="['/admin/tandas']" class="btn-coquette btn-ghost text-xs">← Volver</button>
-      </div>
-
-      @if (loading()) {
-        <div class="card-coquette p-20 text-center">
-            <div class="flex flex-col items-center gap-4">
-              <div class="w-12 h-12 border-4 border-pink-100 border-t-pink-500 rounded-full animate-spin"></div>
-              <p class="text-pink-400 font-bold animate-pulse">Cargando detalles de la tanda... ✨</p>
-            </div>
-        </div>
-      } @else if (tanda(); as t) {
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-fade-in">
-          
-          <!-- Main Content: Weekly Management -->
-          <div class="lg:col-span-2 space-y-6">
-            
-            <!-- Delivery Hero (SHIMMER) -->
-            <div class="card-coquette overflow-hidden relative border-pink-200">
-              <div class="absolute inset-0 bg-gradient-to-r from-pink-50 via-white to-rose-50 -z-10"></div>
-              
-              <div class="p-4 sm:p-8 relative flex flex-wrap items-center justify-between gap-4 sm:gap-6 overflow-hidden">
-                <div class="absolute inset-0 bg-gradient-to-r from-transparent via-white/60 to-transparent skew-x-12 animate-shimmer pointer-events-none"></div>
-
-                <div class="flex items-center gap-4 sm:gap-6">
-                  <div class="w-14 h-14 sm:w-20 sm:h-20 rounded-2xl sm:rounded-[2rem] bg-gradient-to-br from-pink-400 to-rose-500 shadow-lg shadow-pink-200 flex items-center justify-center text-xl sm:text-3xl text-white transform hover:rotate-6 transition-transform">
-                    📦
-                  </div>
-                  <div>
-                    <h3 class="text-xl sm:text-2xl font-black text-pink-900 font-display">Entrega de Tanda</h3>
-                    @if (sundayParticipant(); as sp) {
-                      @if (sp.isDelivered) {
-                        <p class="text-emerald-500 font-bold flex items-center gap-2 mt-1 animate-fade-in">
-                          <span class="text-xl">✅</span> ¡PRODUCTO ENTREGADO! ✨
-                        </p>
-                      } @else {
-                        <p class="text-pink-500 font-bold flex items-center gap-2 mt-1">
-                          <span class="animate-pulse">💖</span> {{ sp.customerName }} recibe hoy
-                        </p>
-                      }
-                      <div class="flex gap-2 mt-3">
-                        <span class="px-3 py-1 bg-pink-100 text-pink-700 text-[10px] font-black rounded-lg uppercase tracking-wider">Turno #{{ sp.assignedTurn }}</span>
-                        <span class="px-3 py-1 bg-emerald-100 text-emerald-700 text-[10px] font-black rounded-lg uppercase tracking-wider">Entrega: Próx. Domingo</span>
-                      </div>
-                    } @else {
-                      <p class="text-pink-400 italic mt-1 font-medium italic">Pendiente por asignar turno de entrega...</p>
-                    }
-                  </div>
-                </div>
-                
-                @if (sundayParticipant(); as sp) {
-                  @if (!sp.isDelivered) {
-                    <div class="flex flex-col sm:flex-row gap-2 items-stretch">
-                      <button type="button" (click)="addToSundayRoute(sp)"
-                              [disabled]="addingToRoute()"
-                              class="btn-coquette btn-pink min-h-11 px-4 py-3 sm:px-6 sm:py-4 shadow-xl disabled:opacity-60 disabled:cursor-not-allowed">
-                        {{ addingToRoute() ? 'Agregando...' : '📍 Agregar a ruta del domingo' }}
-                      </button>
-                      <button type="button" (click)="onConfirmSundayDelivery(sp)" class="btn-coquette btn-rose min-h-11 px-5 py-3 sm:px-8 sm:py-4 shadow-xl">Confirmar Entrega ✨</button>
-                    </div>
-                  } @else {
-                    <div class="bg-emerald-50 text-emerald-600 px-6 py-3 rounded-2xl font-black text-xs border border-emerald-100 uppercase tracking-widest">
-                       Entrega Completada
-                    </div>
-                  }
-                }
-              </div>
-            </div>
-
-            <!-- Weekly Payments Table -->
-            <div class="card-coquette p-4 sm:p-6 border-pink-100/50">
-              <div class="flex flex-col sm:flex-row items-center justify-between gap-4 mb-6">
-                <div>
-                   <h4 class="text-xs font-black text-pink-600 uppercase tracking-widest flex items-center gap-2">
-                     <span>💎</span> Panel de Gestión de Tanda
-                   </h4>
-                   <p class="text-[9px] text-pink-400 font-bold mt-1">Control de abonos y logística de entregas</p>
-                </div>
-                
-                <!-- Premium View Switcher -->
-                <div role="group" aria-label="Vistas del control de tanda" class="bg-pink-50 p-1 rounded-2xl flex gap-1 border border-pink-100/50 shadow-inner">
-                   <button type="button" (click)="viewMode.set('payments')"
-                           [attr.aria-pressed]="activeViewMode() === 'payments'"
-                           [ngClass]="activeViewMode() === 'payments' ? 'bg-white text-pink-700 shadow-sm' : 'text-pink-500 hover:text-pink-700'"
-                           class="min-h-11 px-3 sm:px-4 rounded-xl text-[10px] font-black uppercase transition-all flex items-center gap-2">
-                     <span aria-hidden="true">💳</span> Abonos
-                   </button>
-                   <button type="button" (click)="viewMode.set('table')"
-                           [attr.aria-pressed]="activeViewMode() === 'table'"
-                           [ngClass]="activeViewMode() === 'table' ? 'bg-white text-pink-700 shadow-sm' : 'text-pink-500 hover:text-pink-700'"
-                           class="hidden lg:flex min-h-11 px-3 sm:px-4 rounded-xl text-[10px] font-black uppercase transition-all items-center gap-2">
-                     <span aria-hidden="true">📋</span> Tabla
-                   </button>
-                   <button type="button" (click)="viewMode.set('visual')"
-                           [attr.aria-pressed]="activeViewMode() === 'visual'"
-                           [ngClass]="activeViewMode() === 'visual' ? 'bg-white text-pink-700 shadow-sm' : 'text-pink-500 hover:text-pink-700'"
-                           class="min-h-11 px-3 sm:px-4 rounded-xl text-[10px] font-black uppercase transition-all flex items-center gap-2">
-                     <span aria-hidden="true">🌟</span> Ruta Pro
-                   </button>
-                </div>
-              </div>
-
-              @if (activeViewMode() === 'payments') {
-                <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 animate-fade-in">
-                  @for (p of participants(); track p.id) {
-                    <article class="rounded-2xl border border-pink-100 bg-white p-3 sm:p-4 shadow-sm">
-                      <button type="button" (click)="toggleParticipantPayments(p.id)"
-                              [attr.aria-expanded]="expandedParticipantId() === p.id"
-                              [attr.aria-controls]="'payments-' + p.id"
-                              class="w-full min-h-14 flex items-center justify-between gap-3 text-left">
-                        <div class="flex items-center gap-3 min-w-0">
-                          <span class="min-h-10 min-w-10 rounded-xl bg-pink-100 text-pink-700 font-black flex items-center justify-center">#{{ p.assignedTurn }}</span>
-                          <div class="min-w-0">
-                            <span class="block truncate text-sm font-black text-pink-900">{{ p.customerName }}</span>
-                            <span class="block truncate text-xs text-pink-400">{{ getPaidWeeksCount(p) }} de {{ weeksArray().length }} abonos · Entrega {{ getDeliveryDate(t.startDate, p.assignedTurn) | date:'dd MMM' : '' : 'es-MX' }}</span>
-                          </div>
-                        </div>
-                        <span aria-hidden="true" class="text-pink-500 transition-transform" [class.rotate-180]="expandedParticipantId() === p.id">⌄</span>
-                      </button>
-
-                      @if (expandedParticipantId() === p.id) {
-                        <div [id]="'payments-' + p.id" class="pt-3">
-                          <div role="group" [attr.aria-label]="'Abonos semanales de ' + p.customerName" class="grid grid-cols-4 sm:grid-cols-6 gap-2">
-                            @for (w of weeksArray(); track w) {
-                              <button type="button"
-                                      (click)="openPaymentModal(p, w)"
-                                      [attr.aria-label]="hasPayment(p, w) ? (hasPaid(p, w) ? 'Ver o editar pago de la semana ' + w + ' de ' + p.customerName : 'Revisar pago de la semana ' + w + ' de ' + p.customerName) : 'Registrar pago de la semana ' + w + ' de ' + p.customerName"
-                                      [attr.aria-pressed]="hasPaid(p, w)"
-                                      [ngClass]="hasPaid(p, w) ? 'border-pink-300 bg-pink-100 text-pink-800' : 'border-pink-100 bg-white text-pink-500 hover:border-pink-300 hover:bg-pink-50'"
-                                      class="min-h-12 rounded-xl border px-1 py-1.5 flex flex-col items-center justify-center leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-500">
-                                <span class="text-[10px] font-black">Sem {{ w }}</span>
-                                <span class="text-[9px] font-semibold">{{ (hasPaid(p, w) ? getWeekPaidAmount(p, w) : getParticipantWeeklyAmount(p)) | currency:'MXN':'symbol-narrow':'1.0-0' }}</span>
-                              </button>
-                            }
-                          </div>
-
-                          <div class="mt-3 flex items-center justify-between gap-2 border-t border-pink-50 pt-3">
-                            @if (p.isDelivered) {
-                              <span class="text-xs font-bold text-emerald-600">✅ Entregada</span>
-                            } @else {
-                              <button type="button" (click)="onConfirmSundayDelivery(p)"
-                                      class="min-h-11 rounded-xl bg-pink-50 px-3 text-xs font-bold text-pink-700 hover:bg-pink-100">
-                                📦 Confirmar entrega
-                              </button>
-                            }
-                            <div class="flex items-center gap-1">
-                              <button type="button" (click)="openParticipantReminder(p)"
-                                      [attr.aria-label]="'Elegir cómo enviar recordatorio a ' + p.customerName"
-                                      class="min-h-11 rounded-xl px-3 text-xs font-bold text-pink-600 hover:bg-pink-50">
-                                💬 Avisar
-                              </button>
-                              <button type="button" (click)="selectedParticipantActions.set(p)"
-                                      [attr.aria-label]="'Acciones para ' + p.customerName"
-                                      class="min-h-11 min-w-11 rounded-full bg-pink-50 text-pink-500 flex items-center justify-center hover:bg-pink-100">
-                                <span aria-hidden="true">⚙️</span>
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      }
-                    </article>
-                  } @empty {
-                    <div class="col-span-full rounded-2xl border border-dashed border-pink-200 bg-pink-50/60 px-5 py-8 text-center">
-                      <p class="font-bold text-pink-700">Aún no hay participantes</p>
-                      <p class="mt-1 text-sm text-pink-500">Inscribe a la primera clienta para comenzar a registrar sus abonos.</p>
-                    </div>
-                  }
-                </div>
-              } @else if (activeViewMode() === 'table') {
-                <div class="overflow-x-auto rounded-2xl border border-pink-50 shadow-inner scrollbar-hide animate-fade-in">
-                  <table class="table-coquette w-full">
-                    <thead>
-                      <tr>
-                        <th class="sticky left-0 z-20 bg-pink-50 shadow-[4px_0_8px_rgba(131,24,67,0.03)] min-w-[180px]">Clienta</th>
-                        @for (w of weeksArray(); track w) {
-                          <th class="text-center min-w-[75px]">Sem {{ w }}</th>
-                        }
-                        <th class="text-center min-w-[100px]">📅 Entrega</th>
-                        <th class="text-center">📦</th>
-                        <th class="text-center">⚙️</th>
-                      </tr>
-                    </thead>
-                  <tbody>
-                    @for (p of participants(); track p.id) {
-                      <tr class="group">
-                        <td class="sticky left-0 z-20 bg-white group-hover:bg-pink-50/30 transition-colors shadow-[4px_0_8px_rgba(131,24,67,0.03)]">
-                          <div class="flex items-center gap-3">
-                            <!-- Turno Editable -->
-                            @if (editingTurnId() === p.id) {
-                              <input type="number" 
-                                     [value]="p.assignedTurn" 
-                                     (blur)="editingTurnId.set(null)"
-                                     (keyup.enter)="onUpdateTurn(p, $event)"
-                                     class="w-10 h-8 rounded border-pink-200 text-center font-black text-pink-600 bg-pink-50 p-1"
-                                     #turnInput
-                                     (focus)="turnInput.select()">
-                            } @else {
-                              <button type="button" (click)="editingTurnId.set(p.id)"
-                                      [attr.aria-label]="'Cambiar turno de ' + p.customerName"
-                                      class="min-h-10 min-w-10 rounded bg-pink-800 text-white text-[10px] font-black flex items-center justify-center shrink-0 hover:bg-pink-600 transition-colors">{{ p.assignedTurn }}</button>
-                            }
-                            <span class="text-sm font-black text-pink-900 truncate flex-1" [title]="p.customerName">{{ p.customerName }}</span>
-                            <!-- Botón de ajustes móvil -->
-                            <button type="button" (click)="selectedParticipantActions.set(p)"
-                                    [attr.aria-label]="'Acciones para ' + p.customerName"
-                                    class="w-8 h-8 rounded-full bg-pink-50 text-pink-400 flex items-center justify-center text-xs hover:bg-pink-100 hover:text-pink-600 transition-all shrink-0">
-                                <span aria-hidden="true">⚙️</span>
-                            </button>
-                          </div>
-                        </td>
-                        @for (w of weeksArray(); track w) {
-                          <td class="text-center p-2">
-                            @if (hasPaid(p, w)) {
-                              <button type="button" (click)="openPaymentModal(p, w)" [attr.aria-label]="hasPayment(p, w) ? (hasPaid(p, w) ? 'Ver o editar pago de la semana ' + w + ' de ' + p.customerName : 'Revisar pago de la semana ' + w + ' de ' + p.customerName) : 'Registrar pago de la semana ' + w + ' de ' + p.customerName" class="min-h-11 min-w-11 rounded-lg px-2 text-xs font-black text-pink-700 hover:bg-pink-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-500">💖 {{ getWeekPaidAmount(p, w) | currency:'MXN':'symbol-narrow':'1.0-0' }}</button>
-                            } @else {
-                              <button type="button" (click)="openPaymentModal(p, w)"
-                                      [attr.aria-label]="hasPayment(p, w) ? 'Revisar pago de la semana ' + w + ' de ' + p.customerName : 'Registrar pago de la semana ' + w + ' de ' + p.customerName"
-                                      class="w-full py-1.5 rounded-lg border border-pink-50 text-[11px] font-black text-pink-300 hover:border-pink-300 hover:text-pink-600 hover:bg-white transition-all">
-                                {{ hasPayment(p, w) ? 'Revisar' : getParticipantWeeklyAmount(p) }}
-                              </button>
-                            }
-                          </td>
-                        }
-                        @if (tanda(); as t) {
-                          <td class="text-center">
-                            <span class="text-[9px] font-black text-pink-400 uppercase tracking-tight">
-                              {{ getDeliveryDate(t.startDate, p.assignedTurn) | date:'dd MMM' : '' : 'es-MX' | uppercase }}
-                            </span>
-                          </td>
-                        }
-                        <td class="text-center">
-                          <input type="checkbox" [checked]="p.isDelivered" (click)="onConfirmSundayDelivery(p)" [attr.aria-label]="'Confirmar entrega de ' + p.customerName" class="min-h-11 min-w-11 rounded border-pink-200 text-pink-500 focus:ring-pink-300 cursor-pointer">
-                        </td>
-                        <td class="text-center">
-                          <div class="flex items-center justify-center gap-1">
-                            <button type="button" (click)="openParticipantReminder(p)" [attr.aria-label]="'Elegir cómo enviar recordatorio a ' + p.customerName" title="Avisar por WhatsApp o Messenger" class="min-h-11 min-w-11 rounded-full bg-pink-50 text-pink-600 flex items-center justify-center text-xs hover:bg-pink-100 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-500">
-                               <span aria-hidden="true">💬</span>
-                            </button>
-                            <button type="button" (click)="selectedParticipantActions.set(p)" [attr.aria-label]="'Acciones para ' + p.customerName" class="min-h-11 min-w-11 rounded-full bg-pink-50 text-pink-400 flex items-center justify-center text-xs hover:bg-pink-100 hover:text-pink-600 transition-all">
-                               <span aria-hidden="true">⚙️</span>
-                            </button>
-                          </div>
-                        </td>
-
-                      </tr>
-                    } @empty {
-                      <tr>
-                        <td [attr.colspan]="weeksArray().length + 3" class="text-center py-20 text-pink-300 font-medium">
-                          <div class="text-4xl mb-2">🌸</div>
-                          Comienza inscribiendo a las participantes
-                        </td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            } @else {
-                <!-- RUTA DE ENTREGAS CON ESTEROIDES (Visual View) -->
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-scale-in">
-                  @for (p of participants(); track p.id) {
-                    <div class="relative group">
-                       <!-- Milestone Card -->
-                       <div class="bg-gradient-to-br from-white to-pink-50/20 rounded-[2.5rem] p-6 border-2 transition-all duration-500 min-h-[220px] flex flex-col justify-between"
-                            [ngClass]="{
-                              'border-pink-200 shadow-xl shadow-pink-100/50 scale-[1.02]': p.assignedTurn === currentWeek(),
-                              'border-pink-50 opacity-80 hover:opacity-100 hover:border-pink-100': p.assignedTurn !== currentWeek(),
-                              'grayscale-[0.5]': p.isDelivered
-                            }">
-                          
-                          <!-- Card Header: Turn & Date -->
-                          <div class="flex justify-between items-start">
-                             <div class="flex flex-col">
-                                <span class="text-[9px] font-black text-pink-400 tracking-[0.2em] uppercase">Semana {{ p.assignedTurn }}</span>
-                                <h5 class="text-lg font-black text-pink-900 leading-tight">
-                                   {{ getDeliveryDate(tanda()!.startDate, p.assignedTurn) | date:'EEEE dd' : '' : 'es-MX' | uppercase }}
-                                </h5>
-                                <p class="text-[10px] text-pink-400 font-bold opacity-60">{{ getDeliveryDate(tanda()!.startDate, p.assignedTurn) | date:'MMMM yyyy' : '' : 'es-MX' | uppercase }}</p>
-                             </div>
-                             @if (p.assignedTurn === currentWeek()) {
-                               <span class="w-10 h-10 rounded-2xl bg-pink-600 text-white flex items-center justify-center text-xl shadow-lg shadow-pink-200 animate-bounce-subtle">📍</span>
-                             }
-                             @if (p.isDelivered) {
-                               <span class="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-xl">✅</span>
-                             }
-                          </div>
-
-                          <!-- Card Body: Client -->
-                          <div class="my-4">
-                             <div class="flex items-center gap-3">
-                                <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-pink-400 to-rose-400 flex items-center justify-center text-white text-xl font-black shadow-md">
-                                   {{ p.customerName?.charAt(0) }}
-                                </div>
-                                <div>
-                                   <p class="text-base font-black text-pink-900 truncate max-w-[150px]">{{ p.customerName }}</p>
-                                   <!-- VARIANTE CON ESTILO DE ETIQUETA -->
-                                   <div class="mt-1 flex items-center gap-1">
-                                      <span class="text-[8px] bg-pink-100 text-pink-600 px-2 py-0.5 rounded-full font-black uppercase tracking-wider border border-pink-200">💎 {{ p.variant || 'Sin Variante' }}</span>
-                                   </div>
-                                </div>
-                             </div>
-                          </div>
-
-                          <!-- Card Actions -->
-                          <div class="pt-2 border-t border-pink-50/50">
-                             @if (!p.isDelivered) {
-                               <button (click)="onConfirmSundayDelivery(p)" 
-                                       class="w-full py-2.5 bg-white hover:bg-pink-600 hover:text-white text-pink-600 text-[10px] font-black rounded-xl uppercase tracking-widest transition-all border border-pink-100 shadow-sm flex items-center justify-center gap-2 group-hover:scale-[1.02]">
-                                 🎁 Confirmar Entrega
-                               </button>
-                             } @else {
-                               <div class="text-center py-2 text-emerald-500 font-black text-[10px] uppercase tracking-widest flex items-center justify-center gap-2">
-                                  ✨ PRODUCTO ENTREGADO ✨
-                               </div>
-                             }
-                          </div>
-                       </div>
-                    </div>
-                  }
-                </div>
-              }
-            </div>
-          </div>
-
-          <!-- Sidebar: Actions & Info -->
-          <div class="space-y-6">
-            <!-- Tanda Summary Card -->
-            <div class="card-coquette p-6 bg-gradient-to-br from-white to-pink-50/30">
-              <h4 class="text-[10px] font-black text-pink-400 uppercase tracking-[0.2em] mb-4">Información General</h4>
-              <div class="space-y-4">
-                <div class="flex justify-between items-center text-sm">
-                  <span class="text-pink-600 font-bold italic">Producto:</span>
-                  <span class="text-pink-900 font-black">{{ t.product?.name || 'Informativo' }}</span>
-                </div>
-                <div class="flex justify-between items-center text-sm">
-                  <span class="text-pink-600 font-bold italic">Inicio:</span>
-                  <span class="text-pink-900 font-black">{{ t.startDate | date:'dd MMM yyyy' }}</span>
-                </div>
-                <div class="flex justify-between items-center text-sm">
-                  <span class="text-pink-600 font-bold italic">Paga Semanal:</span>
-                  <span class="text-base font-black text-pink-600">{{ t.weeklyAmount | currency:'MXN':'symbol-narrow':'1.0-0' }}</span>
-                </div>
-              </div>
-
-              <!-- Enlace de Clienta -->
-              @if (t.publicLink) {
-                <button type="button" (click)="openGroupShare(t.publicLink, t.name)" class="mt-6 min-h-11 w-full py-3 bg-pink-100 hover:bg-pink-200 text-pink-600 text-[10px] font-black rounded-2xl uppercase tracking-widest transition-all flex items-center justify-center gap-2 shadow-sm border border-pink-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-500">
-                  🔗 Compartir enlace con clientas
-                </button>
-              }
-            </div>
-
-            <!-- Enrollment Panel -->
-            <div class="card-coquette p-6 border-pink-200/60 bg-white/50 relative">
-              <div class="absolute -top-4 -right-4 text-4xl opacity-10">🎀</div>
-              <h4 class="text-sm font-black text-pink-600 mb-4 flex items-center gap-2">
-                <span>➕</span> Inscribir en Tanda
-              </h4>
-              
-                  <div class="flex items-center justify-between gap-2 mb-2">
-                    <label class="text-[9px] font-black text-pink-400 uppercase tracking-widest">Clienta</label>
-                    <button (click)="showOnlyFrequent.set(!showOnlyFrequent())" 
-                            class="text-[9px] font-black px-2 py-0.5 rounded-full border transition-all"
-                            [class]="showOnlyFrequent() ? 'bg-pink-100 text-pink-600 border-pink-200' : 'bg-gray-100 text-gray-500 border-gray-200'">
-                      {{ showOnlyFrequent() ? '✨ Frecuentes' : '👥 Todas' }}
-                    </button>
-                  </div>
-                  <div class="relative">
-                    <input class="input-coquette py-2 text-xs" 
-                           [ngModel]="clientSearch()" 
-                           (ngModelChange)="onClientSearch($event)"
-                           (focus)="showSuggestions.set(true)"
-                           (blur)="hideSuggestionsWithDelay()"
-                           (keydown)="onClientKeydown($event)"
-                           placeholder="Buscar por nombre..." />
-                    
-                    @if (showSuggestions() && filteredClientsSearch().length > 0) {
-                      <div class="absolute top-full left-0 right-0 z-50 mt-1 glass-strong rounded-xl p-1 border border-pink-100 shadow-lg max-h-60 overflow-y-auto scrollbar-hide animate-slide-down">
-                        @for (c of filteredClientsSearch(); track c.id; let i = $index) {
-                          <div (click)="selectClientToEnroll(c)" 
-                               [class.bg-pink-50]="i === selectedSuggestionIdx()"
-                               class="p-2.5 hover:bg-pink-50 rounded-lg cursor-pointer transition-colors group flex items-center justify-between gap-3">
-                             <div class="min-w-0">
-                                <p class="text-xs font-bold text-pink-900 group-hover:text-pink-600 truncate">{{ c.name }}</p>
-                                <div class="flex items-center gap-1.5 mt-0.5">
-                                  <span class="text-[8px] font-black uppercase tracking-tighter text-pink-400">{{ c.tag }}</span>
-                                  @if (c.ordersCount > 0) {
-                                    <span class="text-[8px] bg-purple-50 text-purple-600 px-1 rounded border border-purple-100 font-bold">FRECUENTE</span>
-                                  }
-                                </div>
-                             </div>
-                             <span class="w-6 h-6 rounded-full bg-pink-100 flex items-center justify-center text-[10px] shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">➕</span>
-                          </div>
-                        }
-                      </div>
-                    } @else if (showSuggestions() && clientSearch().length >= 2) {
-                      <div class="absolute top-full left-0 right-0 z-50 mt-1 glass-strong rounded-xl p-4 text-center border border-pink-100 shadow-lg animate-slide-down">
-                        <p class="text-[10px] text-pink-400 font-medium italic">No se encontraron coincidencias 🔍</p>
-                      </div>
-                    }
-                  </div>
-
-                @if (selectedClient(); as sc) {
-                  <div class="p-4 bg-gradient-to-br from-pink-50 to-white rounded-2xl border border-pink-200 animate-scale-in">
-                    <div class="flex items-center gap-3 mb-4">
-                       <div class="w-10 h-10 rounded-full bg-pink-100 flex items-center justify-center text-pink-600 font-black text-sm">
-                          {{ sc.name.charAt(0) }}
-                       </div>
-                       <div class="flex-1">
-                          <p class="text-sm font-black text-pink-900 leading-tight">{{ sc.name }}</p>
-                          <p class="text-[10px] text-pink-400 font-bold uppercase">{{ sc.tag || 'Clienta' }}</p>
-                       </div>
-                    </div>
-                    
-                    <div class="space-y-4">
-                      <div class="flex gap-4">
-                        <div class="flex-1">
-                          <label class="text-[9px] font-black text-pink-400 uppercase mb-1 block">Variante (Color/Modelo)</label>
-                          <input type="text" [(ngModel)]="enrollVariant" class="input-coquette py-1.5 text-xs font-bold" placeholder="Ej. Rosa Pastel" />
-                        </div>
-                        <div class="w-20">
-                          <label class="text-[9px] font-black text-pink-400 uppercase mb-1 block">Turno #</label>
-                          <input type="number" [(ngModel)]="enrollTurn" class="input-coquette py-1.5 text-xs text-center font-black" min="1" [max]="t.totalWeeks" />
-                        </div>
-                      </div>
-                      <div>
-                        <label class="text-[9px] font-black text-pink-400 uppercase mb-1 block">Abono Semanal (vacío = usar {{ t.weeklyAmount | currency:'MXN':'symbol-narrow':'1.0-0' }})</label>
-                        <input type="number" [(ngModel)]="enrollWeeklyAmount" class="input-coquette py-1.5 text-xs font-bold" placeholder="Ej. 350" />
-                      </div>
-                      <button (click)="onAddParticipant()" [disabled]="isEnrolling()" class="btn-coquette btn-pink w-full py-3 text-[10px] font-black shadow-md">
-                        @if (isEnrolling()) { <span class="animate-spin italic">⌛</span> } @else { Inscribir en Tanda 🎀 }
-                      </button>
-                    </div>
-                  </div>
-                }
-              </div>
-
-              <!-- Tanda Actions -->
-            <div class="space-y-3">
-              <button class="btn-coquette btn-pink w-full justify-center text-[10px] py-3 font-black shadow-lg" (click)="onShuffle()">
-                🎡 Mostrar ruleta de lugares
-              </button>
-              <button class="btn-coquette btn-purple w-full justify-center text-[10px] py-3 font-black shadow-lg mt-3" (click)="openReorderModal()">
-                🔄 Reordenar Lista
-              </button>
-              <button class="btn-coquette btn-outline-pink w-full justify-center text-[10px] py-3 font-black shadow-sm" (click)="onProcessPenalties()">
-                ⚠️ Procesar Retrasos
-              </button>
-              <button type="button" (click)="toggleTandaStatus()" [disabled]="isUpdatingTanda()" class="min-h-11 bg-rose-50 border border-rose-100 text-rose-500 hover:text-rose-700 hover:bg-rose-100/70 rounded-3xl w-full py-3 text-[10px] font-black transition-all disabled:opacity-60">
-                {{ isUpdatingTanda() ? 'Guardando estado…' : (t.status === 'Cancelled' ? '✨ Reactivar Tanda' : '🚫 Cancelar Tanda') }}
-              </button>
-            </div>
-          </div>
-        </div>
-      }
-      
-      <!-- PAYMENT MODAL -->
-      @if (showPaymentModal()) {
-        <div class="fixed inset-0 z-[100] flex items-end justify-center p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:items-center sm:p-4 animate-fade-in" role="presentation">
-          <div class="absolute inset-0 bg-pink-900/30 backdrop-blur-md" (click)="closePaymentModal()"></div>
-          <section class="card-coquette relative z-10 max-h-[calc(100dvh-1rem)] w-full max-w-lg overflow-y-auto overscroll-contain !bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:p-7 animate-scale-in" role="dialog" aria-modal="true" aria-labelledby="payment-modal-title">
-             <div class="mb-5 flex items-start justify-between gap-3">
-               <div>
-                 <p class="text-[10px] font-black uppercase tracking-widest text-pink-400">{{ editingPaymentId() ? 'Movimiento registrado' : 'Nuevo movimiento' }}</p>
-                 <h3 id="payment-modal-title" class="mt-1 text-xl font-black text-pink-900">{{ editingPaymentId() ? 'Editar abono' : 'Registrar abono' }}</h3>
-               </div>
-               <button type="button" (click)="closePaymentModal()" aria-label="Cerrar detalles del abono" class="min-h-11 min-w-11 rounded-full bg-pink-50 text-xl font-black text-pink-700">×</button>
-             </div>
-             
-             <div class="mb-5 rounded-2xl border border-pink-100 bg-gradient-to-br from-pink-50 to-rose-50 p-4 text-center">
-                <p class="text-[10px] font-black uppercase tracking-widest text-pink-400">{{ activePayment()?.participant?.customerName }} · Semana {{ activePayment()?.week }}</p>
-                
-                <p class="mt-1 text-sm font-bold text-pink-800">Cuota {{ getParticipantWeeklyAmount(activePayment()!.participant) | currency:'MXN':'symbol-narrow':'1.0-0' }} · Registrado {{ getWeekPaidAmount(activePayment()!.participant, activePayment()!.week) | currency:'MXN':'symbol-narrow':'1.0-0' }}</p>
-             </div>
-
-             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-               <div>
-                 <label for="payment-amount" class="mb-1 block text-xs font-bold text-pink-800">Monto abonado</label>
-                 <input id="payment-amount" type="number" min="0.01" step="0.01" inputmode="decimal" [(ngModel)]="paymentForm().amountPaid" class="input-coquette min-h-11 w-full text-base" />
-               </div>
-               <div>
-                 <label for="payment-penalty" class="mb-1 block text-xs font-bold text-pink-800">Penalización pagada</label>
-                 <input id="payment-penalty" type="number" min="0" step="0.01" inputmode="decimal" [(ngModel)]="paymentForm().penaltyPaid" class="input-coquette min-h-11 w-full text-base" />
-               </div>
-               <div>
-                 <label for="payment-date" class="mb-1 block text-xs font-bold text-pink-800">Fecha y hora</label>
-                 <input id="payment-date" type="datetime-local" [(ngModel)]="paymentForm().paymentDate" class="input-coquette min-h-11 w-full text-base" />
-               </div>
-               <div class="flex items-end">
-                 <label class="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl border border-pink-100 bg-pink-50/70 px-3 text-xs font-bold text-pink-800">
-                   <input type="checkbox" [(ngModel)]="paymentForm().isVerified" class="h-5 w-5 accent-pink-600" />
-                   Pago verificado
-                 </label>
-               </div>
-               <div class="sm:col-span-2">
-                 <label for="payment-notes" class="mb-1 block text-xs font-bold text-pink-800">Notas o referencia</label>
-                 <textarea id="payment-notes" rows="2" maxlength="500" [(ngModel)]="paymentForm().notes" class="input-coquette min-h-[72px] w-full text-base" placeholder="Transferencia, efectivo, referencia…"></textarea>
-               </div>
-             </div>
-
-             <div class="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
-               @if (editingPaymentId()) {
-                 <button type="button" (click)="onRemovePayment(activePayment()!.participant, activePayment()!.week)" [disabled]="isSavingPay()" class="min-h-11 rounded-xl border border-rose-200 px-4 text-sm font-bold text-rose-700 hover:bg-rose-50">Eliminar abono</button>
-               }
-               <div class="flex flex-col-reverse gap-2 sm:ml-auto sm:flex-row">
-                 <button type="button" (click)="closePaymentModal()" class="btn-coquette btn-ghost min-h-11 flex-1 justify-center">Cancelar</button>
-                 <button type="button" (click)="confirmPayment()" [disabled]="isSavingPay()" class="btn-coquette btn-pink min-h-11 flex-1 justify-center shadow-lg">
-                   @if (isSavingPay()) { <span aria-hidden="true" class="animate-spin italic">⌛</span> Guardando… } @else { {{ editingPaymentId() ? 'Guardar cambios' : 'Registrar abono' }} 💖 }
-                 </button>
-               </div>
-             </div>
-          </section>
-        </div>
-      }
-
-      <!-- EDIT TANDA MODAL -->
-      @if (showEditModal()) {
-        <div class="fixed inset-0 z-[100] flex items-center justify-center p-4 animate-fade-in">
-          <div class="absolute inset-0 bg-pink-900/30 backdrop-blur-md" (click)="showEditModal.set(false)"></div>
-          <div class="card-coquette bg-white p-8 w-full max-w-lg relative z-10 animate-scale-in">
-             <h3 class="text-xl font-black text-pink-900 mb-6 flex items-center gap-2">
-                <span class="text-2xl">📝</span> Editar Detalles de Tanda
-             </h3>
-             
-             <div class="grid grid-cols-2 gap-4 mb-8">
-               <div class="col-span-2">
-                 <label class="text-[10px] font-black text-pink-400 uppercase mb-1 block">Nombre de la Tanda</label>
-                 <input type="text" [(ngModel)]="editForm().name" class="input-coquette py-2" />
-               </div>
-               
-               <div>
-                 <label class="text-[10px] font-black text-pink-400 uppercase mb-1 block">Semanas Totales</label>
-                 <input type="number" [(ngModel)]="editForm().totalWeeks" class="input-coquette py-2" />
-               </div>
-               
-               <div>
-                 <label class="text-[10px] font-black text-pink-400 uppercase mb-1 block">Fecha de Inicio</label>
-                 <input type="date" [(ngModel)]="editForm().startDate" class="input-coquette py-2" />
-               </div>
-               
-               <div>
-                 <label class="text-[10px] font-black text-pink-400 uppercase mb-1 block">Monto Semanal</label>
-                 <input type="number" [(ngModel)]="editForm().weeklyAmount" class="input-coquette py-2" />
-               </div>
-               
-               <div>
-                 <label class="text-[10px] font-black text-pink-400 uppercase mb-1 block">Penalización</label>
-                 <input type="number" [(ngModel)]="editForm().penaltyAmount" class="input-coquette py-2" />
-               </div>
-             </div>
-
-             <div class="flex gap-4">
-                <button (click)="showEditModal.set(false)" class="btn-coquette btn-ghost flex-1 justify-center">Cancelar</button>
-                <button (click)="onUpdateTanda()" [disabled]="isUpdatingTanda()" class="btn-coquette btn-pink flex-1 justify-center shadow-lg">
-                   @if (isUpdatingTanda()) { <span class="animate-spin italic">⌛</span> } @else { Guardar Cambios ✨ }
-                </button>
-             </div>
-          </div>
-        </div>
-      }
-
-      <!-- ACTION SHEET: Participant Management -->
-      @if (selectedParticipantActions(); as p) {
-        <!-- PARTICIPANT ACTIONS (Mobile Optimized Modal) -->
-        <div class="fixed inset-0 z-[110] flex items-center justify-center p-4 animate-fade-in">
-          <div class="absolute inset-0 bg-pink-900/30 backdrop-blur-sm" (click)="selectedParticipantActions.set(null)"></div>
-          <div class="bg-white w-full max-w-sm rounded-[2.5rem] p-8 relative z-10 animate-scale-in shadow-2xl border border-pink-100">
-             <div class="w-12 h-1.5 bg-pink-100 rounded-full mx-auto mb-6 sm:hidden"></div>
-             
-             <div class="text-center mb-8">
-               <div class="w-16 h-16 bg-gradient-to-br from-pink-400 to-rose-400 rounded-3xl mx-auto flex items-center justify-center text-white text-2xl shadow-lg mb-4">
-                  {{ p.customerName?.charAt(0) }}
-               </div>
-               <h3 class="text-xl font-black text-pink-900">{{ p.customerName }}</h3>
-               <p class="text-xs font-bold text-pink-400 uppercase tracking-widest mt-1">Turno #{{ p.assignedTurn }}</p>
-             </div>
-
-             <div class="space-y-3">
-                <button (click)="editingTurnId.set(p.id); selectedParticipantActions.set(null)" 
-                        class="w-full py-4 bg-pink-50 hover:bg-pink-100 text-pink-600 font-black rounded-2xl flex items-center justify-center gap-3 transition-all border border-pink-100">
-                  <span class="text-lg">🔢</span> Cambiar Turno
-                </button>
-                <button (click)="editingVariantId.set(p.id); editVariantValue = p.variant || ''; selectedParticipantActions.set(null)" 
-                        class="w-full py-4 bg-pink-50 hover:bg-pink-100 text-pink-600 font-black rounded-2xl flex items-center justify-center gap-3 transition-all border border-pink-100">
-                  <span class="text-lg">🎨</span> Editar Variante
-                </button>
-                <button (click)="showRemoveConfirm.set(p); selectedParticipantActions.set(null)" 
-                        class="w-full py-4 bg-rose-50 hover:bg-rose-100 text-rose-500 font-black rounded-2xl flex items-center justify-center gap-3 transition-all border border-rose-100">
-                  <span class="text-lg">🗑️</span> Quitar de esta Tanda
-                </button>
-                <button (click)="selectedParticipantActions.set(null)" 
-                        class="w-full py-4 text-pink-300 font-bold rounded-2xl flex items-center justify-center gap-3 transition-all">
-                  Cancelar
-                </button>
-             </div>
-          </div>
-        </div>
-      }
-
-      <!-- EDIT VARIANT MODAL -->
-      @if (editingVariantId(); as id) {
-        <div class="fixed inset-0 z-[120] flex items-center justify-center p-4 animate-fade-in">
-          <div class="absolute inset-0 bg-pink-900/30 backdrop-blur-md" (click)="editingVariantId.set(null)"></div>
-          <div class="card-coquette bg-white p-8 w-full max-w-sm relative z-10 animate-scale-in">
-             <h3 class="text-xl font-black text-pink-900 mb-6 flex items-center gap-2">
-                <span class="text-2xl">🎨</span> Variante del Producto
-             </h3>
-             
-             <div class="mb-8">
-               <label class="text-[10px] font-black text-pink-400 uppercase mb-1 block">Color / Modelo / Variante</label>
-               <input type="text" [(ngModel)]="editVariantValue" class="input-coquette py-3 font-bold" placeholder="Escribe la variante aquí..." #vInput (keyup.enter)="onUpdateVariant(id)" />
-             </div>
-
-             <div class="flex gap-4">
-                <button (click)="editingVariantId.set(null)" class="btn-coquette btn-ghost flex-1 justify-center">Cancelar</button>
-                <button (click)="onUpdateVariant(id)" [disabled]="isUpdatingVariant()" class="btn-coquette btn-pink flex-1 justify-center shadow-lg">
-                   @if (isUpdatingVariant()) { <span class="animate-spin italic">⌛</span> } @else { Guardar ✨ }
-                </button>
-             </div>
-          </div>
-        </div>
-      }
-
-      <!-- CUSTOM CONFIRMATION MODAL -->
-      @if (showRemoveConfirm(); as p) {
-        <div class="fixed inset-0 z-[120] flex items-center justify-center p-4 animate-fade-in">
-          <div class="absolute inset-0 bg-rose-900/40 backdrop-blur-md"></div>
-          <div class="card-coquette bg-white p-8 w-full max-w-sm relative z-10 animate-scale-in border-rose-100">
-             <div class="w-20 h-20 bg-rose-100 rounded-full mx-auto flex items-center justify-center text-rose-500 text-4xl mb-6 animate-bounce-slow">
-                ⚠️
-             </div>
-             <h3 class="text-xl font-black text-rose-900 text-center mb-2">¿Estás segura?</h3>
-             <p class="text-sm text-rose-400 text-center font-medium leading-relaxed mb-8">
-               Vas a quitar a <span class="font-black text-rose-600">{{ p.customerName }}</span> de la tanda. Sus pagos también se borrarán de forma permanente. 🎀
-             </p>
-
-             <div class="flex gap-4">
-                <button (click)="showRemoveConfirm.set(null)" class="btn-coquette btn-ghost flex-1 justify-center">No, esperar</button>
-                <button (click)="confirmRemoveParticipant(p)" class="btn-coquette btn-rose flex-1 justify-center shadow-lg shadow-rose-200">
-                   Sí, quitar ✨
-                </button>
-             </div>
-          </div>
-        </div>
-      }
-
-      <!-- CUSTOM DELIVERY CONFIRMATION MODAL -->
-      @if (confirmingDelivery(); as p) {
-        <div class="fixed inset-0 z-[120] flex items-center justify-center p-4 animate-fade-in">
-          <div class="absolute inset-0 bg-pink-900/40 backdrop-blur-md"></div>
-          <div class="card-coquette bg-white p-8 w-full max-w-sm relative z-10 animate-scale-in">
-             <div class="w-20 h-20 bg-pink-100 rounded-full mx-auto flex items-center justify-center text-pink-500 text-4xl mb-6 animate-bounce-subtle">
-                🎁
-             </div>
-             <h3 class="text-xl font-black text-pink-900 text-center mb-2">¿Confirmar Entrega?</h3>
-             <p class="text-sm text-pink-400 text-center font-medium leading-relaxed mb-8">
-               ¿Confirmas que <span class="font-black text-pink-600">{{ p.customerName }}</span> recibió su producto hoy? ✨
-             </p>
-
-             <div class="flex gap-4">
-                <button (click)="confirmingDelivery.set(null)" class="btn-coquette btn-ghost flex-1 justify-center">Cancelar</button>
-                <button (click)="confirmDelivery(p)" class="btn-coquette btn-pink flex-1 justify-center shadow-lg shadow-pink-200">
-                   Sí, confirmar ✨
-                </button>
-             </div>
-          </div>
-        </div>
-      }
-    </div>
-
-    <!-- Ruleta de Sorteo -->
-    @if (showRoulette()) {
-      <app-raffle-animation
-        [customTitle]="tanda()?.name"
-        [participants]="rouletteParticipants()"
-        [winnerNames]="rouletteWinnerNames()"
-        [turnNumbers]="rouletteTurnNumbers()"
-        animationType="roulette"
-        (close)="showRoulette.set(false)"
-        (startRequested)="handleRouletteStart()"
-      ></app-raffle-animation>
-    }
-
-
-    <!-- Modal de Reordenamiento Drag & Drop -->
-    @if (showReorderModal()) {
-      <div class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4 animate-in fade-in duration-300">
-        <div class="bg-white rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl flex flex-col max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-2rem)]">
-          <!-- Header -->
-          <div class="p-4 sm:p-6 border-b flex justify-between items-center gap-3 bg-gradient-to-r from-purple-50 to-pink-50">
-            <div>
-              <h3 class="text-xl font-bold text-gray-800">Reordenar Participantes</h3>
-              <p class="text-xs text-gray-500">Arrastra para cambiar el orden de los turnos</p>
-            </div>
-            <button (click)="showReorderModal.set(false)" class="p-2 hover:bg-white rounded-full transition-colors">
-              <span class="text-2xl text-gray-400">×</span>
-            </button>
-          </div>
-
-          <!-- Draggable List -->
-          <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 bg-gray-50/30">
-            <div cdkDropList 
-                 (cdkDropListDropped)="drop($event)"
-                 class="space-y-3">
-              @for (p of reorderList(); track p.id) {
-                <div cdkDrag 
-                     class="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm flex items-center gap-4 cursor-move hover:border-purple-300 transition-colors group">
-                  <div class="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center text-xs font-bold text-gray-400 group-hover:bg-purple-100 group-hover:text-purple-600 transition-colors">
-                    {{ $index + 1 }}
-                  </div>
-                  <div class="flex-1">
-                    <p class="font-semibold text-gray-800">{{ p.customerName }}</p>
-                    <p class="text-xs text-gray-400">{{ p.variant || 'Sin variante' }}</p>
-                  </div>
-                  <div class="text-gray-300 group-hover:text-purple-400">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M7 15l5 5 5-5M7 9l5-5 5 5" />
-                    </svg>
-                  </div>
-
-                  <!-- Placeholder while dragging -->
-                  <div *cdkDragPlaceholder class="bg-purple-50 border-2 border-dashed border-purple-200 h-16 rounded-2xl"></div>
-                </div>
-              }
-            </div>
-          </div>
-
-          <!-- Footer -->
-          <div class="p-4 sm:p-6 pb-[calc(1rem+env(safe-area-inset-bottom))] bg-white border-t flex flex-col sm:flex-row gap-3">
-            <button (click)="showReorderModal.set(false)" 
-                    class="flex-1 px-6 py-3 border border-gray-200 text-gray-600 rounded-2xl hover:bg-gray-50 font-semibold transition-all">
-              Cancelar
-            </button>
-            <button (click)="onSaveReorder()" 
-                    [disabled]="isSavingReorder()"
-                    class="flex-1 px-6 py-3 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-2xl hover:shadow-lg hover:scale-[1.02] active:scale-95 font-semibold transition-all disabled:opacity-50 disabled:scale-100">
-              @if (isSavingReorder()) {
-                <span>Guardando...</span>
-              } @else {
-                <span>Guardar Nuevo Orden</span>
-              }
-            </button>
-          </div>
-        </div>
-      </div>
-    }
-    @if (shareRequest(); as request) {
-      <app-message-share-dialog
-        [title]="request.title"
-        [recipientName]="request.recipientName"
-        [message]="request.message"
-        (channelSelected)="shareTandaMessage($event)"
-        (closed)="shareRequest.set(null)" />
-    }
-  `,
-  styles: []
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    CommonModule,
+    RouterLink,
+    FormsModule,
+    DragDropModule,
+    RaffleAnimationComponent,
+    MessageShareDialogComponent,
+  ],
+  templateUrl: './tanda-detail.component.html',
+  styleUrl: './tanda-detail.component.css',
 })
 export class TandaDetailComponent implements OnInit {
-  private destroyRef = inject(DestroyRef);
   private route = inject(ActivatedRoute);
   private tandaService = inject(TandaService);
   private apiService = inject(ApiService);
   private toastService = inject(ToastService);
+  private destroyRef = inject(DestroyRef);
 
   tanda = signal<TandaDto | null>(null);
   participants = signal<TandaParticipantDto[]>([]);
-  expandedParticipantId = signal<string | null>(null);
+  paymentProofs = signal<TandaPaymentProofAdminDto[]>([]);
+  reviewingProofId = signal<string | null>(null);
   weeksArray = signal<number[]>([]);
   sundayParticipant = signal<TandaParticipantDto | null>(null);
   loading = signal(true);
+  viewMode = signal<'table' | 'visual'>('table');
+  selectedWeekMobile = signal<number>(1);
+
   shareRequest = signal<MessageShareRequest | null>(null);
-  viewMode = signal<'table' | 'payments' | 'visual'>('table');
-  isCompactViewport = signal(false);
-  activeViewMode = computed(() => this.isCompactViewport() && this.viewMode() === 'table' ? 'payments' : this.viewMode());
+  isDrawingTurns = signal(false);
+
+  mobileWeekStats = computed(() => {
+    const w = this.selectedWeekMobile();
+    const parts = this.participants();
+    let collected = 0;
+    let paidCount = 0;
+    for (const p of parts) {
+      const paid = this.getWeekPaidAmount(p, w);
+      collected += paid;
+      if (paid >= this.getParticipantWeeklyAmount(p)) {
+        paidCount++;
+      }
+    }
+    return { collected, paidCount };
+  });
 
   currentWeek = computed(() => {
     const t = this.tanda();
-    if (!t || !t.startDate) return 0;
-
-    // Parseamos la fecha ignorando zona horaria para consistencia con el backend
+    if (!t) return 1;
+    if (t.currentWeek && t.currentWeek > 0) return t.currentWeek;
     const datePart = t.startDate.split('T')[0];
     const parts = datePart.split('-');
     const startDate = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
-
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     startDate.setHours(0, 0, 0, 0);
+    const diffDays = Math.floor((today.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
+    if (diffDays <= 0) return 1;
+    return Math.floor(diffDays / 7) + 1;
+  });
 
-    const diffTime = today.getTime() - startDate.getTime();
-    const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
-
-    if (diffDays < 0) return 0;
-    // Lógica espejo del backend: El domingo es el cierre (día 7), el lunes cambia (día 8)
-    return Math.floor((diffDays === 0 ? 0 : diffDays - 1) / 7) + 1;
+  canDrawTurns = computed(() => {
+    const parts = this.participants();
+    if (parts.length < 2) return false;
+    return parts.every(p => !p.isDelivered && !p.deliveryDate && (!p.payments || p.payments.length === 0));
   });
 
   getDeliveryDate(startDate: string, turn: number): Date {
@@ -844,72 +155,16 @@ export class TandaDetailComponent implements OnInit {
     const year = parseInt(parts[0], 10);
     const month = parseInt(parts[1], 10) - 1;
     const day = parseInt(parts[2], 10);
-    
-    // Obtenemos la fecha base (inicio de la tanda)
-    let date = new Date(year, month, day, 12, 0, 0);
-    
-    // Encontramos el domingo de esa misma semana (el primer domingo on or after startDate)
-    // getDay(): 0=Sun, 1=Mon, ..., 6=Sat
+
+    const date = new Date(year, month, day, 12, 0, 0);
     const daysToSunday = (7 - date.getDay()) % 7;
-    date.setDate(date.getDate() + daysToSunday);
-    
-    // Ahora sumamos las semanas según el turno
-    date.setDate(date.getDate() + (turn - 1) * 7);
+    date.setDate(date.getDate() + daysToSunday + (turn - 1) * 7);
     return date;
   }
 
-  openParticipantReminder(p: TandaParticipantDto): void {
-    this.tandaService.getWhatsAppReminder(p.id).subscribe({
-      next: (res) => {
-        this.shareRequest.set({
-          title: res.hasPaidWeek ? 'Abono registrado' : 'Recordatorio de tanda',
-          recipientName: res.customerName || p.customerName || 'la participante',
-          phone: res.phone,
-          message: res.messageText
-        });
-      },
-      error: () => this.toastService.show('No pudimos generar el recordatorio de la tanda', 'error')
-    });
-  }
-
-  openGroupShare(publicLink: string | undefined, tandaName: string): void {
-    if (!publicLink) return;
-    this.shareRequest.set({
-      title: 'Enlace de la tanda',
-      recipientName: 'las participantes',
-      message: `Hola 💕 Te comparto el enlace de *${tandaName}* para consultar la información del grupo:\n${publicLink}`
-    });
-  }
-
-  async shareTandaMessage(channel: MessageShareChannel): Promise<void> {
-    const request = this.shareRequest();
-    if (!request) return;
-    this.shareRequest.set(null);
-
-    try {
-      if (channel === 'whatsapp') {
-        openWhatsAppShare(request.phone, request.message);
-        this.toastService.show('WhatsApp quedó listo con el mensaje; revísalo y envíalo.', 'success');
-        return;
-      }
-
-      if (channel === 'messenger') {
-        const result = await shareMessageToMessenger(request.title, request.message);
-        if (result === 'shared') this.toastService.show('El mensaje se compartió desde las opciones del teléfono.', 'success');
-        if (result === 'copied') this.toastService.show('Mensaje copiado; pégalo en Messenger.', 'success');
-        return;
-      }
-
-      await copyMessageToClipboard(request.message);
-      this.toastService.show('Mensaje copiado al portapapeles ✨', 'success');
-    } catch {
-      this.toastService.show('No pudimos preparar el mensaje para compartir', 'error');
-    }
-  }
-
   // Inscripción
-
   allClients = signal<ClientDto[]>([]);
+  tandaProducts = signal<TandaProductDto[]>([]);
   clientSearch = signal('');
   showOnlyFrequent = signal(true);
   confirmingDelivery = signal<TandaParticipantDto | null>(null);
@@ -920,139 +175,208 @@ export class TandaDetailComponent implements OnInit {
   enrollTurn = 1;
   enrollVariant = '';
   enrollWeeklyAmount?: number;
+  enrollCurrency = 'MXN';
+  enrollItemCost?: number;
+  enrollExchangeRate?: number;
   isEnrolling = signal(false);
 
-  // Reordenamiento y Sorteo
+  // Reordenamiento y Ruleta
   showReorderModal = signal(false);
-  reorderList = signal<TandaParticipantDto[]>([]);
+  reorderSlots = signal<Array<TandaParticipantDto | null>>([]);
   isSavingReorder = signal(false);
 
   showRoulette = signal(false);
-  rouletteParticipants = signal<{ id: string, name: string }[]>([]);
+  rouletteParticipants = signal<{ id: string; name: string }[]>([]);
   rouletteWinnerNames = signal<string[]>([]);
   rouletteTurnNumbers = signal<number[]>([]);
 
   @ViewChild(RaffleAnimationComponent) raffleComponent?: RaffleAnimationComponent;
 
-  constructor() {
-    afterNextRender(() => {
-      const mediaQuery = window.matchMedia('(max-width: 1023px)');
-      const updateViewportMode = () => this.isCompactViewport.set(mediaQuery.matches);
-      updateViewportMode();
-      mediaQuery.addEventListener('change', updateViewportMode);
-      this.destroyRef.onDestroy(() => mediaQuery.removeEventListener('change', updateViewportMode));
-    });
-  }
-
   // Pago
   showPaymentModal = signal(false);
   isSavingPay = signal(false);
+  activePayment = signal<{ participant: TandaParticipantDto; week: number } | null>(null);
   editingPaymentId = signal<string | null>(null);
-  activePayment = signal<{ participant: TandaParticipantDto, week: number } | null>(null);
-  paymentForm = signal<TandaPaymentForm>(this.createEmptyPaymentForm());
+  pendingDeletePaymentId = signal<string | null>(null);
+  paymentForm = signal<PaymentForm>(this.createEmptyPaymentForm());
 
-  // Edición
+  paymentsForActiveWeek = computed(() => {
+    const active = this.activePayment();
+    if (!active) return [];
+    return (active.participant.payments ?? [])
+      .filter(payment => payment.weekNumber === active.week)
+      .sort((a, b) => b.paymentDate.localeCompare(a.paymentDate));
+  });
+
+  // Edición Tanda
   showEditModal = signal(false);
   isUpdatingTanda = signal(false);
-  editForm = signal({
+  editForm = signal<TandaEditForm>({
+    productId: '',
     name: '',
     totalWeeks: 10,
     weeklyAmount: 0,
     penaltyAmount: 0,
-    startDate: ''
+    startDate: '',
+    status: 'Active',
   });
 
-  // Reordenamiento y Eliminación
+  // Participantes y artículos mixtos
   editingTurnId = signal<string | null>(null);
-  editingVariantId = signal<string | null>(null);
-  editVariantValue = '';
-  isUpdatingVariant = signal(false);
   selectedParticipantActions = signal<TandaParticipantDto | null>(null);
   showRemoveConfirm = signal<TandaParticipantDto | null>(null);
+  editingParticipant = signal<TandaParticipantDto | null>(null);
+  editingItemsParticipant = signal<TandaParticipantDto | null>(null);
+  itemDrafts: CreateTandaParticipantItemDto[] = [];
+  isSavingItems = signal(false);
+  isUpdatingParticipant = signal(false);
+  editParticipantClientSearch = signal('');
+  showEditParticipantSuggestions = signal(false);
+  participantForm = signal<ParticipantForm>({
+    customerId: 0,
+    assignedTurn: 1,
+    variant: '',
+    weeklyAmount: undefined,
+    status: 'Active',
+    isDelivered: false,
+    deliveryDate: '',
+  });
+
+  filteredEditParticipantClients = computed(() => {
+    const s = this.editParticipantClientSearch().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+    const clients = this.allClients();
+    if (!s) return clients.slice(0, 10);
+    return clients.filter(cl => {
+      const name = (cl.name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const phone = cl.phone || '';
+      return name.includes(s) || phone.includes(s);
+    }).slice(0, 12);
+  });
 
   filteredClientsSearch = computed(() => {
-    const s = this.clientSearch().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+    const s = this.clientSearch().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
     const frequentOnly = this.showOnlyFrequent();
     const clients = this.allClients();
 
     return clients.filter(c => {
-      const clientName = c.name?.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "") || "";
+      const clientName = c.name?.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') || '';
       const matchesSearch = !s || clientName.includes(s);
       const isFrequent = (c.ordersCount && c.ordersCount >= 1) || c.type === 'Frecuente';
-
       return matchesSearch && (!frequentOnly || isFrequent);
     }).slice(0, 10);
   });
 
   ngOnInit() {
-    this.route.params.subscribe(params => {
-      this.loadTanda(params['id']);
-    });
+    this.route.params
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(params => this.loadTanda(params['id']));
     this.loadAllClients();
+    this.loadTandaProducts();
   }
 
   loadAllClients() {
     this.apiService.getClients().subscribe({
-      next: (data) => this.allClients.set(data),
-      error: () => console.error('Error loading clients for search')
+      next: data => this.allClients.set(data),
+      error: () => { /* resilient */ },
+    });
+  }
+
+  loadTandaProducts() {
+    this.tandaService.getTandaProducts().subscribe({
+      next: products => this.tandaProducts.set(products),
+      error: () => this.toastService.error('No se pudo cargar el catálogo de productos'),
     });
   }
 
   loadTanda(id: string) {
     this.loading.set(true);
     this.tandaService.getTanda(id).subscribe({
-      next: (data) => {
+      next: data => {
         this.tanda.set(data);
         if (data.participants) {
-          const orderedParticipants = [...data.participants].sort((a, b) => a.assignedTurn - b.assignedTurn);
-          this.participants.set(orderedParticipants);
-          this.expandedParticipantId.set(orderedParticipants[0]?.id ?? null);
+          this.participants.set([...data.participants].sort((a, b) => a.assignedTurn - b.assignedTurn));
         } else {
-          this.expandedParticipantId.set(null);
+          this.participants.set([]);
         }
         this.weeksArray.set(Array.from({ length: data.totalWeeks }, (_, i) => i + 1));
+        const cw = Math.min(data.totalWeeks, Math.max(1, data.currentWeek || 1));
+        this.selectedWeekMobile.set(cw);
+        this.enrollTurn = this.findFirstAvailableTurn();
         this.loading.set(false);
+        this.loadPaymentProofs(id);
 
         this.tandaService.getSundayDelivery(id).subscribe({
-          next: (p) => this.sundayParticipant.set(p),
-          error: () => this.sundayParticipant.set(null)
+          next: p => this.sundayParticipant.set(p),
+          error: () => this.sundayParticipant.set(null),
         });
       },
       error: () => {
         this.loading.set(false);
         this.toastService.error('Tanda no encontrada o error de servidor 😿');
-      }
+      },
     });
+  }
+
+  loadPaymentProofs(tandaId: string) {
+    this.tandaService.getPaymentProofs(tandaId, 'Pending').subscribe({
+      next: proofs => this.paymentProofs.set(proofs),
+      error: () => this.paymentProofs.set([]),
+    });
+  }
+
+  reviewPaymentProof(proof: TandaPaymentProofAdminDto, approve: boolean, rejectionReason?: string) {
+    if (this.reviewingProofId()) return;
+    this.reviewingProofId.set(proof.id);
+    this.tandaService.reviewPaymentProof(proof.id, approve, rejectionReason).subscribe({
+      next: () => {
+        this.reviewingProofId.set(null);
+        this.toastService.success(approve ? 'Comprobante aprobado y pago registrado ✨' : 'Comprobante rechazado');
+        this.loadPaymentProofs(proof.tandaId);
+        this.loadTanda(proof.tandaId);
+      },
+      error: error => {
+        this.reviewingProofId.set(null);
+        this.toastService.error(error.error?.message || 'No se pudo revisar el comprobante');
+      },
+    });
+  }
+
+  rejectPaymentProof(proof: TandaPaymentProofAdminDto) {
+    const reason = window.prompt('Indica brevemente por qué se rechaza el comprobante:')?.trim();
+    if (reason) this.reviewPaymentProof(proof, false, reason);
+  }
+
+  prevSelectedWeek() {
+    this.selectedWeekMobile.update(w => Math.max(1, w - 1));
+  }
+
+  nextSelectedWeek() {
+    const total = this.tanda()?.totalWeeks ?? 52;
+    this.selectedWeekMobile.update(w => Math.min(total, w + 1));
   }
 
   hasPaid(participant: TandaParticipantDto, week: number): boolean {
     return this.getWeekPaidAmount(participant, week) >= this.getParticipantWeeklyAmount(participant);
   }
 
-  hasPayment(participant: TandaParticipantDto, week: number): boolean {
-    return participant.payments?.some(payment => payment.weekNumber === week) || false;
-  }
-
   getWeekPaidAmount(participant: TandaParticipantDto, week: number): number {
-    return (participant.payments ?? [])
-      .filter(payment => payment.weekNumber === week && payment.isVerified)
-      .reduce((total, payment) => total + payment.amountPaid, 0);
-  }
-
-  getPaidWeeksCount(participant: TandaParticipantDto): number {
-    return this.weeksArray().filter(week => this.hasPaid(participant, week)).length;
-  }
-
-  toggleParticipantPayments(participantId: string): void {
-    this.expandedParticipantId.update(currentId => currentId === participantId ? null : participantId);
+    return getVerifiedWeekPaidAmount(participant.payments, week);
   }
 
   getParticipantWeeklyAmount(p: TandaParticipantDto): number {
-    return p.weeklyAmount ?? this.tanda()?.weeklyAmount ?? 0;
+    if (p.weeklyAmount != null && p.weeklyAmount > 0) return p.weeklyAmount;
+    const itemAmount = (p.items ?? []).reduce(
+      (sum, item) => sum + (item.weeklyAmount ?? 0) * Math.max(1, item.quantity),
+      0
+    );
+    return itemAmount > 0 ? itemAmount : this.tanda()?.weeklyAmount ?? 0;
   }
 
   onClientSearch(term: string) {
     this.clientSearch.set(term);
+    if (this.selectedClient() && this.selectedClient()?.name !== term) {
+      this.selectedClient.set(null);
+    }
     this.showSuggestions.set(true);
   }
 
@@ -1073,18 +397,14 @@ export class TandaDetailComponent implements OnInit {
     } else if (event.key === 'Enter') {
       event.preventDefault();
       const idx = this.selectedSuggestionIdx();
-      if (idx >= 0) {
-        this.selectClientToEnroll(list[idx]);
-      }
+      if (idx >= 0) this.selectClientToEnroll(list[idx]);
     } else if (event.key === 'Escape') {
       this.showSuggestions.set(false);
     }
   }
 
   onShuffle() {
-    const participants = [...this.participants()]
-      .sort((a, b) => a.assignedTurn - b.assignedTurn);
-
+    const participants = [...this.participants()].sort((a, b) => a.assignedTurn - b.assignedTurn);
     if (participants.length === 0) {
       this.toastService.error('La tanda no tiene lugares asignados');
       return;
@@ -1096,6 +416,25 @@ export class TandaDetailComponent implements OnInit {
     this.showRoulette.set(true);
   }
 
+  onDrawTurns() {
+    const t = this.tanda();
+    if (!t || this.isDrawingTurns()) return;
+    if (!window.confirm('¿Sortear los turnos al azar entre todas las participantes?')) return;
+
+    this.isDrawingTurns.set(true);
+    this.tandaService.drawTurns(t.id).subscribe({
+      next: () => {
+        this.isDrawingTurns.set(false);
+        this.toastService.success('¡Turnos sorteados con éxito! 🎲✨');
+        this.loadTanda(t.id);
+      },
+      error: err => {
+        this.isDrawingTurns.set(false);
+        this.toastService.error(err.error?.message || 'No se pudieron sortear los turnos');
+      },
+    });
+  }
+
   handleRouletteStart() {
     const winnerNames = this.rouletteWinnerNames();
     if (winnerNames.length > 0) {
@@ -1104,32 +443,32 @@ export class TandaDetailComponent implements OnInit {
   }
 
   openReorderModal() {
-    this.reorderList.set([...this.participants()].sort((a, b) => a.assignedTurn - b.assignedTurn));
+    this.reorderSlots.set(buildTandaSlots(this.participants(), this.tanda()?.totalWeeks ?? 0));
     this.showReorderModal.set(true);
   }
 
-  drop(event: CdkDragDrop<TandaParticipantDto[]>) {
-    const list = [...this.reorderList()];
+  drop(event: CdkDragDrop<Array<TandaParticipantDto | null>>) {
+    const list = [...this.reorderSlots()];
     moveItemInArray(list, event.previousIndex, event.currentIndex);
-    this.reorderList.set(list);
+    this.reorderSlots.set(list);
   }
 
   onSaveReorder() {
     const t = this.tanda();
     if (t && !this.isSavingReorder()) {
       this.isSavingReorder.set(true);
-      const ids = this.reorderList().map(p => p.id);
-      this.tandaService.reorderParticipants(t.id, ids).subscribe({
+      const assignments = buildPlaceAssignments(this.reorderSlots());
+      this.tandaService.updatePlaces(t.id, assignments).subscribe({
         next: () => {
           this.toastService.success('Orden actualizado con éxito ✨');
           this.showReorderModal.set(false);
           this.loadTanda(t.id);
           this.isSavingReorder.set(false);
         },
-        error: (err) => {
+        error: err => {
           this.isSavingReorder.set(false);
           this.toastService.error(err.error?.message || 'Error al reordenar');
-        }
+        },
       });
     }
   }
@@ -1139,7 +478,7 @@ export class TandaDetailComponent implements OnInit {
     this.clientSearch.set('');
     this.showSuggestions.set(false);
     this.selectedSuggestionIdx.set(-1);
-    this.enrollTurn = this.participants().length + 1;
+    this.enrollTurn = this.findFirstAvailableTurn();
     this.enrollVariant = '';
     this.enrollWeeklyAmount = undefined;
   }
@@ -1147,9 +486,9 @@ export class TandaDetailComponent implements OnInit {
   onAddParticipant() {
     const t = this.tanda();
     const sc = this.selectedClient();
-    const searchName = this.clientSearch().trim();
+    const typedName = this.clientSearch().trim();
     if (!t || this.isEnrolling()) return;
-    if (!sc && !searchName) {
+    if (!sc && typedName.length < 2) {
       this.toastService.error('Selecciona una clienta o escribe su nombre');
       return;
     }
@@ -1158,67 +497,216 @@ export class TandaDetailComponent implements OnInit {
     this.tandaService.addParticipant({
       tandaId: t.id,
       customerId: sc ? sc.id : 0,
-      customerName: !sc ? searchName : undefined,
+      customerName: sc ? undefined : typedName,
       assignedTurn: this.enrollTurn,
       variant: this.enrollVariant,
-      weeklyAmount: this.enrollWeeklyAmount || undefined
+      weeklyAmount: this.enrollWeeklyAmount || undefined,
+      currency: this.enrollCurrency || undefined,
+      itemCost: this.enrollItemCost || undefined,
+      exchangeRate: this.enrollExchangeRate || undefined,
     }).subscribe({
       next: () => {
-        const nameDisplay = sc ? sc.name : searchName;
-        this.toastService.success(`${nameDisplay} inscrita con éxito ✨`);
+        this.toastService.success(`${sc ? sc.name : typedName} inscrita con éxito ✨`);
         this.loadTanda(t.id);
         this.selectedClient.set(null);
         this.clientSearch.set('');
         this.enrollVariant = '';
         this.enrollWeeklyAmount = undefined;
+        this.enrollItemCost = undefined;
+        this.enrollExchangeRate = undefined;
         this.isEnrolling.set(false);
       },
-      error: (err) => {
+      error: err => {
         this.isEnrolling.set(false);
         this.toastService.error(err.error?.message || 'Error al inscribir clienta');
-      }
+      },
     });
   }
-
 
   onProcessPenalties() {
     const t = this.tanda();
     if (t) {
       this.tandaService.processPenalties(t.id).subscribe({
-        next: (res) => {
+        next: res => {
           this.toastService.info(res.message);
           this.loadTanda(t.id);
         },
-        error: (err) => this.toastService.error(err.error?.message || 'Error al procesar penalizaciones')
+        error: err => this.toastService.error(err.error?.message || 'Error al procesar penalizaciones'),
       });
     }
   }
 
+  openGroupShare(t: TandaDto) {
+    const url = t.publicLink || (t.accessToken ? `${window.location.origin}/tanda-view/${t.accessToken}` : '');
+    if (!url) return;
+    this.shareRequest.set({
+      title: `Compartir tanda "${t.name}"`,
+      recipientName: 'tus clientas',
+      message: `¡Hola hermosa! 💕 Aquí puedes consultar los avances, turnos y formas de pago de nuestra tanda *${t.name}* 🎀:\n\n${url}`,
+    });
+  }
+
+  openParticipantReminder(participant: TandaParticipantDto) {
+    this.selectedParticipantActions.set(null);
+    this.tandaService.getWhatsAppReminder(participant.id, this.selectedWeekMobile()).subscribe({
+      next: reminder => {
+        this.shareRequest.set({
+          title: `Recordatorio · Semana ${reminder.weekNumber}`,
+          recipientName: reminder.customerName,
+          message: reminder.messageText,
+          phone: reminder.phone,
+        });
+      },
+      error: () => this.copyParticipantMessage(participant),
+    });
+  }
+
+  async handleShareChannel(channel: MessageShareChannel) {
+    const request = this.shareRequest();
+    this.shareRequest.set(null);
+    if (!request) return;
+
+    try {
+      if (channel === 'whatsapp') {
+        openWhatsAppShare(request.phone, request.message);
+        return;
+      }
+      if (channel === 'messenger') {
+        const result = await shareMessageToMessenger(request.title, request.message);
+        if (result === 'copied') {
+          this.toastService.success('Mensaje copiado; abrimos Messenger para pegarlo 💌');
+        }
+        return;
+      }
+      await copyMessageToClipboard(request.message);
+      this.toastService.success('Mensaje copiado al portapapeles ✨');
+    } catch {
+      this.toastService.error('No pudimos preparar el mensaje para compartir');
+    }
+  }
+
+  copyParticipantMessage(participant: TandaParticipantDto) {
+    const tanda = this.tanda();
+    const token = participant.publicAccessToken;
+    if (!tanda || !token) {
+      this.toastService.error('Esta participante aún no tiene enlace personal');
+      return;
+    }
+    const link = participant.participantPublicLink || `${window.location.origin}/tanda-view/${token}`;
+    const weekly = this.getParticipantWeeklyAmount(participant).toLocaleString('es-MX', {
+      style: 'currency',
+      currency: 'MXN',
+      maximumFractionDigits: 0,
+    });
+    const message = `Hola ${participant.customerName || 'hermosa'} 💕\n\nTu abono semanal de la tanda *${tanda.name}* es de ${weekly}. Cuando realices tu transferencia, entra a tu enlace personal para ver tu avance y subir la foto del comprobante:\n\n${link}\n\nToca "Enviar comprobante" y validaremos tu pago. ✨`;
+    copyMessageToClipboard(message)
+      .then(() => {
+        this.selectedParticipantActions.set(null);
+        this.toastService.success('Enlace personal e instrucciones copiadas 💌');
+      })
+      .catch(() => this.toastService.error('No se pudo copiar al portapapeles'));
+  }
+
+  itemSummary(participant: TandaParticipantDto): string {
+    return (participant.items ?? [])
+      .map(item => `${item.quantity}× ${item.productName}${item.variant ? ` (${item.variant})` : ''}`)
+      .join(' · ');
+  }
+
+  openItemsModal(participant: TandaParticipantDto) {
+    const tanda = this.tanda();
+    const existingItems = participant.items ?? [];
+    this.itemDrafts = existingItems.length > 0
+      ? existingItems.map(item => ({
+          productId: item.productId,
+          productName: item.productName,
+          quantity: item.quantity,
+          unitPrice: item.unitPrice,
+          weeklyAmount: item.weeklyAmount,
+          variant: item.variant,
+        }))
+      : [{
+          productId: tanda?.productId,
+          productName: tanda?.product?.name || 'Artículo de tanda',
+          quantity: 1,
+          unitPrice: participant.itemCost ?? tanda?.itemCost ?? 0,
+          weeklyAmount: this.getParticipantWeeklyAmount(participant),
+          variant: participant.variant,
+        }];
+    this.editingItemsParticipant.set(participant);
+    this.selectedParticipantActions.set(null);
+  }
+
+  addItemDraft() {
+    this.itemDrafts = [...this.itemDrafts, { productName: '', quantity: 1, unitPrice: 0, weeklyAmount: 0 }];
+  }
+
+  removeItemDraft(index: number) {
+    if (this.itemDrafts.length > 1) {
+      this.itemDrafts = this.itemDrafts.filter((_, itemIndex) => itemIndex !== index);
+    }
+  }
+
+  saveParticipantItems() {
+    const participant = this.editingItemsParticipant();
+    const tanda = this.tanda();
+    if (!participant || !tanda || this.isSavingItems()) return;
+    if (this.itemDrafts.some(item => !item.productName.trim() || item.quantity < 1 || item.unitPrice < 0 || (item.weeklyAmount ?? 0) < 0)) {
+      this.toastService.error('Completa correctamente los artículos y cobros.');
+      return;
+    }
+
+    this.isSavingItems.set(true);
+    this.tandaService.replaceParticipantItems(participant.id, { items: this.itemDrafts }).subscribe({
+      next: () => {
+        this.isSavingItems.set(false);
+        this.editingItemsParticipant.set(null);
+        this.toastService.success('Artículos y cobro actualizados ✨');
+        this.loadTanda(tanda.id);
+      },
+      error: error => {
+        this.isSavingItems.set(false);
+        this.toastService.error(error.error?.message || 'No se pudieron actualizar los artículos.');
+      },
+    });
+  }
+
   openPaymentModal(participant: TandaParticipantDto, week: number) {
     this.activePayment.set({ participant, week });
-    const payment = this.getPaymentForWeek(participant, week);
-    this.editingPaymentId.set(payment?.id ?? null);
-    this.paymentForm.set(payment
-      ? {
-          amountPaid: payment.amountPaid,
-          penaltyPaid: payment.penaltyPaid,
-          paymentDate: this.toDateTimeLocal(payment.paymentDate),
-          isVerified: payment.isVerified,
-          notes: payment.notes ?? ''
-        }
-      : {
-          ...this.createEmptyPaymentForm(),
-          amountPaid: this.getParticipantWeeklyAmount(participant)
-        });
+    const remaining = Math.max(
+      0,
+      this.getParticipantWeeklyAmount(participant) - this.getWeekPaidAmount(participant, week)
+    );
+    this.paymentForm.set({
+      ...this.createEmptyPaymentForm(),
+      amountPaid: remaining || this.getParticipantWeeklyAmount(participant),
+    });
+    this.editingPaymentId.set(null);
+    this.pendingDeletePaymentId.set(null);
     this.showPaymentModal.set(true);
     this.isSavingPay.set(false);
   }
 
-  closePaymentModal() {
-    if (this.isSavingPay()) return;
-    this.showPaymentModal.set(false);
+  editPayment(payment: TandaPaymentDto) {
+    this.editingPaymentId.set(payment.id);
+    this.pendingDeletePaymentId.set(null);
+    this.paymentForm.set({
+      amountPaid: payment.amountPaid,
+      penaltyPaid: payment.penaltyPaid,
+      paymentDate: this.toDateTimeLocal(payment.paymentDate),
+      isVerified: payment.isVerified,
+      notes: payment.notes ?? '',
+    });
+  }
+
+  cancelPaymentEdit() {
+    const active = this.activePayment();
     this.editingPaymentId.set(null);
-    this.activePayment.set(null);
+    this.pendingDeletePaymentId.set(null);
+    this.paymentForm.set({
+      ...this.createEmptyPaymentForm(),
+      amountPaid: active ? this.getParticipantWeeklyAmount(active.participant) : 0,
+    });
   }
 
   confirmPayment() {
@@ -1226,87 +714,100 @@ export class TandaDetailComponent implements OnInit {
     const t = this.tanda();
     if (pay && t && !this.isSavingPay()) {
       const form = this.paymentForm();
-      const paymentDate = new Date(form.paymentDate);
-      if (!Number.isFinite(form.amountPaid) || form.amountPaid <= 0) {
-        this.toastService.error('El monto abonado debe ser mayor a cero');
-        return;
-      }
-      if (!Number.isFinite(form.penaltyPaid) || form.penaltyPaid < 0) {
-        this.toastService.error('La penalización no puede ser negativa');
-        return;
-      }
-      if (!form.paymentDate || Number.isNaN(paymentDate.getTime())) {
-        this.toastService.error('Selecciona una fecha y hora válidas');
+      if (form.amountPaid <= 0) {
+        this.toastService.error('Captura un monto mayor a cero');
         return;
       }
 
       this.isSavingPay.set(true);
-      const editingPaymentId = this.editingPaymentId();
-      const request = editingPaymentId
-        ? this.tandaService.updatePayment(editingPaymentId, {
+      const editingId = this.editingPaymentId();
+      const request = editingId
+        ? this.tandaService.updatePayment(editingId, {
             weekNumber: pay.week,
             amountPaid: form.amountPaid,
             penaltyPaid: form.penaltyPaid,
-            paymentDate: paymentDate.toISOString(),
+            paymentDate: new Date(form.paymentDate).toISOString(),
             isVerified: form.isVerified,
-            notes: form.notes.trim() || undefined
+            notes: form.notes.trim() || undefined,
           })
         : this.tandaService.registerPayment({
             participantId: pay.participant.id,
             weekNumber: pay.week,
             amountPaid: form.amountPaid,
             penaltyPaid: form.penaltyPaid,
-            paymentDate: paymentDate.toISOString(),
+            paymentDate: new Date(form.paymentDate).toISOString(),
             isVerified: form.isVerified,
-            notes: form.notes.trim() || undefined
+            notes: form.notes.trim() || undefined,
           });
 
       request.subscribe({
         next: () => {
-          this.toastService.success(editingPaymentId ? 'Abono actualizado correctamente' : 'Abono registrado correctamente 💅');
-          this.isSavingPay.set(false);
-          this.closePaymentModal();
+          this.toastService.success(editingId ? 'Abono actualizado ✨' : 'Abono registrado correctamente ✨');
+          this.showPaymentModal.set(false);
           this.loadTanda(t.id);
-        },
-        error: (err) => {
           this.isSavingPay.set(false);
-          this.toastService.error(err.error?.message || 'Error de pago. Solo Viernes/Sábado.');
-        }
+        },
+        error: err => {
+          this.isSavingPay.set(false);
+          this.toastService.error(err.error?.message || 'No se pudo registrar el abono');
+        },
       });
     }
   }
 
-  private getPaymentForWeek(participant: TandaParticipantDto, week: number): TandaPaymentDto | undefined {
-    return participant.payments?.find(payment => payment.weekNumber === week);
+  requestDeletePayment(paymentId: string) {
+    if (this.pendingDeletePaymentId() !== paymentId) {
+      this.pendingDeletePaymentId.set(paymentId);
+      return;
+    }
+
+    this.tandaService.deletePayment(paymentId).subscribe({
+      next: () => {
+        this.toastService.success('Pago eliminado');
+        this.showPaymentModal.set(false);
+        const tanda = this.tanda();
+        if (tanda) this.loadTanda(tanda.id);
+      },
+      error: err => this.toastService.error(err.error?.message || 'Error al eliminar pago'),
+    });
   }
 
-  private createEmptyPaymentForm(): TandaPaymentForm {
-    return {
-      amountPaid: 0,
-      penaltyPaid: 0,
-      paymentDate: this.toDateTimeLocal(new Date()),
-      isVerified: true,
-      notes: ''
-    };
+  setEditCurrency(curr: string) {
+    this.editForm.update(f => {
+      const exchangeRate = curr === 'USD' && !f.exchangeRate ? 19.5 : f.exchangeRate;
+      return { ...f, currency: curr, exchangeRate };
+    });
+    this.onEditItemCostOrRateChange();
   }
 
-  private toDateTimeLocal(value: string | Date): string {
-    const date = value instanceof Date ? value : new Date(value);
-    if (Number.isNaN(date.getTime())) return '';
-
-    const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
-    return localDate.toISOString().slice(0, 16);
+  onEditItemCostOrRateChange() {
+    const f = this.editForm();
+    if (f.itemCost && f.itemCost > 0 && f.totalWeeks > 0) {
+      let totalMxn = f.itemCost;
+      if (f.currency === 'USD' && f.exchangeRate) {
+        totalMxn = f.itemCost * f.exchangeRate;
+      }
+      this.editForm.update(form => ({
+        ...form,
+        weeklyAmount: Math.ceil(totalMxn / form.totalWeeks),
+      }));
+    }
   }
 
   openEditModal() {
     const t = this.tanda();
     if (t) {
       this.editForm.set({
+        productId: t.productId,
         name: t.name,
         totalWeeks: t.totalWeeks,
         weeklyAmount: t.weeklyAmount,
         penaltyAmount: t.penaltyAmount || 0,
-        startDate: new Date(t.startDate).toISOString().split('T')[0]
+        startDate: t.startDate.split('T')[0],
+        currency: t.currency || 'MXN',
+        itemCost: t.itemCost,
+        exchangeRate: t.exchangeRate,
+        status: t.status,
       });
       this.showEditModal.set(true);
     }
@@ -1323,51 +824,16 @@ export class TandaDetailComponent implements OnInit {
           this.loadTanda(t.id);
           this.isUpdatingTanda.set(false);
         },
-        error: (err) => {
+        error: err => {
           this.isUpdatingTanda.set(false);
           this.toastService.error(err.error?.message || 'Error al actualizar la tanda');
-        }
+        },
       });
     }
   }
 
-  toggleTandaStatus() {
-    const t = this.tanda();
-    if (!t || this.isUpdatingTanda()) return;
-
-    const nextStatus = t.status === 'Cancelled' ? 'Active' : 'Cancelled';
-    const action = nextStatus === 'Cancelled' ? 'cancelada' : 'reactivada';
-    const confirmationMessage = nextStatus === 'Cancelled'
-      ? `¿Quieres cancelar la tanda "${t.name}"? Podrás reactivarla después.`
-      : `¿Quieres reactivar la tanda "${t.name}"?`;
-
-    if (!confirm(confirmationMessage)) return;
-
-    this.isUpdatingTanda.set(true);
-    this.tandaService.updateTanda(t.id, {
-      name: t.name,
-      totalWeeks: t.totalWeeks,
-      weeklyAmount: t.weeklyAmount,
-      penaltyAmount: t.penaltyAmount,
-      startDate: t.startDate.split('T')[0],
-      status: nextStatus
-    }).subscribe({
-      next: () => {
-        this.isUpdatingTanda.set(false);
-        this.toastService.success(`Tanda ${action} correctamente`);
-        this.loadTanda(t.id);
-      },
-      error: err => {
-        this.isUpdatingTanda.set(false);
-        this.toastService.error(err.error?.message || 'No se pudo cambiar el estado de la tanda');
-      }
-    });
-  }
-
   onUpdateTurn(p: TandaParticipantDto, event: Event) {
-    const input = event.target;
-    if (!(input instanceof HTMLInputElement)) return;
-
+    const input = event.target as HTMLInputElement;
     const newTurn = Number.parseInt(input.value, 10);
     if (Number.isNaN(newTurn) || newTurn === p.assignedTurn) {
       this.editingTurnId.set(null);
@@ -1380,33 +846,10 @@ export class TandaDetailComponent implements OnInit {
         this.editingTurnId.set(null);
         this.loadTanda(p.tandaId);
       },
-      error: (err) => {
+      error: err => {
         this.editingTurnId.set(null);
         this.toastService.error(err.error?.message || 'Error al cambiar turno');
-      }
-    });
-  }
-
-  onUpdateVariant(participantId: string) {
-    if (!this.editVariantValue.trim()) {
-      this.editingVariantId.set(null);
-      return;
-    }
-
-    this.isUpdatingVariant.set(true);
-    this.tandaService.updateParticipantVariant(participantId, this.editVariantValue).subscribe({
-      next: () => {
-        this.toastService.success('Variante actualizada ✨');
-        this.editingVariantId.set(null);
-        this.editVariantValue = '';
-        this.isUpdatingVariant.set(false);
-        const t = this.tanda();
-        if (t) this.loadTanda(t.id);
       },
-      error: (err) => {
-        this.isUpdatingVariant.set(false);
-        this.toastService.error(err.error?.message || 'Error al actualizar variante');
-      }
     });
   }
 
@@ -1418,43 +861,41 @@ export class TandaDetailComponent implements OnInit {
     if (this.addingToRoute()) return;
     this.addingToRoute.set(true);
 
-    // Busca una ruta Pending existente. Si hay, agregamos ahí.
-    // Si no hay, creamos una ruta nueva con solo esta tanda.
     this.apiService.getRoutes().subscribe({
-      next: (routes) => {
+      next: routes => {
         const pendingRoute = routes.find(r => r.status === 'Pending');
         if (pendingRoute) {
           this.apiService.addTandaToRoute(pendingRoute.id, p.id).subscribe({
             next: () => {
               this.addingToRoute.set(false);
-              this.toastService.success(`✨ ${p.customerName} agregada a la ruta del domingo`);
+              this.toastService.success(`✨ ${p.customerName} agregada a la ruta pendiente`);
             },
-            error: (err) => {
+            error: err => {
               this.addingToRoute.set(false);
               this.toastService.error(err.error?.message || 'No se pudo agregar a la ruta');
-            }
+            },
           });
         } else {
           this.apiService.createRoute([], false, [p.id]).subscribe({
-            next: (res) => {
+            next: res => {
               this.addingToRoute.set(false);
               if (res.skipped && res.skipped.length > 0) {
                 this.toastService.error(res.skipped[0].reason);
               } else {
-                this.toastService.success(`✨ Ruta del domingo creada con ${p.customerName}`);
+                this.toastService.success(`✨ Ruta creada con ${p.customerName}`);
               }
             },
-            error: (err) => {
+            error: err => {
               this.addingToRoute.set(false);
               this.toastService.error(err.error?.message || 'No se pudo crear la ruta');
-            }
+            },
           });
         }
       },
       error: () => {
         this.addingToRoute.set(false);
         this.toastService.error('No se pudieron cargar las rutas');
-      }
+      },
     });
   }
 
@@ -1464,14 +905,9 @@ export class TandaDetailComponent implements OnInit {
       next: () => {
         this.toastService.success('¡Entrega confirmada con éxito! ✨');
         this.loadTanda(p.tandaId);
-
       },
-      error: (err) => this.toastService.error(err.error?.message || 'Error al confirmar entrega')
+      error: err => this.toastService.error(err.error?.message || 'Error al confirmar entrega'),
     });
-  }
-
-  onRemoveParticipant(p: TandaParticipantDto) {
-    this.showRemoveConfirm.set(p);
   }
 
   confirmRemoveParticipant(p: TandaParticipantDto) {
@@ -1481,32 +917,143 @@ export class TandaDetailComponent implements OnInit {
         this.showRemoveConfirm.set(null);
         this.loadTanda(p.tandaId);
       },
-      error: (err) => {
+      error: err => {
         const errorMsg = err.error?.message || err.message || 'Error desconocido al eliminar';
         this.toastService.error(`No se pudo eliminar: ${errorMsg} 😿`);
-      }
+      },
     });
   }
 
-  onRemovePayment(participant: TandaParticipantDto, week: number) {
-    const payment = participant.payments?.find(pay => pay.weekNumber === week);
-    if (!payment || this.isSavingPay()) return;
+  onEditParticipantSearch(term: string) {
+    this.editParticipantClientSearch.set(term);
+    this.showEditParticipantSuggestions.set(true);
+  }
 
-    if (confirm(`¿Quieres quitar el pago de la semana ${week} para ${participant.customerName}? Se borrará del historial.`)) {
-      this.isSavingPay.set(true);
-      this.tandaService.deletePayment(payment.id).subscribe({
-        next: () => {
-          this.toastService.success('Pago eliminado ✨');
-          const t = this.tanda();
-          this.isSavingPay.set(false);
-          this.closePaymentModal();
-          if (t) this.loadTanda(t.id);
-        },
-        error: (err) => {
-          this.isSavingPay.set(false);
-          this.toastService.error(err.error?.message || 'Error al eliminar pago');
-        }
-      });
-    }
+  selectClientForEditParticipant(client: ClientDto) {
+    this.participantForm.update(form => ({ ...form, customerId: client.id }));
+    this.editParticipantClientSearch.set(client.name);
+    this.showEditParticipantSuggestions.set(false);
+  }
+
+  hideEditParticipantSuggestionsWithDelay() {
+    setTimeout(() => this.showEditParticipantSuggestions.set(false), 250);
+  }
+
+  openParticipantEditor(participant: TandaParticipantDto) {
+    this.editingParticipant.set(participant);
+    this.editParticipantClientSearch.set(participant.customerName || '');
+    this.showEditParticipantSuggestions.set(false);
+    this.participantForm.set({
+      customerId: participant.customerId,
+      assignedTurn: participant.assignedTurn,
+      variant: participant.variant ?? '',
+      weeklyAmount: participant.weeklyAmount,
+      currency: participant.currency ?? '',
+      itemCost: participant.itemCost,
+      exchangeRate: participant.exchangeRate,
+      status: participant.status,
+      isDelivered: participant.isDelivered,
+      deliveryDate: participant.deliveryDate?.split('T')[0] ?? '',
+    });
+    this.selectedParticipantActions.set(null);
+  }
+
+  saveParticipant() {
+    const participant = this.editingParticipant();
+    const tanda = this.tanda();
+    if (!participant || !tanda || this.isUpdatingParticipant()) return;
+
+    const form = this.participantForm();
+    const dto: UpdateTandaParticipantDto = {
+      customerId: form.customerId,
+      assignedTurn: form.assignedTurn,
+      variant: form.variant.trim() || undefined,
+      weeklyAmount: form.weeklyAmount || undefined,
+      currency: form.currency?.trim() || undefined,
+      itemCost: form.itemCost || undefined,
+      exchangeRate: form.exchangeRate || undefined,
+      status: form.status,
+      isDelivered: form.isDelivered,
+      deliveryDate: form.isDelivered && form.deliveryDate
+        ? new Date(`${form.deliveryDate}T12:00:00`).toISOString()
+        : undefined,
+    };
+
+    this.isUpdatingParticipant.set(true);
+    this.tandaService.updateParticipant(participant.id, dto).subscribe({
+      next: () => {
+        this.toastService.success('Participante actualizada ✨');
+        this.editingParticipant.set(null);
+        this.isUpdatingParticipant.set(false);
+        this.loadTanda(tanda.id);
+      },
+      error: err => {
+        this.isUpdatingParticipant.set(false);
+        this.toastService.error(err.error?.message || 'No se pudo actualizar la participante');
+      },
+    });
+  }
+
+  setTandaStatus(status: TandaStatus) {
+    const tanda = this.tanda();
+    if (!tanda || this.isUpdatingTanda()) return;
+    this.isUpdatingTanda.set(true);
+    this.tandaService.updateTanda(tanda.id, {
+      productId: tanda.productId,
+      name: tanda.name,
+      totalWeeks: tanda.totalWeeks,
+      weeklyAmount: tanda.weeklyAmount,
+      penaltyAmount: tanda.penaltyAmount,
+      startDate: tanda.startDate.split('T')[0],
+      currency: tanda.currency,
+      itemCost: tanda.itemCost,
+      exchangeRate: tanda.exchangeRate,
+      status,
+    }).subscribe({
+      next: () => {
+        this.isUpdatingTanda.set(false);
+        this.toastService.success('Estado de la tanda actualizado');
+        this.loadTanda(tanda.id);
+      },
+      error: err => {
+        this.isUpdatingTanda.set(false);
+        this.toastService.error(err.error?.message || 'No se pudo cambiar el estado');
+      },
+    });
+  }
+
+  private findFirstAvailableTurn(): number {
+    const occupied = new Set(this.participants().map(participant => participant.assignedTurn));
+    const totalWeeks = this.tanda()?.totalWeeks ?? 1;
+    return Array.from({ length: totalWeeks }, (_, index) => index + 1)
+      .find(turn => !occupied.has(turn)) ?? totalWeeks;
+  }
+
+  private createEmptyPaymentForm(): PaymentForm {
+    const now = new Date();
+    now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+    return {
+      amountPaid: 0,
+      penaltyPaid: 0,
+      paymentDate: now.toISOString().slice(0, 16),
+      isVerified: true,
+      notes: '',
+    };
+  }
+
+  private toDateTimeLocal(value: string): string {
+    const date = new Date(value);
+    date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
+    return date.toISOString().slice(0, 16);
+  }
+
+  statusLabel(status: TandaStatus): string {
+    const labels: Record<TandaStatus, string> = {
+      Draft: 'Borrador',
+      Active: 'Activa',
+      Completed: 'Completada',
+      Cancelled: 'Cancelada',
+    };
+    return labels[status] ?? status;
   }
 }

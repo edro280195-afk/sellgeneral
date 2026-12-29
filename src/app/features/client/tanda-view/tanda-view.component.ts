@@ -1,1137 +1,965 @@
-import { Component, inject, signal, OnInit, OnDestroy, computed, ViewEncapsulation } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnDestroy,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TandaService } from '../../../core/services/tanda.service';
-import { ToastService } from '../../../core/services/toast.service';
 import { ApiService } from '../../../core/services/api.service';
-import { PublicPayoutAccountDto } from '../../../core/models';
-import { gsap } from 'gsap';
+import {
+  PublicPayoutAccountDto,
+  TandaParticipantPublicViewDto,
+  TandaPaymentProofPublicDto,
+  TandaViewDto,
+} from '../../../core/models';
+
+interface MpCardFormInstance {
+  unmount: () => void;
+  getCardFormData: () => { token?: string; paymentMethodId?: string };
+}
 
 @Component({
   selector: 'app-tanda-view',
   standalone: true,
-  encapsulation: ViewEncapsulation.None,
-  imports: [CommonModule, FormsModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [CommonModule, FormsModule, RouterLink],
+  styleUrl: './tanda-view.component.css',
   template: `
-    <div class="tv-root">
-
-      <!-- ░░ ORBS DE FONDO ░░ -->
-      <div class="tv-bg-orbs" aria-hidden="true">
-        <div class="tv-orb tv-orb--1"></div>
-        <div class="tv-orb tv-orb--2"></div>
-        <div class="tv-orb tv-orb--3"></div>
-      </div>
-
-      <!-- ░░ CONTENEDOR PRINCIPAL ░░ -->
-      <div class="tv-container">
-
-        <!-- ── LOADING ── -->
+    <div class="tv-page">
+      <div class="relative z-10 mx-auto max-w-md space-y-6 pt-3">
         @if (loading()) {
-          <div class="tv-loader">
-            <div class="tv-spinner"></div>
-            <p class="tv-loader__text">Cargando tu tanda...</p>
+          <div class="flex min-h-[60vh] flex-col items-center justify-center text-center">
+            <div class="mb-4 h-12 w-12 animate-spin rounded-full border-4 border-pink-200 border-t-pink-600"></div>
+            <p class="font-bold text-pink-700 animate-pulse">Cargando tu tanda... 🎀</p>
           </div>
-        }
-
-        <!-- ── ERROR ── -->
-        @else if (error()) {
-          <div class="tv-error">
-            <div class="tv-error__icon">🔍</div>
-            <h2 class="tv-error__title">Tanda no encontrada</h2>
-            <p class="tv-error__desc">Verifica que el enlace sea correcto.</p>
+        } @else if (error()) {
+          <div class="tv-card flex min-h-[50vh] flex-col items-center justify-center p-8 text-center">
+            <span class="mb-4 text-6xl">🔍</span>
+            <h1 class="font-display text-2xl font-black text-pink-950">Tanda no encontrada</h1>
+            <p class="mt-2 text-sm font-medium text-pink-600">Verifica que el enlace sea correcto o solicita uno nuevo a tu vendedora. 💖</p>
           </div>
-        }
-
-        <!-- ── CONTENIDO PRINCIPAL ── -->
-        @else if (tanda(); as t) {
-
-          <!-- ══ HERO SECTION ══ -->
-          <header class="tv-hero">
-            <div class="tv-hero__badge">TANDA ACTIVA</div>
-            <h1 class="tv-hero__name">{{ t.name }}</h1>
-            <p class="tv-hero__tagline">Ahorrando juntas, creciendo juntas</p>
-
-            <!-- KPI Strip -->
-            <div class="tv-kpi-strip">
-              <div class="tv-kpi">
-                <span class="tv-kpi__val">{{ t.currentWeek }}</span>
-                <span class="tv-kpi__label">Semana actual</span>
-              </div>
-              <div class="tv-kpi-divider"></div>
-              <div class="tv-kpi">
-                <span class="tv-kpi__val">{{ t.totalWeeks }}</span>
-                <span class="tv-kpi__label">Total semanas</span>
-              </div>
-              <div class="tv-kpi-divider"></div>
-              <div class="tv-kpi">
-                <span class="tv-kpi__val">{{ t.weeklyAmount | currency:'MXN':'symbol-narrow':'1.0-0' }}</span>
-                <span class="tv-kpi__label">Abono semanal</span>
-              </div>
-            </div>
-
-            <!-- Progress Bar -->
-            <div class="tv-progress-wrap">
-              <div class="tv-progress-bar">
-                <div class="tv-progress-fill"
-                     [style.width]="(t.currentWeek / t.totalWeeks * 100) + '%'">
-                  <div class="tv-progress-glow"></div>
-                </div>
-              </div>
-              <div class="tv-progress-labels">
-                <span>Inicio</span>
-                <span>{{ (t.currentWeek / t.totalWeeks * 100) | number:'1.0-0' }}% completado</span>
-                <span>Final</span>
-              </div>
-            </div>
-
-            <!-- Semana dots -->
-            <div class="tv-weeks-dots">
-              @for (w of weeksArray(); track w) {
-                <div class="tv-week-dot"
-                     [class.tv-week-dot--done]="w < t.currentWeek"
-                     [class.tv-week-dot--current]="w === t.currentWeek"
-                     [title]="'Semana ' + w">
-                </div>
+        } @else if (tanda(); as t) {
+          <!-- ══ HERO HEADER ══ -->
+          <header class="text-center">
+            <div class="mx-auto mb-3 flex h-16 w-16 items-center justify-center overflow-hidden rounded-3xl border-2 border-white bg-gradient-to-br from-pink-400 to-rose-500 text-3xl shadow-lg">
+              @if (t.businessLogoUrl) {
+                <img [src]="t.businessLogoUrl" [alt]="t.businessName || 'Tienda'" class="h-full w-full object-cover" />
+              } @else {
+                <span>🎀</span>
               }
             </div>
+            <p class="text-[10px] font-black uppercase tracking-[0.18em] text-pink-500">
+              ✨ {{ t.businessName || "Neni's App" }} · Tanda Comunitaria ✨
+            </p>
+            <h1 class="mt-1 font-display text-2xl font-black tracking-tight text-pink-950 sm:text-3xl">
+              {{ t.name }}
+            </h1>
+            <p class="mt-1 text-xs font-bold text-pink-600">
+              🛍️ {{ t.productName }}
+            </p>
           </header>
 
-          <!-- ══ TABS ══ -->
-          <div class="tv-tabs sticky-tabs" id="nav-tabs">
-            <button class="tv-tab" id="tab-summary"
-                    [class.tv-tab--active]="activeTab() === 'summary'"
+          <!-- ══ STICKY PILL TABS ══ -->
+          <nav class="tv-pill-nav sticky top-3 z-30" aria-label="Vistas de la tanda">
+            <button type="button" class="tv-pill-btn"
+                    [class.is-active]="activeTab() === 'summary'"
                     (click)="activeTab.set('summary')">
-              <svg class="tv-tab__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
-                <rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>
-              </svg>
-              Mi Tanda
+              <span>🌸</span>
+              <span>Mi Tanda</span>
             </button>
-            <button class="tv-tab" id="tab-transparency"
-                    [class.tv-tab--active]="activeTab() === 'transparency'"
+            <button type="button" class="tv-pill-btn"
+                    [class.is-active]="activeTab() === 'transparency'"
                     (click)="activeTab.set('transparency')">
-              <svg class="tv-tab__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-                <circle cx="9" cy="7" r="4"/>
-                <path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>
-              </svg>
-              Grupo
+              <span>💎</span>
+              <span>Grupo ({{ t.participants.length }})</span>
             </button>
-          </div>
+          </nav>
 
-          <!-- ══════════════════════════════════════════ -->
-          <!-- TAB: MI TANDA                             -->
-          <!-- ══════════════════════════════════════════ -->
           @if (activeTab() === 'summary') {
-            <div class="tv-tab-content tv-anim-in">
+            <div class="space-y-6">
+              <!-- Progreso Circular -->
+              <section class="tv-card flex flex-col items-center p-6 text-center">
+                <span class="mb-3 text-[10px] font-black uppercase tracking-widest text-pink-500">Progreso de tu Tanda 💖</span>
 
-              <!-- Tu turno (ganadora) -->
+                <div class="relative mb-4 flex h-36 w-36 items-center justify-center">
+                  <svg class="h-full w-full -rotate-90" viewBox="0 0 144 144" aria-hidden="true">
+                    <circle cx="72" cy="72" r="62" stroke="#f8d8e6" stroke-width="10" fill="transparent" />
+                    <circle cx="72" cy="72" r="62" stroke="#e04289" stroke-width="10" stroke-linecap="round" fill="transparent"
+                            class="transition-all duration-700"
+                            [attr.stroke-dasharray]="389.5"
+                            [attr.stroke-dashoffset]="progressOffset()" />
+                  </svg>
+                  <div class="absolute inset-0 flex flex-col items-center justify-center">
+                    <span class="font-display text-3xl font-black leading-none text-pink-950">{{ displayCurrentWeek() }}</span>
+                    <span class="mt-0.5 text-[9px] font-black uppercase tracking-wider text-pink-500">Semana</span>
+                  </div>
+                </div>
+
+                <p class="text-sm font-bold text-pink-950">
+                  Semana <span class="font-black text-pink-600">{{ displayCurrentWeek() }}</span> de <span class="font-black text-pink-600">{{ t.totalWeeks }}</span>
+                </p>
+
+                <div class="mt-2.5 inline-flex items-center gap-2 rounded-2xl border-2 border-white bg-gradient-to-r from-pink-100/80 via-white to-purple-100/80 px-4 py-2 shadow-sm">
+                  <span class="text-base">💰</span>
+                  <span class="text-xs font-black text-pink-900">
+                    Abono semanal: {{ activeWeeklyAmount() | currency:'MXN':'symbol-narrow':'1.0-0' }}
+                  </span>
+                </div>
+
+                @if (t.currentParticipant; as me) {
+                  <div class="mt-4 grid w-full grid-cols-3 gap-2 text-center">
+                    <div class="rounded-2xl bg-pink-50/80 p-2.5">
+                      <p class="text-[9px] font-black uppercase text-pink-400">Tu turno</p>
+                      <p class="text-base font-black text-pink-950">#{{ me.assignedTurn }}</p>
+                    </div>
+                    <div class="rounded-2xl bg-emerald-50/80 p-2.5">
+                      <p class="text-[9px] font-black uppercase text-emerald-600">Abonado</p>
+                      <p class="text-sm font-black text-emerald-800">{{ me.collectedAmount | currency:'MXN':'symbol-narrow':'1.0-0' }}</p>
+                    </div>
+                    <div class="rounded-2xl bg-rose-50/80 p-2.5">
+                      <p class="text-[9px] font-black uppercase text-rose-500">Pendiente</p>
+                      <p class="text-sm font-black text-rose-700">{{ me.balanceDue | currency:'MXN':'symbol-narrow':'1.0-0' }}</p>
+                    </div>
+                  </div>
+                }
+              </section>
+
+              <!-- Banner Ganadora de la Semana -->
               @if (isWinnerThisWeek()) {
-                <div class="tv-winner-card">
-                  <div class="tv-winner-card__glow"></div>
-                  <span class="tv-winner-card__crown">👑</span>
-                  <h3 class="tv-winner-card__title">¡Es tu semana!</h3>
-                  <p class="tv-winner-card__desc">El producto de esta semana es para ti. ¡Felicidades!</p>
+                <div class="relative overflow-hidden rounded-[2rem] border-2 border-white bg-gradient-to-br from-pink-500 via-rose-500 to-purple-600 p-6 text-center text-white shadow-xl">
+                  <div class="pointer-events-none absolute -right-4 -top-4 text-7xl opacity-20 rotate-12">🎁</div>
+                  <h2 class="font-display text-xl font-black uppercase tracking-wider">¡ES TU TURNO! ✨</h2>
+                  <p class="mt-1 text-xs font-medium opacity-95">Esta semana el producto de la tanda es para ti. ¡Felicidades! 💖</p>
                 </div>
               }
 
-              <!-- ── MÉTODOS DE PAGO ── -->
-              <section class="tv-section">
-                <div class="tv-section__header">
-                  <h2 class="tv-section__title">Formas de pago</h2>
-                  <span class="tv-section__hint">Toca los datos para copiar</span>
-                </div>
+              <!-- ══ SUBIR COMPROBANTE DE PAGO (ENLACE PERSONAL) ══ -->
+              @if (t.currentParticipant; as me) {
+                <section class="tv-card space-y-5 p-5 sm:p-6" aria-label="Enviar comprobante de pago">
+                  <div class="flex items-start gap-3">
+                    <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-pink-100 to-purple-100 text-2xl shadow-inner">
+                      📸
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-[10px] font-black uppercase tracking-widest text-pink-500">Hola, {{ me.name }}</span>
+                        <span class="rounded-full bg-pink-100 px-2 py-0.5 text-[9px] font-black text-pink-700">Cualquier día ✨</span>
+                      </div>
+                      <h2 class="mt-0.5 text-lg font-black leading-tight text-pink-950">Sube tu comprobante de abono</h2>
+                      <p class="mt-1 text-xs font-medium leading-relaxed text-pink-700/80">
+                        Transfiere o deposita, tómale foto a tu ticket y súbelo aquí. {{ t.businessName || 'Tu vendedora' }} validará tu pago. 💕
+                      </p>
+                    </div>
+                  </div>
 
-                <!-- Payment tabs -->
-                <div class="tv-pay-tabs">
-                  <button class="tv-pay-tab" id="pay-tab-transfer" type="button"
-                          [attr.aria-pressed]="paymentTab() === 'transfer'"
-                          [class.tv-pay-tab--active]="paymentTab() === 'transfer'"
-                          (click)="setPaymentTab('transfer')">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="tv-pay-tab__icon">
-                      <polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/>
-                      <polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>
-                    </svg>
-                    Transferir / depositar
-                  </button>
-                  @if (tanda()?.mercadoPagoPublicKey) {
-                    <button class="tv-pay-tab" id="pay-tab-card" type="button"
-                            [attr.aria-pressed]="paymentTab() === 'card'"
-                            [class.tv-pay-tab--active]="paymentTab() === 'card'"
-                            (click)="setPaymentTab('card')">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="tv-pay-tab__icon">
-                        <rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/>
-                      </svg>
-                      Tarjeta
-                    </button>
+                  @if (me.items && me.items.length > 0) {
+                    <div class="rounded-2xl border border-pink-100 bg-pink-50/50 p-3.5">
+                      <p class="mb-2 text-[10px] font-black uppercase tracking-widest text-pink-500">Tus artículos</p>
+                      <div class="space-y-1.5">
+                        @for (item of me.items; track item.id) {
+                          <div class="flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-xs">
+                            <span class="font-bold text-pink-950">{{ item.quantity }}× {{ item.productName }}{{ item.variant ? ' · ' + item.variant : '' }}</span>
+                            @if (item.weeklyAmount) {
+                              <span class="shrink-0 font-black text-pink-700">{{ (item.weeklyAmount * item.quantity) | currency:'MXN':'symbol-narrow':'1.0-0' }}/sem</span>
+                            }
+                          </div>
+                        }
+                      </div>
+                    </div>
                   }
-                  <button class="tv-pay-tab" id="pay-tab-cash" type="button"
-                          [attr.aria-pressed]="paymentTab() === 'cash'"
-                          [class.tv-pay-tab--active]="paymentTab() === 'cash'"
-                          (click)="setPaymentTab('cash')">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="tv-pay-tab__icon">
-                      <line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
-                    </svg>
-                    Efectivo
-                  </button>
-                </div>
 
-                <!-- Payment content -->
-                <div class="tv-pay-content">
-                  @switch (paymentTab()) {
+                  @if (isAllWeeksPaid()) {
+                    <div class="space-y-2 rounded-3xl border-2 border-emerald-200 bg-gradient-to-br from-emerald-50 to-white p-6 text-center">
+                      <span class="inline-block text-4xl">🎉🎀</span>
+                      <h3 class="text-base font-black text-emerald-950">¡Tanda 100% Pagada!</h3>
+                      <p class="text-xs font-medium leading-relaxed text-emerald-700">
+                        ¡Felicidades, hermosa! Has completado todas las semanas de esta tanda. Gracias por tu confianza y puntualidad. ✨
+                      </p>
+                    </div>
+                  } @else {
+                    <div class="space-y-2 rounded-2xl border border-pink-100 bg-pink-50/50 p-4">
+                      <div class="flex items-center justify-between gap-2">
+                        <label for="proof-week-select" class="text-[10px] font-black uppercase tracking-widest text-pink-600">
+                          🗓️ ¿Qué semana pagas?
+                        </label>
+                        @if (selectedWeekStatus(); as status) {
+                          <span class="rounded-full px-2 py-0.5 text-[9px] font-black uppercase" [ngClass]="status.badgeClass">
+                            {{ status.badge }}
+                          </span>
+                        }
+                      </div>
 
-                    @case ('card') {
-                      <div class="tv-pay-card tv-anim-in">
-                        <div class="tv-pay-card__header">
-                          <div class="tv-pay-card__logo tv-pay-card__logo--mp"></div>
-                          <span class="tv-pay-card__provider">MercadoPago</span>
+                      <select id="proof-week-select"
+                              class="tv-input cursor-pointer"
+                              [ngModel]="selectedProofWeek()"
+                              (ngModelChange)="selectWeekForProof($event)">
+                        @for (opt of weekOptions(); track opt.week) {
+                          <option [value]="opt.week">{{ opt.label }}</option>
+                        }
+                      </select>
+
+                      <div class="flex items-center justify-between px-1 pt-1 text-xs">
+                        <span class="font-bold text-pink-600">Abono correspondiente:</span>
+                        <span class="text-sm font-black text-pink-950">{{ me.weeklyAmount | currency:'MXN':'symbol-narrow':'1.0-0' }}</span>
+                      </div>
+                    </div>
+
+                    @if (selectedWeekStatus(); as status) {
+                      @if (status.status === 'paid') {
+                        <div class="flex items-center gap-3 rounded-2xl border-2 border-emerald-200 bg-emerald-50 px-4 py-3.5 text-xs text-emerald-800">
+                          <span class="text-2xl">✅</span>
+                          <div>
+                            <p class="font-black">Semana {{ status.week }} ya está liquidada</p>
+                            <p class="mt-0.5 text-[11px] font-medium text-emerald-700">Si deseas adelantar un abono futuro, elige otra semana arriba. 💕</p>
+                          </div>
                         </div>
-                        @if (!mpResult()) {
-                          <div class="space-y-4">
-                            <div class="tv-field-wrap">
-                              <label class="tv-field-label">¿Quién eres?</label>
-                              <select class="tv-field-select" [(ngModel)]="selectedParticipantId">
-                                <option [value]="null" disabled>Selecciona tu nombre...</option>
-                                @for (p of t.participants; track p.id) {
-                                  <option [value]="p.id">{{ p.name }} — Semana {{ p.assignedTurn }}</option>
-                                }
-                              </select>
-                            </div>
-                            <form id="mp-card-form" class="space-y-3">
-                              <div id="mp-cardNumber" class="tv-mp-field"></div>
-                              <div class="tv-mp-row">
-                                <div id="mp-expirationDate" class="tv-mp-field"></div>
-                                <div id="mp-securityCode" class="tv-mp-field"></div>
+                      } @else if (status.status === 'pending_review') {
+                        <div class="space-y-1 rounded-2xl border-2 border-amber-200 bg-amber-50 px-4 py-3.5 text-xs text-amber-800">
+                          <p class="font-black">⏳ Comprobante en revisión (Semana {{ status.week }})</p>
+                          <p class="text-[11px] font-medium text-amber-700">Ya recibimos tu foto. En cuanto se apruebe, tu abono aparecerá aquí automáticamente. 💖</p>
+                          @if (status.proof) {
+                            <p class="pt-1 text-[10px] font-bold text-amber-700">
+                              Enviado: {{ status.proof.submittedAt | date:'dd MMM yyyy, HH:mm' }} · {{ status.proof.amountClaimed | currency:'MXN':'symbol-narrow':'1.0-0' }}
+                            </p>
+                          }
+                        </div>
+                      } @else {
+                        @if (status.status === 'rejected') {
+                          <div class="space-y-1 rounded-2xl border-2 border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">
+                            <p class="font-black">💌 Necesitamos una nueva foto para la Semana {{ status.week }}</p>
+                            <p class="text-[11px] font-medium text-rose-700">
+                              Motivo: {{ status.proof?.rejectionReason || 'El comprobante previo no se pudo validar con claridad.' }}
+                            </p>
+                          </div>
+                        }
+
+                        <div class="space-y-3">
+                          @if (!proofPreviewUrl()) {
+                            <div class="rounded-2xl border-2 border-dashed border-pink-200 bg-gradient-to-b from-pink-50/70 to-purple-50/40 p-4">
+                              <p class="mb-3 text-center text-[10px] font-black uppercase tracking-widest text-pink-600">
+                                Adjuntar foto del comprobante
+                              </p>
+                              <div class="grid grid-cols-2 gap-3">
+                                <label class="flex min-h-[78px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border border-pink-200 bg-white p-3 text-center text-[10px] font-black uppercase text-pink-800 shadow-sm active:scale-95 transition">
+                                  <span class="text-2xl">📷</span>
+                                  <span>Tomar foto</span>
+                                  <input type="file" class="hidden" accept="image/jpeg,image/png,image/webp" capture="environment" (change)="onProofSelected($event)">
+                                </label>
+                                <label class="flex min-h-[78px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border border-pink-200 bg-white p-3 text-center text-[10px] font-black uppercase text-pink-800 shadow-sm active:scale-95 transition">
+                                  <span class="text-2xl">🖼️</span>
+                                  <span>Galería</span>
+                                  <input type="file" class="hidden" accept="image/jpeg,image/png,image/webp" (change)="onProofSelected($event)">
+                                </label>
                               </div>
-                              <input type="text" id="mp-cardholderName" class="tv-field-input" placeholder="Nombre en la tarjeta">
-                              <select id="mp-issuer" class="hidden"></select>
-                              <select id="mp-installments" class="hidden"></select>
-                              <input type="email" id="mp-cardholderEmail" class="tv-field-input" placeholder="Correo electrónico" autocomplete="email">
-                              @if (mpFetching()) {
-                                <div class="tv-mp-fetching">
-                                  <div class="tv-spinner tv-spinner--sm"></div>
-                                  <span>Identificando tarjeta...</span>
-                                </div>
-                              }
-                              <button type="submit" class="tv-btn tv-btn--primary tv-btn--full"
-                                      [disabled]="mpProcessing() || !selectedParticipantId()">
-                                {{ mpProcessing() ? 'Procesando...' : 'Pagar mi semana' }}
-                              </button>
-                            </form>
-                            <p class="tv-pay-card__shield">🛡️ Protegido por MercadoPago</p>
-                          </div>
-                        } @else {
-                          <div class="tv-pay-result tv-anim-in">
-                            @if (mpResult()?.status === 'approved') {
-                              <div class="tv-pay-result__icon tv-pay-result__icon--ok">✓</div>
-                              <h4 class="tv-pay-result__title">¡Abono realizado!</h4>
-                              <p class="tv-pay-result__desc">Tu pago de la semana {{ t.currentWeek }} fue registrado con éxito.</p>
-                            } @else {
-                              <div class="tv-pay-result__icon tv-pay-result__icon--err">✕</div>
-                              <h4 class="tv-pay-result__title">Pago no procesado</h4>
-                              <p class="tv-pay-result__desc">{{ mpResult()?.message || 'Hubo un problema. Intenta de nuevo.' }}</p>
-                              <button (click)="retryCardPayment()" class="tv-btn tv-btn--ghost">Reintentar</button>
-                            }
-                          </div>
-                        }
-                      </div>
-                    }
-
-                    @case ('transfer') {
-                      <div class="tv-pay-card tv-pay-card--transfer tv-anim-in">
-                        <div class="tv-pay-card__header">
-                          <div class="tv-pay-card__icon-wrap tv-pay-card__icon-wrap--blue">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
-                          </div>
-                          <div>
-                            <span class="tv-pay-card__provider">Transferencias y depósitos</span>
-                            <span class="tv-pay-card__sub">Cuentas configuradas por la tienda</span>
-                          </div>
-                        </div>
-
-                        @if (tanda()?.paymentAccounts?.length) {
-                          <div class="grid min-w-0 gap-3">
-                            @for (account of tanda().paymentAccounts; track account.id) {
-                              <article class="min-w-0 rounded-2xl border border-violet-400/20 bg-white/[0.035] p-3.5">
-                                <div class="mb-2.5 flex items-start justify-between gap-2">
-                                  <div class="flex min-w-0 flex-col gap-1">
-                                    <strong class="break-words text-sm font-bold text-violet-50">{{ account.alias || account.kindLabel }}</strong>
-                                    <span class="break-words text-xs text-violet-300/70">{{ account.bankName || account.kindLabel }}</span>
-                                  </div>
-                                  @if (account.isDefault) {
-                                    <span class="shrink-0 rounded-full bg-violet-500/20 px-2 py-1 text-[10px] font-extrabold text-violet-200">Principal</span>
-                                  }
-                                </div>
-
-                                <button class="tv-copy-field min-h-14 w-full text-left" type="button" [attr.aria-label]="'Copiar ' + payoutNumberLabel(account)" (click)="copyText(account.accountNumber)">
-                                  <span class="tv-copy-field__body">
-                                    <span class="tv-copy-field__label">{{ payoutNumberLabel(account) }}</span>
-                                    <span class="tv-copy-field__value break-all">{{ formatPayoutAccountNumber(account) }}</span>
-                                  </span>
-                                  <span class="tv-copy-field__action" aria-hidden="true">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                                    Copiar
-                                  </span>
-                                </button>
-
-                                <div class="tv-pay-card__owner">
-                                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                                  <span>A nombre de: <strong>{{ account.holderName }}</strong></span>
-                                </div>
-                                @if (account.notes) {
-                                  <p class="mt-2 break-words rounded-xl bg-white/5 px-3 py-2 text-xs leading-relaxed text-violet-200">{{ account.notes }}</p>
-                                }
-                              </article>
-                            }
-                          </div>
-                        } @else {
-                          <div class="flex flex-col gap-1 rounded-xl border border-dashed border-violet-400/35 p-4 text-xs leading-relaxed text-violet-200">
-                            <strong>La tienda todavía no configuró cuentas para transferencias o depósitos.</strong>
-                            <span class="text-violet-300/70">Contacta a tu vendedora para pedir instrucciones de pago.</span>
-                          </div>
-                        }
-                      </div>
-                    }
-
-                    @case ('cash') {
-                      <div class="tv-pay-card tv-pay-card--cash tv-anim-in">
-                        <div class="tv-pay-card__header">
-                          <div class="tv-pay-card__icon-wrap tv-pay-card__icon-wrap--green">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-                          </div>
-                          <div>
-                            <span class="tv-pay-card__provider">Pago en efectivo</span>
-                            <span class="tv-pay-card__sub">Presencial</span>
-                          </div>
-                        </div>
-                        <div class="tv-cash-info">
-                          <div class="tv-cash-info__item">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                            <span>Viernes y sábados</span>
-                          </div>
-                          <div class="tv-cash-info__item">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-                            <span>Directamente en el bazar</span>
-                          </div>
-                        </div>
-                      </div>
-                    }
-
-                  }
-                </div>
-
-              </section>
-
-              <!-- ── POLÍTICAS ── -->
-              <section class="tv-section">
-                <div class="tv-policy-card">
-                  <div class="tv-policy-card__icon">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                  </div>
-                  <div>
-                    <h4 class="tv-policy-card__title">Políticas de la tanda</h4>
-                    <p class="tv-policy-card__text">Entregas los <strong>Domingos</strong> a la ganadora de la semana.</p>
-                  </div>
-                </div>
-              </section>
-
-            </div>
-          }
-
-          <!-- ══════════════════════════════════════════ -->
-          <!-- TAB: GRUPO (TRANSPARENCIA)                -->
-          <!-- ══════════════════════════════════════════ -->
-          @if (activeTab() === 'transparency') {
-            <div class="tv-tab-content tv-anim-in">
-
-              <section class="tv-section">
-                <div class="tv-section__header">
-                  <h2 class="tv-section__title">Transparencia del grupo</h2>
-                  <span class="tv-section__hint">{{ t.participants.length }} participantes</span>
-                </div>
-
-                <div class="tv-timeline" id="transparency-timeline">
-                  @for (p of t.participants; track p.assignedTurn) {
-                    <div class="tv-tl-item" [class.tv-tl-item--current]="p.assignedTurn === t.currentWeek">
-
-                      <!-- Número de turno -->
-                      <div class="tv-tl-turn"
-                           [class.tv-tl-turn--done]="p.assignedTurn < t.currentWeek"
-                           [class.tv-tl-turn--current]="p.assignedTurn === t.currentWeek"
-                           [class.tv-tl-turn--pending]="p.assignedTurn > t.currentWeek">
-                        @if (p.assignedTurn < t.currentWeek && p.isDelivered) {
-                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
-                        } @else {
-                          {{ p.assignedTurn }}
-                        }
-                      </div>
-
-                      <!-- Línea conectora (no en el último) -->
-                      @if (!$last) {
-                        <div class="tv-tl-line"></div>
-                      }
-
-                      <!-- Card del participante -->
-                      <div class="tv-tl-card">
-                        <div class="tv-tl-card__top">
-                          <div class="tv-tl-card__info">
-                            <p class="tv-tl-card__name">{{ p.name }}</p>
-                            <div class="tv-tl-card__meta">
-                              @if (p.variant) {
-                                <span class="tv-tl-badge tv-tl-badge--variant">{{ p.variant }}</span>
-                              }
-                              <span class="tv-tl-badge">📅 {{ getDeliveryDate(t.startDate, p.assignedTurn) | date:'EEE d MMM' : '' : 'es-MX' | uppercase }}</span>
+                              <p class="mt-3 text-center text-[10px] font-bold text-pink-500">JPG, PNG o WEBP (hasta 8 MB)</p>
                             </div>
-                          </div>
+                          } @else {
+                            <div class="space-y-2 rounded-2xl border-2 border-pink-300 bg-white p-3 shadow-sm">
+                              <div class="flex items-center justify-between gap-2 border-b border-pink-100 pb-1.5">
+                                <span class="text-[10px] font-black uppercase text-pink-600">✨ Vista previa</span>
+                                <button type="button" (click)="clearSelectedProof()" class="rounded-full bg-rose-50 px-2.5 py-1 text-[10px] font-black text-rose-600">✕ Cambiar foto</button>
+                              </div>
+                              <div class="flex max-h-52 items-center justify-center overflow-hidden rounded-xl bg-pink-50">
+                                <img [src]="proofPreviewUrl()" alt="Comprobante seleccionado" class="max-h-52 w-full object-contain">
+                              </div>
+                              <p class="truncate px-1 text-[10px] font-bold text-pink-700">{{ proofFileName() }}</p>
+                            </div>
+                          }
 
-                          <!-- Delivery badge -->
-                          @if (p.assignedTurn <= t.currentWeek) {
-                            <div class="tv-tl-delivery"
-                                 [class.tv-tl-delivery--done]="p.isDelivered"
-                                 [class.tv-tl-delivery--pending]="!p.isDelivered">
-                              @if (p.isDelivered) {
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-                                <span>Entregado</span>
-                              } @else {
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                                <span>En ruta</span>
-                              }
+                          @if (proofError()) {
+                            <div class="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-600">
+                              ⚠️ {{ proofError() }}
+                            </div>
+                          }
+
+                          <button type="button" (click)="submitPaymentProof()" [disabled]="!proofFile() || proofUploading()" class="tv-btn-primary w-full">
+                            @if (proofUploading()) {
+                              <span class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
+                              <span>Enviando comprobante... ✨</span>
+                            } @else {
+                              <span>Enviar comprobante (Semana {{ status.week }}) 💖</span>
+                            }
+                          </button>
+                        </div>
+                      }
+                    }
+                  }
+
+                  @if (me.paymentProofs && me.paymentProofs.length > 0) {
+                    <div class="border-t border-pink-100 pt-3">
+                      <button type="button" (click)="showProofHistory.update(v => !v)" class="flex w-full items-center justify-between py-1 text-left text-pink-800">
+                        <span class="text-[10px] font-black uppercase tracking-widest">💌 Historial de comprobantes ({{ me.paymentProofs.length }})</span>
+                        <span class="text-xs font-black text-pink-400 transition-transform" [class.rotate-180]="showProofHistory()">▼</span>
+                      </button>
+
+                      @if (showProofHistory()) {
+                        <div class="mt-3 space-y-2">
+                          @for (p of me.paymentProofs; track p.id) {
+                            <div class="flex items-center justify-between gap-2 rounded-xl border p-3 text-xs"
+                                 [ngClass]="p.status === 'Pending' ? 'border-amber-200 bg-amber-50/70' : p.status === 'Rejected' ? 'border-rose-200 bg-rose-50/70' : 'border-emerald-200 bg-emerald-50/70'">
+                              <div class="min-w-0">
+                                <p class="font-black text-pink-950">Semana {{ p.weekNumber }} · {{ p.amountClaimed | currency:'MXN':'symbol-narrow':'1.0-0' }}</p>
+                                @if (p.ocrAmount || p.depositDate) {
+                                  <p class="text-[10px] font-bold text-purple-700">
+                                    OCR: {{ (p.ocrAmount || p.amountClaimed) | currency:'MXN':'symbol-narrow':'1.2-2' }}{{ p.depositDate ? ' · ' + (p.depositDate | date:'dd/MM/yyyy HH:mm') : '' }}
+                                  </p>
+                                }
+                                <p class="text-[10px] text-pink-600">{{ p.submittedAt | date:'dd MMM yyyy, HH:mm' }}</p>
+                                @if (p.rejectionReason) {
+                                  <p class="mt-0.5 text-[10px] font-bold text-rose-700">Motivo: {{ p.rejectionReason }}</p>
+                                }
+                              </div>
+                              <span class="shrink-0 rounded-full px-2.5 py-1 text-[9px] font-black uppercase"
+                                    [ngClass]="p.status === 'Pending' ? 'bg-amber-100 text-amber-800' : p.status === 'Rejected' ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'">
+                                {{ p.status === 'Pending' ? 'En revisión ⏳' : p.status === 'Rejected' ? 'Rechazado 💌' : 'Aprobado ✅' }}
+                              </span>
                             </div>
                           }
                         </div>
+                      }
+                    </div>
+                  }
+                </section>
+              }
 
-                        <!-- Barra de abonos -->
-                        <div class="tv-tl-card__progress">
-                          <div class="tv-tl-weeks">
-                            @for (week of weeksArray(); track week) {
-                              <div class="tv-tl-week-chip"
-                                   [class.tv-tl-week-chip--paid]="p.paidWeeks.includes(week)"
-                                   [class.tv-tl-week-chip--current]="week === t.currentWeek"
-                                   [title]="'Semana ' + week + (p.paidWeeks.includes(week) ? ' — Pagado' : ' — Pendiente')">
+              <!-- ══ FORMAS DE PAGO (MULTI-TIENDA DINÁMICO) ══ -->
+              <section class="tv-card space-y-4 p-5 sm:p-6" aria-label="Formas de pago">
+                <div class="text-center">
+                  <h2 class="font-display text-lg font-black text-pink-950">💸 Formas de Pago</h2>
+                  <p class="text-[10px] font-bold uppercase tracking-widest text-pink-500">Toca para copiar los datos</p>
+                </div>
+
+                <div class="grid gap-1.5 rounded-2xl border border-pink-100 bg-pink-50/70 p-1"
+                     [style.grid-template-columns]="t.mercadoPagoPublicKey ? 'repeat(3, minmax(0, 1fr))' : 'repeat(2, minmax(0, 1fr))'">
+                  <button type="button" (click)="setPaymentTab('transfer')"
+                          class="min-h-10 rounded-xl text-[10px] font-black uppercase tracking-wider transition"
+                          [ngClass]="paymentTab() === 'transfer' ? 'bg-pink-700 text-white shadow-sm' : 'text-pink-600'">
+                    🏦 Transfer
+                  </button>
+                  @if (t.mercadoPagoPublicKey) {
+                    <button type="button" (click)="setPaymentTab('card')"
+                            class="min-h-10 rounded-xl text-[10px] font-black uppercase tracking-wider transition"
+                            [ngClass]="paymentTab() === 'card' ? 'bg-pink-700 text-white shadow-sm' : 'text-pink-600'">
+                      💳 Tarjeta
+                    </button>
+                  }
+                  <button type="button" (click)="setPaymentTab('cash')"
+                          class="min-h-10 rounded-xl text-[10px] font-black uppercase tracking-wider transition"
+                          [ngClass]="paymentTab() === 'cash' ? 'bg-pink-700 text-white shadow-sm' : 'text-pink-600'">
+                    💵 Efectivo
+                  </button>
+                </div>
+
+                @switch (paymentTab()) {
+                  @case ('transfer') {
+                    @if (t.paymentAccounts && t.paymentAccounts.length > 0) {
+                      <div class="space-y-3">
+                        @for (account of t.paymentAccounts; track account.id) {
+                          <article class="rounded-2xl border border-pink-100 bg-gradient-to-br from-white to-pink-50/60 p-4 shadow-sm">
+                            <div class="mb-2 flex items-start justify-between gap-2">
+                              <div class="min-w-0">
+                                <p class="truncate text-xs font-black uppercase tracking-wider text-pink-950">{{ account.alias || account.kindLabel }}</p>
+                                <p class="text-[10px] font-bold text-pink-500">{{ account.bankName || account.kindLabel }}</p>
                               </div>
+                              @if (account.isDefault) {
+                                <span class="shrink-0 rounded-full bg-pink-100 px-2 py-0.5 text-[9px] font-black text-pink-700">Principal</span>
+                              }
+                            </div>
+
+                            <button type="button" (click)="copyText(account.accountNumber)"
+                                    class="flex min-h-14 w-full items-center justify-between gap-2 rounded-xl border border-pink-200 bg-white px-3.5 py-2.5 text-left active:scale-[0.99] transition">
+                              <span class="min-w-0">
+                                <span class="block text-[9px] font-black uppercase text-pink-400">{{ payoutNumberLabel(account) }}</span>
+                                <span class="block break-all font-mono text-sm font-black tracking-wider text-pink-950">{{ formatPayoutAccountNumber(account) }}</span>
+                              </span>
+                              <span class="shrink-0 rounded-lg bg-pink-50 px-2.5 py-1 text-[10px] font-black text-pink-700">Copiar</span>
+                            </button>
+
+                            <p class="mt-2 text-[11px] font-bold text-pink-700">A nombre de: <strong class="text-pink-950">{{ account.holderName }}</strong></p>
+                            @if (account.notes) {
+                              <p class="mt-1.5 rounded-xl bg-pink-50 px-3 py-1.5 text-[11px] text-pink-700">{{ account.notes }}</p>
                             }
+                          </article>
+                        }
+                      </div>
+                    } @else {
+                      <div class="rounded-2xl border border-dashed border-pink-200 bg-pink-50/50 p-4 text-center text-xs text-pink-700">
+                        <p class="font-black">{{ t.businessName || 'Esta tienda' }} aún no registra cuentas bancarias.</p>
+                        <p class="mt-1 text-[11px] text-pink-500">Escríbele a tu vendedora para solicitar los datos de depósito.</p>
+                      </div>
+                    }
+                  }
+
+                  @case ('card') {
+                    <div class="rounded-2xl border border-pink-100 bg-white p-4 space-y-4">
+                      @if (!mpResult()) {
+                        @if (!t.currentParticipant) {
+                          <div>
+                            <label class="mb-1 block text-[10px] font-black uppercase tracking-wider text-pink-600">¿Quién eres?</label>
+                            <select class="tv-input" [ngModel]="selectedParticipantId()" (ngModelChange)="selectedParticipantId.set($event)">
+                              <option [ngValue]="null" disabled>Selecciona tu nombre...</option>
+                              @for (p of t.participants; track p.id) {
+                                <option [ngValue]="p.id">{{ p.name }} — Turno #{{ p.assignedTurn }}</option>
+                              }
+                            </select>
                           </div>
-                          <span class="tv-tl-card__progress-label">
-                            {{ p.paidWeeks.length }}/{{ t.totalWeeks }} abonos
-                          </span>
+                        }
+                        <form id="mp-card-form" class="space-y-3">
+                          <div id="mp-cardNumber" class="tv-mp-field"></div>
+                          <div class="grid grid-cols-2 gap-2.5">
+                            <div id="mp-expirationDate" class="tv-mp-field"></div>
+                            <div id="mp-securityCode" class="tv-mp-field"></div>
+                          </div>
+                          <input type="text" id="mp-cardholderName" class="tv-input" placeholder="Nombre en la tarjeta">
+                          <select id="mp-issuer" class="hidden"></select>
+                          <select id="mp-installments" class="hidden"></select>
+                          <input type="email" id="mp-cardholderEmail" class="tv-input" placeholder="Correo electrónico" autocomplete="email">
+                          @if (mpFetching()) {
+                            <p class="text-center text-xs font-bold text-pink-500">Identificando tarjeta...</p>
+                          }
+                          <button type="submit" class="tv-btn-primary w-full" [disabled]="mpProcessing() || !selectedParticipantId()">
+                            {{ mpProcessing() ? 'Procesando...' : 'Pagar mi semana (' + (activeWeeklyAmount() | currency:'MXN':'symbol-narrow':'1.0-0') + ')' }}
+                          </button>
+                        </form>
+                        <p class="text-center text-[10px] font-bold text-pink-500">🛡️ Protegido por MercadoPago</p>
+                      } @else {
+                        <div class="space-y-2 py-4 text-center">
+                          @if (mpResult()?.status === 'approved') {
+                            <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-2xl text-emerald-700">✓</div>
+                            <h3 class="text-base font-black text-emerald-900">¡Abono realizado!</h3>
+                            <p class="text-xs text-emerald-700">Tu pago fue registrado con éxito. ✨</p>
+                          } @else {
+                            <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-100 text-2xl text-rose-700">✕</div>
+                            <h3 class="text-base font-black text-rose-900">Pago no procesado</h3>
+                            <p class="text-xs text-rose-600">{{ mpResult()?.message }}</p>
+                            <button type="button" (click)="retryCardPayment()" class="tv-btn-primary mt-2">Reintentar</button>
+                          }
+                        </div>
+                      }
+                    </div>
+                  }
+
+                  @case ('cash') {
+                    <div class="rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50 to-teal-50 p-5 text-center">
+                      <div class="mb-2 text-4xl">💵</div>
+                      <h3 class="text-xs font-black uppercase tracking-widest text-emerald-900">Pago en Efectivo</h3>
+                      <p class="mt-2 text-xs font-medium leading-relaxed text-emerald-700">
+                        Entrega tu abono directamente con {{ t.businessName || 'tu vendedora' }} en los días acordados. 💕
+                      </p>
+                    </div>
+                  }
+                }
+              </section>
+
+              <!-- ══ INVITACIÓN NENI'S APP + MIS COMPRAS ══ -->
+              <section class="rounded-[2rem] border-2 border-white bg-gradient-to-br from-pink-500 via-rose-500 to-purple-600 p-5 text-white shadow-xl">
+                <span class="inline-block rounded-full bg-white/20 px-3 py-1 text-[9px] font-black uppercase tracking-widest">✨ Neni's App</span>
+                <h3 class="mt-2 font-display text-lg font-black leading-tight">Lleva todas tus tandas y compras en un solo lugar 📲</h3>
+                <p class="mt-1 text-xs font-medium leading-relaxed text-pink-50">
+                  Agrega Neni's App a tu pantalla de inicio para consultar tus pedidos y tandas de todas tus vendedoras y activar notificaciones.
+                </p>
+                <a routerLink="/mis-compras"
+                   class="mt-3.5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-white px-4 text-xs font-black text-pink-800 shadow-md">
+                  🛍️ Ver mis compras y tandas →
+                </a>
+              </section>
+
+              <!-- Políticas -->
+              <section class="rounded-3xl border border-pink-200/70 bg-white/75 p-5 text-center">
+                <h3 class="text-xs font-black uppercase tracking-widest text-pink-700">🌸 Políticas de Tanda</h3>
+                <p class="mt-2 text-xs font-medium leading-relaxed text-pink-900/80">
+                  Entregas los <strong class="text-pink-700">Domingos</strong> a la ganadora de la semana. ¡Ahorrar juntas es más divertido! ✨
+                </p>
+              </section>
+            </div>
+          }
+
+          @if (activeTab() === 'transparency') {
+            <section class="space-y-4" aria-label="Transparencia de pagos del grupo">
+              <h2 class="text-center font-display text-lg font-black text-pink-950">💎 Transparencia de Pagos</h2>
+
+              <div class="tv-card space-y-6 p-5 sm:p-6">
+                @for (p of t.participants; track p.assignedTurn) {
+                  <div class="flex gap-4">
+                    <div class="flex w-9 flex-col items-center">
+                      <div class="flex h-9 w-9 items-center justify-center rounded-xl text-xs font-black shadow-sm"
+                           [ngClass]="p.assignedTurn === displayCurrentWeek() ? 'bg-pink-600 text-white scale-105' : 'border border-pink-200 bg-white text-pink-700'">
+                        {{ p.assignedTurn }}
+                      </div>
+                      @if (!$last) {
+                        <div class="my-2 w-0.5 flex-1 rounded-full bg-pink-100"></div>
+                      }
+                    </div>
+
+                    <div class="min-w-0 flex-1 pt-0.5">
+                      <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                          <p class="truncate text-sm font-black text-pink-950">{{ p.name }}</p>
+                          <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] font-bold text-pink-500">
+                            @if (p.variant) {
+                              <span class="uppercase">{{ p.variant }} ·</span>
+                            }
+                            @if (p.items && p.items.length > 0) {
+                              <span class="text-purple-600">🛍️ {{ p.items.length }} art. ·</span>
+                            }
+                            <span>📅 {{ getDeliveryDate(t.startDate, p.assignedTurn) | date:'EEE d MMM' : '' : 'es-MX' | uppercase }}</span>
+                          </div>
                         </div>
 
-                        <div class="tv-tl-bar">
-                          <div class="tv-tl-bar__fill"
-                               [style.width]="(p.paidWeeks.length / t.totalWeeks * 100) + '%'"
-                               [class.tv-tl-bar__fill--complete]="p.paidWeeks.length === t.totalWeeks">
+                        <div class="flex shrink-0 items-center gap-2">
+                          <div class="flex flex-col items-end gap-0.5">
+                            <div class="flex max-w-[116px] flex-wrap justify-end gap-0.5">
+                              @for (week of weeksArray(); track week) {
+                                <span class="text-[10px]"
+                                      [class.grayscale]="!p.paidWeeks.includes(week)"
+                                      [class.opacity-30]="!p.paidWeeks.includes(week)"
+                                      [title]="'Semana ' + week">💖</span>
+                              }
+                            </div>
+                            <span class="text-[9px] font-black uppercase text-pink-600">
+                              {{ p.paidWeeks.length }}/{{ t.totalWeeks }} abonos
+                            </span>
                           </div>
+
+                          @if (p.assignedTurn <= displayCurrentWeek()) {
+                            <div class="flex h-9 w-9 flex-col items-center justify-center rounded-xl text-white"
+                                 [ngClass]="p.isDelivered ? 'bg-gradient-to-br from-emerald-400 to-teal-500' : 'bg-pink-200 text-pink-700'">
+                              <span class="text-sm leading-none">{{ p.isDelivered ? '🎁' : '📍' }}</span>
+                              <span class="text-[6px] font-black uppercase">{{ p.isDelivered ? 'LISTO' : 'RUTA' }}</span>
+                            </div>
+                          }
                         </div>
                       </div>
 
+                      <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-pink-100">
+                        <div class="h-full rounded-full bg-gradient-to-r from-pink-400 to-rose-500 transition-all duration-500"
+                             [style.width.%]="(p.paidWeeks.length / t.totalWeeks) * 100"></div>
+                      </div>
                     </div>
-                  }
-                </div>
-              </section>
-
-            </div>
+                  </div>
+                }
+              </div>
+            </section>
           }
-
         }
       </div>
 
-      <!-- ░░ ASSISTANT WIDGET ░░ -->
-      @if (tanda() && !loading()) {
-        <div class="tv-assistant">
-          @if (showAssistantBubble()) {
-            <div class="tv-assistant__bubble tv-anim-in">
-              <button class="tv-assistant__close" (click)="showAssistantBubble.set(false)" aria-label="Cerrar">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M18 6L6 18M6 6l12 12"/></svg>
-              </button>
-              <p class="tv-assistant__label">Asistente</p>
-              <p class="tv-assistant__text">¿Tienes dudas sobre tu pago? Escríbenos, estamos para ayudarte.</p>
-            </div>
-          }
-          <button class="tv-assistant__btn" (click)="showAssistantBubble.set(!showAssistantBubble())" aria-label="Abrir asistente">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-          </button>
-        </div>
-      }
-
-      <!-- ░░ TOAST ░░ -->
       @if (toastVisible()) {
-        <div class="tv-toast tv-anim-in">
-          <svg class="tv-toast__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+        <div class="tv-toast" role="status">
+          <span>✨</span>
           <span>{{ toastMessage() }}</span>
-          <button class="tv-toast__close" (click)="toastVisible.set(false)">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M18 6L6 18M6 6l12 12"/></svg>
-          </button>
         </div>
       }
-
     </div>
   `,
-  styles: [`
-    /* ═══════════════════════════════════════════════
-       TANDA VIEW — PREMIUM DARK REDESIGN
-       Design System: Deep violet + amber gold accent
-    ═══════════════════════════════════════════════ */
-
-    /* ── Body override when tanda-view is active ── */
-    body.tv-dark-mode {
-      background: #0a0812 !important;
-      color: #f0edf8 !important;
-      cursor: auto !important;
-    }
-    body.tv-dark-mode a,
-    body.tv-dark-mode button,
-    body.tv-dark-mode [role="button"] {
-      cursor: pointer !important;
-    }
-
-    /* ── Root ── */
-    .tv-root {
-      min-height: 100dvh;
-      background: #0a0812;
-      font-family: 'Poppins', system-ui, -apple-system, sans-serif;
-      color: #f0edf8;
-      position: relative;
-      overflow-x: hidden;
-      padding-bottom: calc(6rem + env(safe-area-inset-bottom));
-    }
-
-    /* ── BG Orbs ── */
-    .tv-bg-orbs { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
-    .tv-orb {
-      position: absolute;
-      border-radius: 50%;
-      filter: blur(80px);
-      opacity: 0.25;
-    }
-    .tv-orb--1 {
-      width: 500px; height: 500px;
-      background: radial-gradient(circle, #7c3aed, transparent 70%);
-      top: -100px; left: -100px;
-      animation: orbFloat 12s ease-in-out infinite;
-    }
-    .tv-orb--2 {
-      width: 400px; height: 400px;
-      background: radial-gradient(circle, #db2777, transparent 70%);
-      bottom: 20%; right: -100px;
-      animation: orbFloat 10s ease-in-out infinite reverse;
-    }
-    .tv-orb--3 {
-      width: 300px; height: 300px;
-      background: radial-gradient(circle, #d97706, transparent 70%);
-      top: 50%; left: 30%;
-      opacity: 0.15;
-      animation: orbFloat 15s ease-in-out infinite;
-    }
-    @keyframes orbFloat {
-      0%, 100% { transform: translate(0,0) scale(1); }
-      33%       { transform: translate(20px,-30px) scale(1.05); }
-      66%       { transform: translate(-15px,20px) scale(0.95); }
-    }
-
-    /* ── Container ── */
-    .tv-container {
-      position: relative; z-index: 10;
-      max-width: 480px;
-      margin: 0 auto;
-      padding: 1.5rem 1rem;
-    }
-
-    /* ── Loading ── */
-    .tv-loader {
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      min-height: 70vh; gap: 1rem;
-    }
-    .tv-loader__text { color: #a78bfa; font-weight: 600; font-size: 0.875rem; }
-
-    /* ── Error ── */
-    .tv-error {
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      min-height: 70vh; text-align: center; gap: 0.75rem;
-    }
-    .tv-error__icon { font-size: 3.5rem; }
-    .tv-error__title { font-size: 1.5rem; font-weight: 800; color: #f0edf8; }
-    .tv-error__desc { color: #9ca3af; font-size: 0.875rem; }
-
-    /* ── Spinner ── */
-    .tv-spinner {
-      width: 2.5rem; height: 2.5rem;
-      border: 3px solid #2d2040;
-      border-top-color: #a78bfa;
-      border-radius: 50%;
-      animation: spin 0.7s linear infinite;
-    }
-    .tv-spinner--sm { width: 1rem; height: 1rem; border-width: 2px; }
-    @keyframes spin { to { transform: rotate(360deg); } }
-
-    /* ── HERO ── */
-    .tv-hero {
-      text-align: center;
-      padding: 2.5rem 1rem 2rem;
-      background: linear-gradient(180deg, rgba(124,58,237,0.12) 0%, transparent 100%);
-      border-bottom: 1px solid rgba(255,255,255,0.06);
-      margin-bottom: 1.5rem;
-    }
-    .tv-hero__badge {
-      display: inline-block;
-      background: linear-gradient(135deg, #7c3aed, #db2777);
-      color: #fff;
-      font-size: 0.6rem;
-      font-weight: 800;
-      letter-spacing: 0.2em;
-      padding: 0.35rem 0.85rem;
-      border-radius: 100px;
-      margin-bottom: 1rem;
-      text-transform: uppercase;
-    }
-    .tv-hero__name {
-      font-size: 2rem;
-      font-weight: 900;
-      letter-spacing: -0.04em;
-      color: #fff;
-      margin: 0 0 0.4rem;
-      line-height: 1.1;
-    }
-    .tv-hero__tagline {
-      font-size: 0.8rem;
-      color: #9d8dc0;
-      margin: 0 0 1.75rem;
-      font-weight: 500;
-    }
-
-    /* KPI Strip */
-    .tv-kpi-strip {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0;
-      background: rgba(255,255,255,0.04);
-      border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 1.25rem;
-      padding: 1rem;
-      margin-bottom: 1.5rem;
-      backdrop-filter: blur(16px);
-    }
-    .tv-kpi { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 0.2rem; }
-    .tv-kpi__val {
-      font-size: 1.6rem;
-      font-weight: 900;
-      color: #fff;
-      letter-spacing: -0.04em;
-      line-height: 1;
-    }
-    .tv-kpi__label { font-size: 0.6rem; font-weight: 600; color: #6d5fa0; text-transform: uppercase; letter-spacing: 0.08em; }
-    .tv-kpi-divider { width: 1px; height: 40px; background: rgba(255,255,255,0.08); margin: 0 0.5rem; }
-
-    /* Progress bar */
-    .tv-progress-wrap { margin-bottom: 1.25rem; }
-    .tv-progress-bar {
-      height: 8px;
-      background: rgba(255,255,255,0.08);
-      border-radius: 100px;
-      overflow: hidden;
-      position: relative;
-    }
-    .tv-progress-fill {
-      height: 100%;
-      background: linear-gradient(90deg, #7c3aed, #db2777, #f59e0b);
-      border-radius: 100px;
-      position: relative;
-      transition: width 1s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    .tv-progress-glow {
-      position: absolute;
-      right: 0; top: 50%;
-      transform: translateY(-50%);
-      width: 12px; height: 12px;
-      background: #f59e0b;
-      border-radius: 50%;
-      box-shadow: 0 0 12px 4px rgba(245,158,11,0.6);
-    }
-    .tv-progress-labels {
-      display: flex; justify-content: space-between;
-      margin-top: 0.4rem;
-      font-size: 0.6rem; color: #6d5fa0; font-weight: 600;
-    }
-
-    /* Week dots */
-    .tv-weeks-dots {
-      display: flex; flex-wrap: wrap; justify-content: center;
-      gap: 0.35rem; margin-top: 0.5rem;
-    }
-    .tv-week-dot {
-      width: 8px; height: 8px; border-radius: 50%;
-      background: rgba(255,255,255,0.1);
-      border: 1px solid rgba(255,255,255,0.15);
-      transition: all 0.3s;
-    }
-    .tv-week-dot--done { background: #7c3aed; border-color: #7c3aed; }
-    .tv-week-dot--current {
-      background: #f59e0b;
-      border-color: #f59e0b;
-      box-shadow: 0 0 8px rgba(245,158,11,0.7);
-      transform: scale(1.4);
-    }
-
-    /* ── TABS ── */
-    .tv-tabs {
-      display: flex; gap: 0.375rem;
-      background: rgba(255,255,255,0.04);
-      border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 1rem;
-      padding: 0.375rem;
-      margin-bottom: 1.75rem;
-    }
-    .sticky-tabs {
-      position: sticky;
-      top: 0.75rem;
-      z-index: 30;
-      backdrop-filter: blur(24px);
-    }
-    .tv-tab {
-      flex: 1;
-      display: flex; align-items: center; justify-content: center; gap: 0.5rem;
-      padding: 0.65rem 0.5rem;
-      border-radius: 0.75rem;
-      border: none;
-      background: transparent;
-      color: #6d5fa0;
-      font-size: 0.72rem;
-      font-weight: 700;
-      cursor: pointer;
-      transition: all 0.25s;
-      letter-spacing: 0.01em;
-    }
-    .tv-tab__icon { width: 1rem; height: 1rem; }
-    .tv-tab--active {
-      background: rgba(124,58,237,0.2);
-      color: #c4b5fd;
-      border: 1px solid rgba(124,58,237,0.35);
-    }
-    .tv-tab:hover:not(.tv-tab--active) { color: #a78bfa; background: rgba(255,255,255,0.04); }
-
-    /* ── Tab Content ── */
-    .tv-tab-content { animation: fadeUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
-
-    /* ── Winner Card ── */
-    .tv-winner-card {
-      position: relative;
-      text-align: center;
-      background: linear-gradient(135deg, #d97706, #f59e0b);
-      border-radius: 1.5rem;
-      padding: 2rem 1.5rem;
-      margin-bottom: 1.5rem;
-      overflow: hidden;
-    }
-    .tv-winner-card__glow {
-      position: absolute; inset: 0;
-      background: radial-gradient(ellipse at center, rgba(255,255,255,0.15) 0%, transparent 70%);
-    }
-    .tv-winner-card__crown { font-size: 2.5rem; display: block; margin-bottom: 0.75rem; position: relative; }
-    .tv-winner-card__title { font-size: 1.25rem; font-weight: 900; color: #fff; margin: 0 0 0.35rem; position: relative; }
-    .tv-winner-card__desc { font-size: 0.78rem; color: rgba(255,255,255,0.85); margin: 0; position: relative; }
-
-    /* ── Section ── */
-    .tv-section { margin-bottom: 1.5rem; }
-    .tv-section__header {
-      display: flex; align-items: baseline; justify-content: space-between;
-      margin-bottom: 0.85rem;
-    }
-    .tv-section__title { font-size: 1rem; font-weight: 800; color: #f0edf8; margin: 0; }
-    .tv-section__hint { font-size: 0.65rem; color: #6d5fa0; font-weight: 600; }
-
-    /* ── Payment Tabs ── */
-    .tv-pay-tabs {
-      display: flex; gap: 0.25rem;
-      background: rgba(255,255,255,0.03);
-      border: 1px solid rgba(255,255,255,0.06);
-      border-radius: 0.85rem;
-      padding: 0.25rem;
-      margin-bottom: 1rem;
-    }
-    .tv-pay-tab {
-      flex: 1;
-      min-width: 0;
-      min-height: 44px;
-      display: flex; flex-direction: column; align-items: center; gap: 0.25rem;
-      padding: 0.6rem 0.25rem;
-      border: none; background: transparent;
-      color: #6d5fa0;
-      font-size: 0.68rem; font-weight: 700;
-      cursor: pointer; border-radius: 0.65rem;
-      transition: all 0.2s;
-      letter-spacing: 0.02em; text-align: center; line-height: 1.2;
-    }
-    .tv-pay-tab__icon { width: 1.1rem; height: 1.1rem; }
-    .tv-pay-tab--active { background: rgba(124,58,237,0.15); color: #c4b5fd; }
-    .tv-pay-tab:hover:not(.tv-pay-tab--active) { color: #a78bfa; }
-
-    /* ── Pay Cards ── */
-    .tv-pay-content { min-height: 160px; }
-    .tv-pay-card {
-      background: rgba(255,255,255,0.04);
-      border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 1.25rem;
-      padding: 1.25rem;
-    }
-    .tv-pay-card--transfer { border-color: rgba(99,102,241,0.3); background: rgba(99,102,241,0.06); }
-    .tv-pay-card--cash    { border-color: rgba(16,185,129,0.3); background: rgba(16,185,129,0.06); }
-
-    .tv-pay-card__header { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; }
-    .tv-pay-card__icon-wrap {
-      width: 2.5rem; height: 2.5rem; border-radius: 0.75rem;
-      display: flex; align-items: center; justify-content: center;
-      flex-shrink: 0;
-    }
-    .tv-pay-card__icon-wrap svg { width: 1.2rem; height: 1.2rem; }
-    .tv-pay-card__icon-wrap--blue   { background: rgba(99,102,241,0.2); color: #818cf8; }
-    .tv-pay-card__icon-wrap--green  { background: rgba(16,185,129,0.2); color: #34d399; }
-    .tv-pay-card__logo { width: 2rem; height: 2rem; background: #00b1ea; border-radius: 0.5rem; }
-    .tv-pay-card__logo--mp { background: linear-gradient(135deg, #00b1ea, #0070e0); }
-    .tv-pay-card__provider { font-size: 0.8rem; font-weight: 700; color: #e2d8ff; display: block; }
-    .tv-pay-card__sub { font-size: 0.65rem; color: #6d5fa0; }
-    .tv-pay-card__owner {
-      display: flex; align-items: center; gap: 0.4rem;
-      font-size: 0.7rem; color: #9d8dc0; margin-top: 0.75rem;
-    }
-    .tv-pay-card__owner svg { width: 0.875rem; height: 0.875rem; flex-shrink: 0; }
-    .tv-pay-card__owner strong { color: #c4b5fd; }
-    .tv-pay-card__shield { font-size: 0.65rem; color: #6d5fa0; text-align: center; margin-top: 0.75rem; }
-
-    /* Copy field */
-    .tv-copy-field {
-      display: flex; align-items: center; justify-content: space-between;
-      background: rgba(255,255,255,0.06);
-      border: 1px solid rgba(255,255,255,0.1);
-      border-radius: 0.875rem;
-      padding: 0.875rem 1rem;
-      cursor: pointer;
-      transition: all 0.2s;
-      gap: 0.75rem;
-      color: inherit; font: inherit;
-    }
-    .tv-copy-field:hover { background: rgba(255,255,255,0.09); border-color: rgba(124,58,237,0.4); }
-    .tv-copy-field:active { transform: scale(0.98); }
-    .tv-copy-field__body { display: flex; flex-direction: column; gap: 0.2rem; }
-    .tv-copy-field__label { font-size: 0.6rem; font-weight: 700; color: #6d5fa0; text-transform: uppercase; letter-spacing: 0.08em; }
-    .tv-copy-field__value { font-family: 'Courier New', monospace; font-size: 0.85rem; font-weight: 700; color: #f0edf8; letter-spacing: 0.05em; }
-    .tv-copy-field__action {
-      display: flex; flex-direction: column; align-items: center; gap: 0.2rem;
-      font-size: 0.55rem; font-weight: 700; color: #a78bfa; text-transform: uppercase;
-      flex-shrink: 0;
-    }
-    .tv-copy-field__action svg { width: 1rem; height: 1rem; }
-
-    /* Cash info */
-    .tv-cash-info { display: flex; flex-direction: column; gap: 0.75rem; margin-top: 0.25rem; }
-    .tv-cash-info__item {
-      display: flex; align-items: center; gap: 0.6rem;
-      font-size: 0.8rem; font-weight: 600; color: #e2d8ff;
-    }
-    .tv-cash-info__item svg { width: 1.1rem; height: 1.1rem; color: #34d399; flex-shrink: 0; }
-
-    /* MP Fields */
-    .tv-mp-field {
-      height: 3rem;
-      background: rgba(255,255,255,0.06);
-      border: 1px solid rgba(255,255,255,0.1);
-      border-radius: 0.75rem;
-      padding: 0 1rem;
-      display: flex; align-items: center;
-    }
-    .tv-mp-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
-
-    /* Form fields */
-    .tv-field-wrap { display: flex; flex-direction: column; gap: 0.35rem; }
-    .tv-field-label { font-size: 0.65rem; font-weight: 700; color: #6d5fa0; text-transform: uppercase; letter-spacing: 0.08em; }
-    .tv-field-select, .tv-field-input {
-      width: 100%;
-      background: rgba(255,255,255,0.06);
-      border: 1px solid rgba(255,255,255,0.1);
-      border-radius: 0.75rem;
-      padding: 0.75rem 1rem;
-      font-size: 0.85rem; font-weight: 600;
-      color: #f0edf8;
-      outline: none;
-      transition: border-color 0.2s;
-    }
-    .tv-field-select:focus, .tv-field-input:focus { border-color: rgba(124,58,237,0.5); }
-    .tv-field-input::placeholder { color: #4a3d6b; }
-
-    /* MP fetching */
-    .tv-mp-fetching { display: flex; align-items: center; gap: 0.5rem; font-size: 0.7rem; color: #a78bfa; justify-content: center; }
-
-    /* Pay result */
-    .tv-pay-result { text-align: center; padding: 1.5rem 0; }
-    .tv-pay-result__icon {
-      width: 3.5rem; height: 3.5rem; border-radius: 50%;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 1.5rem; font-weight: 900; margin: 0 auto 1rem;
-    }
-    .tv-pay-result__icon--ok { background: rgba(16,185,129,0.2); color: #34d399; border: 2px solid rgba(16,185,129,0.4); }
-    .tv-pay-result__icon--err { background: rgba(239,68,68,0.2); color: #f87171; border: 2px solid rgba(239,68,68,0.4); }
-    .tv-pay-result__title { font-size: 1.1rem; font-weight: 800; color: #f0edf8; margin: 0 0 0.4rem; }
-    .tv-pay-result__desc { font-size: 0.78rem; color: #9d8dc0; margin: 0 0 1.25rem; }
-
-    /* ── Buttons ── */
-    .tv-btn {
-      display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
-      font-size: 0.8rem; font-weight: 700;
-      padding: 0.85rem 1.25rem; border-radius: 0.875rem;
-      border: none; cursor: pointer;
-      transition: all 0.2s;
-      text-decoration: none;
-      letter-spacing: 0.02em;
-    }
-    .tv-btn--full { width: 100%; }
-    .tv-btn--primary {
-      background: linear-gradient(135deg, #7c3aed, #db2777);
-      color: #fff;
-      box-shadow: 0 8px 24px rgba(124,58,237,0.3);
-    }
-    .tv-btn--primary:hover { opacity: 0.9; transform: translateY(-1px); }
-    .tv-btn--primary:active { transform: scale(0.97); }
-    .tv-btn--primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
-    .tv-btn--ghost {
-      background: transparent;
-      border: 1px solid rgba(255,255,255,0.15);
-      color: #a78bfa;
-    }
-    .tv-btn__icon { width: 1.1rem; height: 1.1rem; flex-shrink: 0; }
-
-    /* ── Policy Card ── */
-    .tv-policy-card {
-      display: flex; align-items: flex-start; gap: 1rem;
-      background: rgba(255,255,255,0.03);
-      border: 1px solid rgba(255,255,255,0.06);
-      border-radius: 1rem;
-      padding: 1rem 1.1rem;
-    }
-    .tv-policy-card__icon {
-      width: 2.25rem; height: 2.25rem; flex-shrink: 0;
-      background: rgba(124,58,237,0.15);
-      border-radius: 0.625rem;
-      display: flex; align-items: center; justify-content: center;
-      color: #a78bfa;
-    }
-    .tv-policy-card__icon svg { width: 1rem; height: 1rem; }
-    .tv-policy-card__title { font-size: 0.72rem; font-weight: 700; color: #a78bfa; text-transform: uppercase; letter-spacing: 0.08em; margin: 0 0 0.25rem; }
-    .tv-policy-card__text { font-size: 0.78rem; color: #9d8dc0; margin: 0; line-height: 1.5; }
-    .tv-policy-card__text strong { color: #c4b5fd; }
-
-    /* ── TIMELINE (Grupo) ── */
-    .tv-timeline { display: flex; flex-direction: column; }
-    .tv-tl-item {
-      display: grid;
-      grid-template-columns: 2.25rem 1fr;
-      grid-template-rows: auto 1fr;
-      gap: 0 0.875rem;
-      position: relative;
-    }
-    .tv-tl-item--current .tv-tl-card {
-      background: rgba(124,58,237,0.08);
-      border-color: rgba(124,58,237,0.3);
-    }
-
-    /* Turn circle */
-    .tv-tl-turn {
-      width: 2.25rem; height: 2.25rem;
-      border-radius: 0.625rem;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 0.7rem; font-weight: 800;
-      grid-column: 1; grid-row: 1;
-      flex-shrink: 0;
-      z-index: 1;
-    }
-    .tv-tl-turn svg { width: 0.9rem; height: 0.9rem; }
-    .tv-tl-turn--done    { background: rgba(16,185,129,0.15); color: #34d399; border: 1px solid rgba(16,185,129,0.3); }
-    .tv-tl-turn--current { background: linear-gradient(135deg, #7c3aed, #db2777); color: #fff; box-shadow: 0 4px 16px rgba(124,58,237,0.4); }
-    .tv-tl-turn--pending { background: rgba(255,255,255,0.04); color: #4a3d6b; border: 1px solid rgba(255,255,255,0.08); }
-
-    /* Connector line */
-    .tv-tl-line {
-      width: 2px;
-      background: rgba(255,255,255,0.06);
-      margin: 0.35rem auto 0;
-      min-height: 1rem;
-      grid-column: 1; grid-row: 2;
-      justify-self: center;
-    }
-
-    /* Participant card */
-    .tv-tl-card {
-      background: rgba(255,255,255,0.03);
-      border: 1px solid rgba(255,255,255,0.07);
-      border-radius: 1rem;
-      padding: 0.875rem 1rem;
-      margin-bottom: 0.625rem;
-      grid-column: 2; grid-row: 1 / span 2;
-    }
-    .tv-tl-card__top { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; margin-bottom: 0.75rem; }
-    .tv-tl-card__info { flex: 1; min-width: 0; }
-    .tv-tl-card__name { font-size: 0.875rem; font-weight: 700; color: #f0edf8; margin: 0 0 0.3rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .tv-tl-card__meta { display: flex; flex-wrap: wrap; gap: 0.3rem; }
-    .tv-tl-badge {
-      font-size: 0.55rem; font-weight: 700; letter-spacing: 0.06em;
-      background: rgba(255,255,255,0.06); color: #9d8dc0;
-      padding: 0.2rem 0.5rem; border-radius: 100px;
-      text-transform: uppercase;
-    }
-    .tv-tl-badge--variant { background: rgba(124,58,237,0.15); color: #a78bfa; }
-
-    /* Delivery badge */
-    .tv-tl-delivery {
-      display: flex; flex-direction: column; align-items: center;
-      gap: 0.2rem; flex-shrink: 0;
-      border-radius: 0.625rem;
-      padding: 0.4rem 0.5rem;
-      font-size: 0.55rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
-    }
-    .tv-tl-delivery svg { width: 0.875rem; height: 0.875rem; }
-    .tv-tl-delivery--done { background: rgba(16,185,129,0.15); color: #34d399; border: 1px solid rgba(16,185,129,0.25); }
-    .tv-tl-delivery--pending { background: rgba(245,158,11,0.1); color: #fbbf24; border: 1px solid rgba(245,158,11,0.2); }
-
-    /* Week chips */
-    .tv-tl-card__progress { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.5rem; }
-    .tv-tl-weeks { display: flex; flex-wrap: wrap; gap: 0.2rem; flex: 1; }
-    .tv-tl-week-chip {
-      width: 0.9rem; height: 0.55rem; border-radius: 100px;
-      background: rgba(255,255,255,0.07);
-      border: 1px solid rgba(255,255,255,0.08);
-      transition: all 0.3s;
-    }
-    .tv-tl-week-chip--paid { background: #7c3aed; border-color: #7c3aed; }
-    .tv-tl-week-chip--current.tv-tl-week-chip--paid { background: #f59e0b; border-color: #f59e0b; box-shadow: 0 0 6px rgba(245,158,11,0.5); }
-    .tv-tl-card__progress-label { font-size: 0.6rem; font-weight: 700; color: #6d5fa0; white-space: nowrap; }
-
-    /* Participant bar */
-    .tv-tl-bar { height: 3px; background: rgba(255,255,255,0.06); border-radius: 100px; overflow: hidden; }
-    .tv-tl-bar__fill { height: 100%; background: linear-gradient(90deg, #7c3aed, #db2777); border-radius: 100px; transition: width 0.8s cubic-bezier(0.16,1,0.3,1); }
-    .tv-tl-bar__fill--complete { background: linear-gradient(90deg, #10b981, #34d399); }
-
-    /* ── ASSISTANT ── */
-    .tv-assistant {
-      position: fixed; bottom: calc(1.5rem + env(safe-area-inset-bottom)); right: max(1rem, env(safe-area-inset-right));
-      z-index: 40; display: flex; flex-direction: column; align-items: flex-end; gap: 0.75rem;
-    }
-    .tv-assistant__bubble {
-      background: rgba(15,10,30,0.92);
-      backdrop-filter: blur(24px);
-      border: 1px solid rgba(124,58,237,0.3);
-      border-radius: 1.1rem;
-      padding: 0.875rem 1rem;
-      max-width: 200px;
-      position: relative;
-      box-shadow: 0 20px 40px rgba(0,0,0,0.4);
-    }
-    .tv-assistant__close {
-      position: absolute; top: -0.5rem; right: -0.5rem;
-      width: 1.5rem; height: 1.5rem;
-      background: rgba(124,58,237,0.6); color: #fff;
-      border: none; border-radius: 50%; cursor: pointer;
-      display: flex; align-items: center; justify-content: center;
-    }
-    .tv-assistant__close svg { width: 0.7rem; height: 0.7rem; }
-    .tv-assistant__label { font-size: 0.6rem; font-weight: 700; color: #a78bfa; text-transform: uppercase; letter-spacing: 0.1em; margin: 0 0 0.3rem; }
-    .tv-assistant__text { font-size: 0.72rem; color: #c4b5fd; margin: 0; line-height: 1.4; }
-    .tv-assistant__btn {
-      width: 3.25rem; height: 3.25rem; border-radius: 50%;
-      background: linear-gradient(135deg, #7c3aed, #db2777);
-      border: none; cursor: pointer;
-      display: flex; align-items: center; justify-content: center;
-      color: #fff;
-      box-shadow: 0 8px 24px rgba(124,58,237,0.4);
-      transition: all 0.2s;
-      animation: assistantPulse 3s ease-in-out infinite;
-    }
-    .tv-assistant__btn:hover { transform: scale(1.1); }
-    .tv-assistant__btn svg { width: 1.25rem; height: 1.25rem; }
-    @keyframes assistantPulse {
-      0%, 100% { box-shadow: 0 8px 24px rgba(124,58,237,0.4); }
-      50%       { box-shadow: 0 8px 32px rgba(124,58,237,0.7); }
-    }
-
-    /* ── TOAST ── */
-    .tv-toast {
-      position: fixed;
-      bottom: calc(5.5rem + env(safe-area-inset-bottom));
-      left: 50%; transform: translateX(-50%);
-      z-index: 100;
-      display: flex; align-items: center; gap: 0.625rem;
-      background: rgba(15,10,30,0.92);
-      backdrop-filter: blur(24px);
-      border: 1px solid rgba(16,185,129,0.4);
-      border-radius: 100px;
-      padding: 0.75rem 1rem 0.75rem 0.875rem;
-      color: #f0edf8;
-      font-size: 0.75rem; font-weight: 700;
-      box-shadow: 0 16px 40px rgba(0,0,0,0.5);
-      white-space: nowrap;
-    }
-    .tv-toast__icon { width: 1.1rem; height: 1.1rem; color: #34d399; flex-shrink: 0; }
-    .tv-toast__close {
-      background: rgba(255,255,255,0.1); border: none; border-radius: 50%;
-      width: 1.25rem; height: 1.25rem; cursor: pointer;
-      display: flex; align-items: center; justify-content: center;
-      color: #9d8dc0;
-    }
-    .tv-toast__close svg { width: 0.65rem; height: 0.65rem; }
-
-    /* ── ANIMATIONS ── */
-    @keyframes fadeUp {
-      from { opacity: 0; transform: translateY(20px); }
-      to   { opacity: 1; transform: translateY(0); }
-    }
-    .tv-anim-in { animation: fadeUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) both; }
-
-    /* ── UTILITIES ── */
-    .hidden { display: none !important; }
-    .space-y-4 > * + * { margin-top: 1rem; }
-    .space-y-3 > * + * { margin-top: 0.75rem; }
-  `]
 })
 export class TandaViewComponent implements OnInit, OnDestroy {
   private route = inject(ActivatedRoute);
   private tandaService = inject(TandaService);
   private api = inject(ApiService);
 
-  tanda = signal<any | null>(null);
+  tanda = signal<TandaViewDto | null>(null);
   loading = signal(true);
   error = signal(false);
-  accessToken: string = '';
+  accessToken = '';
 
   activeTab = signal<'summary' | 'transparency'>('summary');
   paymentTab = signal<'transfer' | 'cash' | 'card'>('transfer');
 
-  // Mercado Pago Signals
-  mp: any;
-  cardFormInstance: any;
+  // Proof upload state
+  selectedParticipantId = signal<string | null>(null);
+  selectedProofWeek = signal<number>(1);
+  proofFile = signal<File | null>(null);
+  proofFileName = signal('');
+  proofPreviewUrl = signal<string | null>(null);
+  proofUploading = signal(false);
+  proofError = signal('');
+  showProofHistory = signal(false);
+
+  // Mercado Pago state
+  private mp: unknown;
+  private cardFormInstance: MpCardFormInstance | null = null;
   mpSdkLoaded = signal(false);
   mpProcessing = signal(false);
-  mpResult = signal<{ status: string; message: string } | null>(null);
   mpFetching = signal(false);
-  selectedParticipantId = signal<string | null>(null);
-  showAssistantBubble = signal(true);
-  private bubbleTimeout: any;
+  mpResult = signal<{ status: string; message: string } | null>(null);
 
   toastVisible = signal(false);
   toastMessage = signal('');
-  private toastTimeout: any;
+  private toastTimeout?: ReturnType<typeof setTimeout>;
+
+  displayCurrentWeek = computed(() => {
+    const t = this.tanda();
+    if (!t) return 1;
+    return Math.min(t.totalWeeks, Math.max(1, t.currentWeek || 1));
+  });
+
+  progressOffset = computed(() => {
+    const t = this.tanda();
+    if (!t || t.totalWeeks <= 0) return 389.5;
+    const ratio = Math.min(1, Math.max(0, this.displayCurrentWeek() / t.totalWeeks));
+    return 389.5 - 389.5 * ratio;
+  });
+
+  activeWeeklyAmount = computed(() => {
+    const t = this.tanda();
+    if (!t) return 0;
+    if (t.currentParticipant?.weeklyAmount) return t.currentParticipant.weeklyAmount;
+    const selectedId = this.selectedParticipantId();
+    const selected = selectedId ? t.participants.find(p => p.id === selectedId) : null;
+    return selected?.weeklyAmount ?? t.weeklyAmount;
+  });
 
   isWinnerThisWeek = computed(() => {
     const t = this.tanda();
-    if (!t) return false;
-    return false;
+    return !!t?.currentParticipant && t.currentParticipant.assignedTurn === this.displayCurrentWeek();
   });
+
+  weeksArray = computed(() => {
+    const t = this.tanda();
+    if (!t) return [];
+    return Array.from({ length: t.totalWeeks }, (_, i) => i + 1);
+  });
+
+  weekOptions = computed(() => {
+    const t = this.tanda();
+    const me = t?.currentParticipant;
+    if (!t || !me) return [];
+
+    const currentWeek = this.displayCurrentWeek();
+    const options = [];
+    for (let w = 1; w <= t.totalWeeks; w++) {
+      const isPaid = me.paidWeeks?.includes(w) ?? false;
+      const proof = me.paymentProofs?.find(p => p.weekNumber === w);
+      const isPendingProof = proof?.status === 'Pending';
+      const isRejectedProof = proof?.status === 'Rejected';
+
+      let status: 'paid' | 'pending_review' | 'rejected' | 'current' | 'overdue' | 'future_advance';
+      let label: string;
+      let badge: string;
+      let badgeClass: string;
+
+      if (isPaid) {
+        status = 'paid';
+        label = `Semana ${w} · Pagada ✅`;
+        badge = 'Pagada ✅';
+        badgeClass = 'bg-emerald-100 text-emerald-800';
+      } else if (isPendingProof) {
+        status = 'pending_review';
+        label = `Semana ${w} · En revisión ⏳`;
+        badge = 'En revisión ⏳';
+        badgeClass = 'bg-amber-100 text-amber-800';
+      } else if (isRejectedProof) {
+        status = 'rejected';
+        label = `Semana ${w} · Foto rechazada (Reenviar) 💌`;
+        badge = 'Requiere foto 💌';
+        badgeClass = 'bg-rose-100 text-rose-800';
+      } else if (w === currentWeek) {
+        status = 'current';
+        label = `Semana ${w} · Abono de esta semana ⭐`;
+        badge = 'Semana actual ⭐';
+        badgeClass = 'bg-pink-100 text-pink-800';
+      } else if (w < currentWeek) {
+        status = 'overdue';
+        label = `Semana ${w} · Semana pendiente ⚠️`;
+        badge = 'Pendiente ⚠️';
+        badgeClass = 'bg-orange-100 text-orange-800';
+      } else {
+        status = 'future_advance';
+        label = `Semana ${w} · Adelantar abono 🚀`;
+        badge = 'Adelanto 🚀';
+        badgeClass = 'bg-purple-100 text-purple-800';
+      }
+
+      options.push({ week: w, status, label, badge, badgeClass, proof });
+    }
+    return options;
+  });
+
+  selectedWeekStatus = computed(() => {
+    const week = this.selectedProofWeek();
+    const options = this.weekOptions();
+    return options.find(o => o.week === week) ?? options[0] ?? null;
+  });
+
+  isAllWeeksPaid = computed(() => {
+    const t = this.tanda();
+    const me = t?.currentParticipant;
+    if (!t || !me || t.totalWeeks <= 0) return false;
+    for (let w = 1; w <= t.totalWeeks; w++) {
+      if (!me.paidWeeks?.includes(w)) return false;
+    }
+    return true;
+  });
+
+  ngOnInit() {
+    this.route.params.subscribe(params => {
+      this.accessToken = params['token'];
+      if (this.accessToken) this.loadTanda(this.accessToken);
+    });
+  }
+
+  ngOnDestroy() {
+    if (this.toastTimeout) clearTimeout(this.toastTimeout);
+    this.revokePreviewUrl();
+    this.unmountCardForm();
+  }
+
+  loadTanda(token: string) {
+    this.loading.set(true);
+    this.tandaService.getPublicTanda(token).subscribe({
+      next: data => {
+        this.tanda.set(data);
+        this.selectedParticipantId.set(data.currentParticipant?.id ?? null);
+        this.clearSelectedProof();
+        if (data.currentParticipant) {
+          this.autoSelectBestWeek(data.currentParticipant, data.currentWeek, data.totalWeeks);
+        }
+        this.loading.set(false);
+      },
+      error: () => {
+        this.loading.set(false);
+        this.error.set(true);
+      },
+    });
+  }
+
+  private autoSelectBestWeek(participant: TandaParticipantPublicViewDto, currentWeek: number, totalWeeks: number) {
+    const clamped = Math.min(totalWeeks, Math.max(1, currentWeek || 1));
+    const isCurrentPaid = participant.paidWeeks?.includes(clamped) ?? false;
+    const hasPendingCurrent = participant.paymentProofs?.some(p => p.weekNumber === clamped && p.status === 'Pending') ?? false;
+    if (!isCurrentPaid && !hasPendingCurrent) {
+      this.selectedProofWeek.set(clamped);
+      return;
+    }
+
+    for (let w = 1; w <= totalWeeks; w++) {
+      const isPaid = participant.paidWeeks?.includes(w) ?? false;
+      const hasPending = participant.paymentProofs?.some(p => p.weekNumber === w && p.status === 'Pending') ?? false;
+      if (!isPaid && !hasPending) {
+        this.selectedProofWeek.set(w);
+        return;
+      }
+    }
+
+    this.selectedProofWeek.set(clamped);
+  }
+
+  selectWeekForProof(week: number | string) {
+    const num = typeof week === 'string' ? parseInt(week, 10) : week;
+    if (!Number.isNaN(num)) {
+      this.selectedProofWeek.set(num);
+      this.clearSelectedProof();
+    }
+  }
+
+  onProofSelected(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    this.proofError.set('');
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      this.clearSelectedProof();
+      this.proofError.set('Selecciona una imagen JPG, PNG o WEBP.');
+      return;
+    }
+    if (file.size > 8_000_000) {
+      this.clearSelectedProof();
+      this.proofError.set('La imagen no puede superar 8 MB.');
+      return;
+    }
+    this.revokePreviewUrl();
+    this.proofFile.set(file);
+    this.proofFileName.set(file.name);
+    this.proofPreviewUrl.set(URL.createObjectURL(file));
+  }
+
+  clearSelectedProof() {
+    this.revokePreviewUrl();
+    this.proofFile.set(null);
+    this.proofFileName.set('');
+    this.proofError.set('');
+  }
+
+  private revokePreviewUrl() {
+    const url = this.proofPreviewUrl();
+    if (url) {
+      URL.revokeObjectURL(url);
+      this.proofPreviewUrl.set(null);
+    }
+  }
+
+  submitPaymentProof() {
+    const tanda = this.tanda();
+    const participant = tanda?.currentParticipant;
+    const file = this.proofFile();
+    const week = this.selectedProofWeek();
+    if (!tanda || !participant || !file || this.proofUploading()) return;
+
+    this.proofUploading.set(true);
+    this.proofError.set('');
+    this.tandaService.uploadTandaPaymentProof(this.accessToken, week, participant.weeklyAmount, file).subscribe({
+      next: result => {
+        this.proofUploading.set(false);
+        this.clearSelectedProof();
+        this.showToast(`${result.message} ✨`);
+        this.loadTanda(this.accessToken);
+      },
+      error: err => {
+        this.proofUploading.set(false);
+        this.proofError.set(err.error?.message || 'No se pudo enviar el comprobante. Intenta nuevamente.');
+      },
+    });
+  }
+
+  setPaymentTab(tab: 'transfer' | 'cash' | 'card') {
+    if (this.paymentTab() === 'card' && tab !== 'card') {
+      this.unmountCardForm();
+      this.mpResult.set(null);
+    }
+    this.paymentTab.set(tab);
+    if (tab === 'card') {
+      this.onCardTabSelected();
+    }
+  }
+
+  private loadMpScript(): Promise<void> {
+    return new Promise((resolve, reject) => {
+      if ((window as unknown as { MercadoPago?: unknown }).MercadoPago) {
+        resolve();
+        return;
+      }
+      const script = document.createElement('script');
+      script.src = 'https://sdk.mercadopago.com/js/v2';
+      script.crossOrigin = 'anonymous';
+      script.onload = () => resolve();
+      script.onerror = () => reject(new Error('No se pudo cargar Mercado Pago'));
+      document.body.appendChild(script);
+    });
+  }
+
+  private async onCardTabSelected() {
+    const publicKey = this.tanda()?.mercadoPagoPublicKey;
+    if (!publicKey) {
+      this.paymentTab.set('transfer');
+      this.showToast('Esta tienda no tiene pagos con tarjeta configurados.');
+      return;
+    }
+
+    if (!this.mpSdkLoaded()) {
+      try {
+        await this.loadMpScript();
+        const MpCtor = (window as unknown as { MercadoPago?: new (k: string, o: object) => unknown }).MercadoPago;
+        if (!MpCtor) throw new Error('MercadoPago unavailable');
+        this.mp = new MpCtor(publicKey, { locale: 'es-MX' });
+        this.mpSdkLoaded.set(true);
+      } catch {
+        this.showToast('Error al cargar pagos con tarjeta');
+        return;
+      }
+    }
+
+    setTimeout(() => this.mountCardForm(), 200);
+  }
+
+  private mountCardForm() {
+    if (!this.mp || this.cardFormInstance) return;
+    const formEl = document.getElementById('mp-card-form');
+    if (!formEl) return;
+
+    try {
+      const mpApi = this.mp as { cardForm: (cfg: unknown) => MpCardFormInstance };
+      this.cardFormInstance = mpApi.cardForm({
+        amount: String(this.activeWeeklyAmount() || '0'),
+        iframe: true,
+        form: {
+          id: 'mp-card-form',
+          cardNumber: { id: 'mp-cardNumber', placeholder: 'Número de tarjeta' },
+          expirationDate: { id: 'mp-expirationDate', placeholder: 'MM/AA' },
+          securityCode: { id: 'mp-securityCode', placeholder: 'CVV' },
+          cardholderName: { id: 'mp-cardholderName', placeholder: 'Nombre en tarjeta' },
+          issuer: { id: 'mp-issuer' },
+          installments: { id: 'mp-installments' },
+          cardholderEmail: { id: 'mp-cardholderEmail' },
+        },
+        callbacks: {
+          onSubmit: (event: Event) => {
+            event.preventDefault();
+            this.submitCardPayment();
+          },
+          onFetching: () => {
+            this.mpFetching.set(true);
+            setTimeout(() => this.mpFetching.set(false), 1800);
+          },
+        },
+      });
+    } catch {
+      this.showToast('No se pudo iniciar el formulario de tarjeta.');
+    }
+  }
+
+  private unmountCardForm() {
+    if (this.cardFormInstance) {
+      this.cardFormInstance.unmount();
+      this.cardFormInstance = null;
+    }
+  }
+
+  private submitCardPayment() {
+    const participantId = this.selectedParticipantId();
+    const t = this.tanda();
+    if (!participantId || !t || !this.cardFormInstance) return;
+
+    const data = this.cardFormInstance.getCardFormData();
+    if (!data.token || !data.paymentMethodId) {
+      this.showToast('Completa los datos de tu tarjeta');
+      return;
+    }
+
+    this.mpProcessing.set(true);
+    const targetWeek = t.currentParticipant ? this.selectedProofWeek() : this.displayCurrentWeek();
+
+    this.api.publicTandaCardPayment(this.accessToken, {
+      participantId,
+      weekNumber: targetWeek,
+      cardToken: data.token,
+      paymentMethodId: data.paymentMethodId,
+    }).subscribe({
+      next: res => {
+        this.mpProcessing.set(false);
+        this.mpResult.set({ status: res.status, message: 'Pago aprobado' });
+        if (res.status === 'approved') {
+          this.showToast('¡Pago realizado! 💖');
+          this.loadTanda(this.accessToken);
+        }
+        this.unmountCardForm();
+      },
+      error: err => {
+        this.mpProcessing.set(false);
+        this.mpResult.set({ status: 'error', message: err.error?.message || 'Error al procesar el pago' });
+      },
+    });
+  }
+
+  retryCardPayment() {
+    this.mpResult.set(null);
+    setTimeout(() => this.mountCardForm(), 150);
+  }
 
   copyText(val: string) {
     if (!navigator.clipboard?.writeText) {
-      this.showToast('No se pudo copiar. Mantén presionado el número para seleccionarlo.');
+      this.showToast('Mantén presionado el número para copiarlo.');
       return;
     }
-    navigator.clipboard.writeText(val).then(() => {
-      this.showToast('Copiado al portapapeles');
-    }).catch(() => this.showToast('No se pudo copiar. Mantén presionado el número para seleccionarlo.'));
+    navigator.clipboard.writeText(val)
+      .then(() => this.showToast('Copiado al portapapeles 📋✨'))
+      .catch(() => this.showToast('Mantén presionado el número para copiarlo.'));
   }
 
   payoutNumberLabel(account: PublicPayoutAccountDto): string {
@@ -1155,223 +983,15 @@ export class TandaViewComponent implements OnInit, OnDestroy {
     this.toastMessage.set(msg);
     this.toastVisible.set(true);
     if (this.toastTimeout) clearTimeout(this.toastTimeout);
-    this.toastTimeout = setTimeout(() => this.toastVisible.set(false), 3000);
+    this.toastTimeout = setTimeout(() => this.toastVisible.set(false), 3200);
   }
-
-  ngOnInit() {
-    // Apply dark mode override to body
-    document.body.classList.add('tv-dark-mode');
-
-    this.route.params.subscribe(params => {
-      this.accessToken = params['token'];
-      if (this.accessToken) this.loadTanda(this.accessToken);
-    });
-
-    // Auto-dismiss assistant after 10 seconds
-    this.bubbleTimeout = setTimeout(() => {
-      this.showAssistantBubble.set(false);
-    }, 10000);
-  }
-
-  ngOnDestroy() {
-    // Remove dark mode override when leaving this page
-    document.body.classList.remove('tv-dark-mode');
-    if (this.bubbleTimeout) clearTimeout(this.bubbleTimeout);
-    if (this.toastTimeout) clearTimeout(this.toastTimeout);
-  }
-
-  setPaymentTab(tab: 'transfer' | 'cash' | 'card') {
-    if (this.paymentTab() === 'card' && tab !== 'card') {
-      this.unmountCardForm();
-      this.mpResult.set(null);
-    }
-    this.paymentTab.set(tab);
-    if (tab === 'card') {
-      this.onCardTabSelected();
-    }
-  }
-
-  private loadMpScript(): Promise<void> {
-    return new Promise((resolve, reject) => {
-      if ((window as any).MercadoPago) { resolve(); return; }
-      const script = document.createElement('script');
-      script.src = 'https://sdk.mercadopago.com/js/v2';
-      script.crossOrigin = 'anonymous';
-      script.onload = () => {
-        console.log('✅ MP SDK Loaded Successfully');
-        resolve();
-      };
-      script.onerror = (e) => {
-        console.error('❌ MP SDK Load Failed:', e);
-        reject(new Error('MP SDK script error or blocked by adblocker'));
-      };
-      document.body.appendChild(script);
-    });
-  }
-
-  private async onCardTabSelected() {
-    const publicKey = this.tanda()?.mercadoPagoPublicKey;
-    if (!publicKey) {
-      this.paymentTab.set('transfer');
-      this.showToast('Esta tienda no tiene pagos con tarjeta configurados.');
-      return;
-    }
-
-    if (!this.mpSdkLoaded()) {
-      try {
-        await this.loadMpScript();
-        if ((window as any).MercadoPago) {
-          this.mp = new (window as any).MercadoPago(publicKey, { locale: 'es-MX' });
-          this.mpSdkLoaded.set(true);
-        } else {
-          throw new Error('MercadoPago object not found after script load');
-        }
-      } catch (err: any) {
-        console.error('🛑 MP Initialization Error:', err);
-        this.showToast('Error al cargar pagos con tarjeta');
-        return;
-      }
-    }
-
-    setTimeout(() => {
-      const formEl = document.getElementById('mp-card-form');
-      if (formEl) {
-        try {
-          this.mountCardForm();
-        } catch (mountErr: any) {
-          console.error('🛑 MP Mounting Error:', mountErr);
-        }
-      } else {
-        setTimeout(() => this.mountCardForm(), 300);
-      }
-    }, 200);
-  }
-
-  private mountCardForm() {
-    if (!this.mp || this.cardFormInstance) return;
-
-    const formEl = document.getElementById('mp-card-form');
-    if (!formEl) return;
-
-    try {
-      this.cardFormInstance = this.mp.cardForm({
-        amount: String(this.tanda()?.weeklyAmount || '0'),
-        iframe: true,
-        form: {
-          id: 'mp-card-form',
-          cardNumber: { id: 'mp-cardNumber', placeholder: 'Número de tarjeta' },
-          expirationDate: { id: 'mp-expirationDate', placeholder: 'MM/AA' },
-          securityCode: { id: 'mp-securityCode', placeholder: 'CVV' },
-          cardholderName: { id: 'mp-cardholderName', placeholder: 'Nombre' },
-          issuer: { id: 'mp-issuer' },
-          installments: { id: 'mp-installments' },
-          cardholderEmail: { id: 'mp-cardholderEmail' }
-        },
-        callbacks: {
-          onFormMounted: (error: any) => {
-            if (error) return console.warn('Form Mounted Error:', error);
-            console.log('✅ MP Form Mounted');
-          },
-          onSubmit: (event: Event) => {
-            event.preventDefault();
-            this.submitCardPayment();
-          },
-          onFetching: (resource: string) => {
-            this.mpFetching.set(true);
-            setTimeout(() => this.mpFetching.set(false), 2000);
-          }
-        }
-      });
-    } catch (e: any) {
-      console.error('🛑 MP cardForm Initialization Error:', JSON.stringify(e));
-    }
-  }
-
-  private unmountCardForm() {
-    if (this.cardFormInstance) {
-      this.cardFormInstance.unmount();
-      this.cardFormInstance = null;
-    }
-  }
-
-  private submitCardPayment() {
-    const participantId = this.selectedParticipantId();
-    const t = this.tanda();
-    if (!participantId || !t) return;
-
-    const data = this.cardFormInstance.getCardFormData();
-    if (!data.token) {
-      this.showToast('Completa los datos de tu tarjeta');
-      return;
-    }
-
-    this.mpProcessing.set(true);
-
-    this.api.publicTandaCardPayment(this.accessToken, {
-      participantId: participantId,
-      weekNumber: t.currentWeek,
-      cardToken: data.token,
-      paymentMethodId: data.paymentMethodId
-    }).subscribe({
-      next: (res) => {
-        this.mpProcessing.set(false);
-        this.mpResult.set({ status: res.status, message: 'Pago aprobado' });
-        if (res.status === 'approved') {
-          this.showToast('¡Pago realizado!');
-          this.loadTanda(this.accessToken);
-        }
-        this.unmountCardForm();
-      },
-      error: (err) => {
-        this.mpProcessing.set(false);
-        this.mpResult.set({ status: 'error', message: err.error?.message || 'Error al procesar el pago' });
-      }
-    });
-  }
-
-  retryCardPayment() {
-    this.mpResult.set(null);
-    setTimeout(() => this.mountCardForm(), 150);
-  }
-
-  loadTanda(token: string) {
-    this.loading.set(true);
-    this.tandaService.getPublicTanda(token).subscribe({
-      next: (data) => {
-        this.tanda.set(data);
-        this.loading.set(false);
-      },
-      error: () => {
-        this.loading.set(false);
-        this.error.set(true);
-      }
-    });
-  }
-
-  weeksArray = computed(() => {
-    const t = this.tanda();
-    if (!t) return [];
-    return Array.from({ length: t.totalWeeks }, (_, i) => i + 1);
-  });
 
   getDeliveryDate(startDate: string, turn: number): Date {
     if (!startDate) return new Date();
-
-    const datePart = startDate.split('T')[0];
-    const parts = datePart.split('-');
-
-    const year = parseInt(parts[0], 10);
-    const month = parseInt(parts[1], 10) - 1;
-    const day = parseInt(parts[2], 10);
-
-    const date = new Date(year, month, day, 12, 0, 0);
-    date.setDate(date.getDate() + (turn - 1) * 7);
-
-    const dayOfWeek = date.getDay();
-    if (dayOfWeek !== 0) {
-      date.setDate(date.getDate() + (7 - dayOfWeek) % 7);
-    }
-
+    const [year, month, day] = startDate.split('T')[0].split('-').map(n => parseInt(n, 10));
+    const date = new Date(year, month - 1, day, 12, 0, 0);
+    const daysToSunday = (7 - date.getDay()) % 7;
+    date.setDate(date.getDate() + daysToSunday + (turn - 1) * 7);
     return date;
   }
 }

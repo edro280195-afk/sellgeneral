@@ -1215,6 +1215,13 @@ export interface AiRouteSelectionResponse {
 }
 
 // ── Tandas ──
+export type TandaStatus = 'Draft' | 'Active' | 'Completed' | 'Cancelled';
+export type TandaParticipantStatus = 'Active' | 'Delinquent' | 'Completed';
+
+export interface ApiMessageDto {
+    message: string;
+}
+
 export interface TandaProductDto {
     id: string;
     name: string;
@@ -1233,12 +1240,49 @@ export interface TandaDto {
     weeklyAmount: number;
     penaltyAmount: number;
     startDate: string;
-    status: string; // Draft, Active, Completed, Cancelled
+    currency?: string;
+    itemCost?: number;
+    exchangeRate?: number;
+    currentWeek: number;
+    status: TandaStatus;
     createdAt: string;
     accessToken?: string;
     publicLink?: string;
+    participantCount: number;
+    availablePlaces: number;
+    paidInstallments: number;
+    totalInstallments: number;
+    expectedAmount: number;
+    collectedAmount: number;
+    balanceDue: number;
+    progressPercentage: number;
     product?: TandaProductDto;
     participants?: TandaParticipantDto[];
+}
+
+export interface TandaParticipantItemDto {
+    id: string;
+    participantId: string;
+    productId?: string;
+    productName: string;
+    quantity: number;
+    unitPrice: number;
+    weeklyAmount?: number;
+    lineTotal: number;
+    variant?: string;
+}
+
+export interface CreateTandaParticipantItemDto {
+    productId?: string;
+    productName: string;
+    quantity: number;
+    unitPrice: number;
+    weeklyAmount?: number;
+    variant?: string;
+}
+
+export interface ReplaceTandaParticipantItemsDto {
+    items: CreateTandaParticipantItemDto[];
 }
 
 export interface TandaParticipantDto {
@@ -1246,13 +1290,23 @@ export interface TandaParticipantDto {
     tandaId: string;
     customerId: number;
     customerName?: string;
+    publicAccessToken?: string;
+    participantPublicLink?: string;
     assignedTurn: number;
     weeklyAmount?: number;
+    currency?: string;
+    itemCost?: number;
+    exchangeRate?: number;
     isDelivered: boolean;
     deliveryDate?: string;
-    status: string; // Active, Delinquent, Completed
+    status: TandaParticipantStatus;
     variant?: string;
+    expectedAmount?: number;
+    collectedAmount?: number;
+    balanceDue?: number;
+    paidInstallments?: number;
     payments?: TandaPaymentDto[];
+    items: TandaParticipantItemDto[];
 }
 
 export interface TandaWhatsAppReminderDto {
@@ -1275,8 +1329,72 @@ export interface TandaPaymentDto {
     amountPaid: number;
     penaltyPaid: number;
     paymentDate: string;
+    depositDate?: string;
+    ocrAmount?: number;
+    proofUrl?: string;
+    ocrText?: string;
+    ocrConfidence?: number;
+    paymentMethod?: string;
     isVerified: boolean;
     notes?: string;
+}
+
+export interface TandaPaymentProofPublicDto {
+    id: string;
+    weekNumber: number;
+    amountClaimed: number;
+    ocrAmount?: number;
+    depositDate?: string;
+    ocrConfidence?: number;
+    status: 'Pending' | 'Approved' | 'Rejected' | string;
+    submittedAt: string;
+    reviewedAt?: string;
+    rejectionReason?: string;
+}
+
+export interface TandaParticipantPublicViewDto {
+    id: string;
+    name: string;
+    assignedTurn: number;
+    currentWeek: number;
+    totalWeeks: number;
+    weeklyAmount: number;
+    items: TandaParticipantItemDto[];
+    expectedAmount: number;
+    collectedAmount: number;
+    balanceDue: number;
+    hasPaidCurrentWeek: boolean;
+    paidWeeks: number[];
+    paymentProofs: TandaPaymentProofPublicDto[];
+}
+
+export interface TandaPaymentProofAdminDto {
+    id: string;
+    participantId: string;
+    tandaId: string;
+    participantName: string;
+    tandaName: string;
+    weekNumber: number;
+    amountClaimed: number;
+    ocrAmount?: number;
+    depositDate?: string;
+    ocrText?: string;
+    ocrConfidence?: number;
+    fileUrl: string;
+    fileType: string;
+    status: 'Pending' | 'Approved' | 'Rejected' | string;
+    submittedAt: string;
+    reviewedAt?: string;
+    reviewedBy?: string;
+    rejectionReason?: string;
+}
+
+export interface TandaPaymentProofUploadResultDto {
+    proof: TandaPaymentProofPublicDto;
+    tandaId: string;
+    businessId: number;
+    participantName: string;
+    message: string;
 }
 
 export interface TandaViewDto {
@@ -1287,9 +1405,13 @@ export interface TandaViewDto {
     weeklyAmount: number;
     startDate: string;
     currentWeek: number;
+    businessName?: string | null;
+    businessLogoUrl?: string | null;
+    businessColor?: string | null;
     mercadoPagoPublicKey?: string | null;
     paymentAccounts?: PublicPayoutAccountDto[];
     participants: TandaParticipantViewDto[];
+    currentParticipant?: TandaParticipantPublicViewDto | null;
 }
 
 export type PayoutAccountKind = 'clabe' | 'debitCard' | 'bankAccount' | 'phone';
@@ -1363,6 +1485,7 @@ export interface TandaParticipantViewDto {
     isWinnerThisWeek: boolean;
     isDelivered: boolean;
     variant?: string;
+    items: TandaParticipantItemDto[];
 }
 
 export interface CreateTandaDto {
@@ -1372,16 +1495,23 @@ export interface CreateTandaDto {
     weeklyAmount: number;
     penaltyAmount: number;
     startDate: string;
+    currency?: string;
+    itemCost?: number;
+    exchangeRate?: number;
     participants: CreateTandaParticipantDto[];
 }
 
 export interface UpdateTandaDto {
+    productId?: string;
     name: string;
     totalWeeks: number;
     weeklyAmount: number;
     penaltyAmount: number;
     startDate: string;
-    status?: string;
+    currency?: string;
+    itemCost?: number;
+    exchangeRate?: number;
+    status?: TandaStatus;
 }
 
 export interface CreateTandaParticipantDto {
@@ -1390,6 +1520,10 @@ export interface CreateTandaParticipantDto {
     assignedTurn: number;
     variant?: string;
     weeklyAmount?: number;
+    currency?: string;
+    itemCost?: number;
+    exchangeRate?: number;
+    items?: CreateTandaParticipantItemDto[];
 }
 
 export interface AddParticipantDto {
@@ -1399,8 +1533,29 @@ export interface AddParticipantDto {
     assignedTurn: number;
     variant?: string;
     weeklyAmount?: number;
+    currency?: string;
+    itemCost?: number;
+    exchangeRate?: number;
+    items?: CreateTandaParticipantItemDto[];
 }
 
+export interface UpdateTandaParticipantDto {
+    customerId: number;
+    assignedTurn: number;
+    variant?: string;
+    weeklyAmount?: number;
+    currency?: string;
+    itemCost?: number;
+    exchangeRate?: number;
+    status: TandaParticipantStatus;
+    isDelivered: boolean;
+    deliveryDate?: string;
+}
+
+export interface TandaPlaceAssignmentDto {
+    participantId: string;
+    assignedTurn: number;
+}
 
 export interface RegisterPaymentDto {
     participantId: string;
@@ -1418,6 +1573,13 @@ export interface UpdateTandaPaymentDto {
     penaltyPaid: number;
     paymentDate: string;
     isVerified: boolean;
+    notes?: string;
+}
+
+export interface VerifyTandaPaymentDto {
+    isVerified: boolean;
+    amountPaid?: number;
+    depositDate?: string;
     notes?: string;
 }
 

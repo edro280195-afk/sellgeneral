@@ -1,0 +1,297 @@
+<div class="rb-layout-shell" [class.is-keyboard-open]="keyboardOpen()">
+  <!-- ═══════════════ DESKTOP FLOATING RAIL (> 1024px) ═══════════════ -->
+  <aside class="rb-nav-rail" aria-label="Navegación principal">
+    <div class="rb-rail-brand">
+      <a [routerLink]="homeRoute()" class="rb-brand-link" (click)="closeMore()" aria-label="Ir al inicio">
+        <span class="rb-brand-logo">
+          @if (theme.logoUrl()) {
+            <img [src]="theme.logoUrl()" [alt]="theme.name() || 'Neni’s App'" />
+          } @else {
+            <span class="rb-brand-fallback">{{ brandInitial() }}</span>
+          }
+        </span>
+        <span class="rb-brand-copy">
+          <strong>{{ theme.name() || 'Mi negocio' }}</strong>
+          <small>Neni’s App ✨</small>
+        </span>
+      </a>
+    </div>
+
+    <div class="rb-rail-caption"><span>Menú principal</span><i></i></div>
+
+    <nav class="rb-rail-list">
+      @for (item of navItems(); track item.route) {
+        <a [routerLink]="isSubscriptionBlockedItem(item) ? null : item.route"
+           routerLinkActive="is-active"
+           [routerLinkActiveOptions]="{ exact: item.route === '/admin' || item.route === '/admin/orders' }"
+           class="rb-rail-link"
+           [class.is-locked]="isLocked(item)"
+           [class.is-sub-locked]="isSubscriptionBlockedItem(item)"
+           [attr.aria-disabled]="isSubscriptionBlockedItem(item) ? 'true' : null"
+           [attr.tabindex]="isSubscriptionBlockedItem(item) ? 0 : null"
+           (click)="onNavClick(item, $event)">
+          <span class="rb-nav-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="item.iconPath" /></svg>
+          </span>
+          <span class="rb-link-label">{{ item.label }}</span>
+          @if (item.route === '/admin/notifications' && unreadNotifications() > 0) {
+            <span class="rb-pill-badge">{{ unreadNotifications() > 9 ? '9+' : unreadNotifications() }}</span>
+          }
+          @if (isLocked(item)) {
+            <span class="rb-lock-icon" [attr.title]="isSubscriptionBlockedItem(item) ? 'Disponible al activar tu suscripción' : 'Requiere plan ' + requiredPlan(item)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+            </span>
+          }
+        </a>
+      }
+    </nav>
+
+    @if (canCreateOrders()) {
+      <a routerLink="/admin/capture" class="rb-cta-card" routerLinkActive="is-active" (click)="closeMore()">
+        <span class="rb-cta-icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </span>
+        <span class="rb-cta-copy">
+          <strong>Nuevo pedido</strong>
+          <small>Captura rápida ✨</small>
+        </span>
+        <svg class="rb-cta-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+      </a>
+    } @else if (isSubscriptionAccessRestricted()) {
+      <a routerLink="/admin/subscription" class="rb-cta-card" routerLinkActive="is-active" (click)="closeMore()">
+        <span class="rb-cta-icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.5 6 .9-4.3 4.2 1 5.9-5.4-2.8-5.4 2.8 1-5.9-4.3-4.2 6-.9L12 3Z"/></svg>
+        </span>
+        <span class="rb-cta-copy">
+          <strong>Activar plan</strong>
+          <small>Planes y pagos</small>
+        </span>
+        <svg class="rb-cta-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+      </a>
+    }
+
+    <div class="rb-rail-footer">
+      <div class="rb-user-summary">
+        <span class="rb-user-avatar">{{ userInitial() }}</span>
+        <span class="rb-user-copy">
+          <strong>{{ userDisplayName() }}</strong>
+          <small>{{ userRoleLabel() }}</small>
+        </span>
+      </div>
+      <button type="button" class="rb-logout-button" (click)="logout()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M21 19V5a2 2 0 0 0-2-2h-6"/></svg>
+        <span>Cerrar sesión</span>
+      </button>
+      @if (!isSubscriptionAccessRestricted()) {
+        <button type="button" class="rb-logout-button is-delete" (click)="deleteAccount()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 15H6L5 6m4 4v7m6-7v7"/></svg>
+          <span>Eliminar cuenta</span>
+        </button>
+      }
+    </div>
+  </aside>
+
+  <!-- ═══════════════ MAIN AREA ═══════════════ -->
+  <div class="rb-main-area">
+    <header class="rb-topbar">
+      <a [routerLink]="homeRoute()" class="rb-mobile-brand" (click)="closeMore()" aria-label="Ir al inicio">
+        <span class="rb-mobile-logo">
+          @if (theme.logoUrl()) {
+            <img [src]="theme.logoUrl()" [alt]="theme.name() || 'Neni’s App'" />
+          } @else {
+            <span class="rb-brand-fallback">{{ brandInitial() }}</span>
+          }
+        </span>
+        <span class="rb-mobile-brand-copy">
+          <strong>{{ theme.name() || 'Neni’s App' }}</strong>
+          <small>Neni’s App ✨</small>
+        </span>
+      </a>
+
+      <div class="rb-page-heading">
+        <p>{{ greeting() }}</p>
+        <h1>{{ todayDate() }}</h1>
+      </div>
+
+      <div class="rb-topbar-actions">
+        @if (!isSubscriptionAccessRestricted()) {
+          <div class="rb-business-tools">
+            <app-business-switcher />
+            <app-pwa-install />
+          </div>
+          <a routerLink="/admin/notifications" class="rb-icon-button" aria-label="Notificaciones" (click)="closeMore()">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+            @if (unreadNotifications() > 0) {
+              <span class="rb-notification-dot" [attr.aria-label]="unreadNotifications() + ' sin leer'"></span>
+            }
+          </a>
+        }
+        <div class="rb-top-user" role="group" [attr.aria-label]="'Cuenta de ' + userDisplayName()">
+          <span class="rb-user-avatar">{{ userInitial() }}</span>
+          <span class="rb-user-copy">
+            <strong>{{ userDisplayName() }}</strong>
+            <small>{{ userRoleLabel() }}</small>
+          </span>
+        </div>
+      </div>
+    </header>
+
+    @if (isSubscriptionAccessRestricted()) {
+      <section class="rb-sub-lock-notice" role="status">
+        <svg class="rb-sub-lock-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>
+        </svg>
+        <div class="rb-sub-lock-copy">
+          @if (!bootstrap.accessCheckSettled()) {
+            <strong>Verificando tu suscripción</strong>
+            <span>El menú permanecerá bloqueado mientras confirmamos el estado de tu cuenta.</span>
+          } @else if (bootstrap.isLocked()) {
+            <strong>Tu cuenta está en pausa</strong>
+            <span>Solo están disponibles Planes y Pagos. Activa un plan para volver al panel.</span>
+          } @else {
+            <strong>No pudimos verificar tu suscripción</strong>
+            <span>Por seguridad, el panel sigue bloqueado. Revisa tu plan e inténtalo de nuevo.</span>
+          }
+        </div>
+        <a routerLink="/admin/subscription" class="rb-sub-lock-link">Planes y pagos →</a>
+      </section>
+    }
+
+    @if (!isSubscriptionAccessRestricted()) {
+      <app-subscription-banners />
+    }
+
+    <main class="rb-page-content">
+      <router-outlet />
+    </main>
+  </div>
+
+  <!-- ═══════════════ MOBILE / iOS BOTTOM SHEET ("MÁS") ═══════════════ -->
+  @if (moreOpen()) {
+    <button type="button"
+            class="rb-more-backdrop"
+            aria-label="Cerrar menú"
+            (touchmove)="preventBackdropScroll($event)"
+            (click)="closeMore()"></button>
+    <section class="rb-more-sheet" role="region" [attr.aria-label]="mobileMoreItems().length > 0 ? 'Más opciones' : 'Mi cuenta'">
+      <div class="rb-sheet-handle" aria-hidden="true"></div>
+      <div class="rb-sheet-heading">
+        <span>{{ mobileMoreItems().length > 0 ? 'Más opciones' : 'Mi cuenta' }}</span>
+        <button type="button" (click)="closeMore(true)" aria-label="Cerrar menú">×</button>
+      </div>
+      @if (mobileMoreItems().length > 0) {
+      <div class="rb-sheet-grid">
+        @for (item of mobileMoreItems(); track item.route) {
+          <a [routerLink]="isSubscriptionBlockedItem(item) ? null : item.route"
+             routerLinkActive="is-active"
+             [class.is-locked]="isLocked(item)"
+             [class.is-sub-locked]="isSubscriptionBlockedItem(item)"
+             [attr.aria-disabled]="isSubscriptionBlockedItem(item) ? 'true' : null"
+             (click)="onNavClick(item, $event)">
+            <span class="rb-sheet-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="item.iconPath" /></svg>
+            </span>
+            <span class="rb-sheet-label">{{ item.label }}</span>
+            @if (item.route === '/admin/notifications' && unreadNotifications() > 0) {
+              <span class="rb-pill-badge">{{ unreadNotifications() > 9 ? '9+' : unreadNotifications() }}</span>
+            }
+            @if (isLocked(item)) {
+              <span class="rb-lock-icon" aria-label="Bloqueado">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+              </span>
+            }
+          </a>
+        }
+      </div>
+      }
+
+      <div class="rb-sheet-footer">
+        <button type="button" class="rb-sheet-account-btn" (click)="logout()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M21 19V5a2 2 0 0 0-2-2h-6"/></svg>
+          <span>Cerrar sesión</span>
+        </button>
+        @if (!isSubscriptionAccessRestricted()) {
+          <button type="button" class="rb-sheet-account-btn is-danger" (click)="deleteAccount()">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 15H6L5 6m4 4v7m6-7v7"/></svg>
+            <span>Eliminar cuenta</span>
+          </button>
+        }
+      </div>
+    </section>
+  }
+
+  <!-- ═══════════════ MOBILE / iOS FLOATING BOTTOM DOCK ═══════════════ -->
+  <nav class="rb-bottom-dock" aria-label="Navegación móvil">
+    @if (canCreateOrders()) {
+      @for (item of mobilePrimaryItems().slice(0, 2); track item.route) {
+        <a [routerLink]="isSubscriptionBlockedItem(item) ? null : item.route"
+           routerLinkActive="is-active"
+           [routerLinkActiveOptions]="{ exact: item.route === '/admin' || item.route === '/admin/orders' }"
+           class="rb-dock-item"
+           (click)="onNavClick(item, $event)">
+          <span class="rb-dock-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="item.iconPath" /></svg>
+          </span>
+          <span class="rb-dock-label">{{ item.label }}</span>
+        </a>
+      }
+
+      <a routerLink="/admin/capture"
+         routerLinkActive="is-active"
+         class="rb-dock-item rb-dock-create"
+         (click)="closeMore()"
+         aria-label="Crear nuevo pedido">
+        <span class="rb-dock-icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </span>
+        <span class="rb-dock-label">Nuevo</span>
+      </a>
+
+      @for (item of mobilePrimaryItems().slice(2); track item.route) {
+        <a [routerLink]="isSubscriptionBlockedItem(item) ? null : item.route"
+           routerLinkActive="is-active"
+           class="rb-dock-item"
+           (click)="onNavClick(item, $event)">
+          <span class="rb-dock-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="item.iconPath" /></svg>
+          </span>
+          <span class="rb-dock-label">{{ item.label }}</span>
+        </a>
+      }
+    } @else {
+      @for (item of mobilePrimaryItems(); track item.route) {
+        <a [routerLink]="isSubscriptionBlockedItem(item) ? null : item.route"
+           routerLinkActive="is-active"
+           [routerLinkActiveOptions]="{ exact: item.route === '/admin' || item.route === '/admin/orders' }"
+           class="rb-dock-item"
+           (click)="onNavClick(item, $event)">
+          <span class="rb-dock-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="item.iconPath" /></svg>
+          </span>
+          <span class="rb-dock-label">{{ item.label }}</span>
+        </a>
+      }
+    }
+
+    <button #moreTrigger
+            type="button"
+            class="rb-dock-item rb-dock-more"
+            [class.is-active]="moreOpen() || isMoreRouteActive()"
+            [attr.aria-expanded]="moreOpen()"
+            (click)="toggleMore()">
+      <span class="rb-dock-icon">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m12 3-1.3 4.2a4 4 0 0 1-2.5 2.5L4 11l4.2 1.3a4 4 0 0 1 2.5 2.5L12 19l1.3-4.2a4 4 0 0 1 2.5-2.5L20 11l-4.2-1.3a4 4 0 0 1-2.5-2.5Z"/>
+        </svg>
+      </span>
+      <span class="rb-dock-label">{{ mobileMoreItems().length > 0 ? 'Más' : 'Cuenta' }}</span>
+      @if (mobileMoreItems().length > 0 && unreadNotifications() > 0) {
+        <span class="rb-dock-badge">{{ unreadNotifications() > 9 ? '9+' : unreadNotifications() }}</span>
+      }
+    </button>
+  </nav>
+</div>
+
+@if (!isSubscriptionAccessRestricted()) {
+  <app-upsell-modal />
+}

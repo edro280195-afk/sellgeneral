@@ -187,6 +187,8 @@ export interface OrderSummaryDto {
     deliveredWithoutPayment?: boolean;
     unpaidDeliveryReason?: string | null;
     clientFacebookProfileUrl?: string | null;
+    failedAttemptsCount?: number;
+    lastFailureReason?: string | null;
 }
 
 export interface PagedResult<T> {
@@ -585,11 +587,20 @@ export interface PreviewRouteResponse {
     polylineEncoded?: string;
     depotLatitude?: number;
     depotLongitude?: number;
+    optimizerMessage?: string | null;
+}
+
+export interface RoutePackagesRequiredDto {
+    code: 'PACKAGES_REQUIRED' | string;
+    message?: string;
+    orders: { id: number; clientName: string; totalPackages?: number | null }[];
 }
 
 export interface RecomposeRouteRequest {
     orderIds: number[];
     tandaParticipantIds?: string[];
+    orderedStopIds?: string[];
+    useRoadOptimizer?: boolean;
 }
 
 export interface RecomposeRouteResponse {
@@ -620,6 +631,7 @@ export interface DriverExpenseDto {
 
 export interface RouteDto {
     id: number;
+    name?: string | null;
     driverToken: string;
     driverLink: string;
     status: string;
@@ -628,6 +640,13 @@ export interface RouteDto {
     liquidatedAt?: string | null;
     deliveries: RouteDeliveryDto[];
     expenses?: DriverExpenseDto[];
+}
+
+export interface RoutesOverviewDto {
+    readyOrdersCount: number;
+    readyOrdersWithoutCoords: number;
+    readyTandasCount: number;
+    unsettledCompletedRoutesCount: number;
 }
 
 export interface DriverRouteDto {

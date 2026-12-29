@@ -8,7 +8,8 @@ import { ApiService } from '../../../core/services/api.service';
 import { SignalRService } from '../../../core/services/signalr.service';
 import { PushNotificationService } from '../../../core/services/push-notification.service';
 import { ToastService } from '../../../core/services/toast.service';
-import { RouteDto, RouteDeliveryDto, OrderSummaryDto, AvailableTandaDto, DriverExpenseDto, OrderPaymentDto, AiRouteSelectionResponse } from '../../../core/models';
+import { RouteOptimizerPreferenceService } from '../../../core/services/route-optimizer-preference.service';
+import { RouteDto, RouteDeliveryDto, OrderSummaryDto, AvailableTandaDto, DriverExpenseDto, OrderPaymentDto, AiRouteSelectionResponse, RoutesOverviewDto } from '../../../core/models';
 import { environment } from '../../../../environments/environment';
 import { RouteOptimizerComponent } from './route-optimizer/route-optimizer.component';
 import { AddressEditorV2Component } from '../clients/address-editor-v2/address-editor-v2.component';
@@ -202,6 +203,64 @@ interface GeocodedOrder extends OrderSummaryDto {
         </div>
       </div>
 
+      <!-- ═══ PULSO OPERATIVO (OVERVIEW) ═══ -->
+      @if (overview(); as ov) {
+        @if (ov.readyOrdersCount > 0 || ov.readyTandasCount > 0 || ov.unsettledCompletedRoutesCount > 0) {
+          <div class="relative z-10 mb-5 flex flex-wrap items-center gap-2 rounded-2xl border border-pink-100 bg-white/80 px-4 py-3 text-xs font-bold text-pink-900 shadow-sm">
+            <span class="text-pink-500 font-black uppercase tracking-wider text-[10px]">Pendiente por armar:</span>
+            <span class="rounded-full bg-pink-50 px-2.5 py-1 text-pink-700 border border-pink-100">📦 {{ ov.readyOrdersCount }} pedido{{ ov.readyOrdersCount === 1 ? '' : 's' }}</span>
+            @if (ov.readyOrdersWithoutCoords > 0) {
+              <span class="rounded-full bg-amber-50 px-2.5 py-1 text-amber-700 border border-amber-200">⚠️ {{ ov.readyOrdersWithoutCoords }} sin coordenadas</span>
+            }
+            @if (ov.readyTandasCount > 0) {
+              <span class="rounded-full bg-fuchsia-50 px-2.5 py-1 text-fuchsia-700 border border-fuchsia-100">✨ {{ ov.readyTandasCount }} tanda{{ ov.readyTandasCount === 1 ? '' : 's' }}</span>
+            }
+            @if (ov.unsettledCompletedRoutesCount > 0) {
+              <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-700 border border-emerald-200">💰 {{ ov.unsettledCompletedRoutesCount }} sin corte</span>
+            }
+            <a routerLink="/admin/routes/new" class="ml-auto text-pink-600 font-black hover:underline">Armar ruta ahora →</a>
+          </div>
+        }
+      }
+
+      <!-- ═══ MOTOR PARA ORDENAR RUTAS (ORS / LOCAL) ═══ -->
+      <section class="relative z-10 mb-5 rounded-3xl border border-pink-100/70 bg-white/85 p-4 shadow-sm sm:flex sm:items-center sm:justify-between sm:gap-5"
+               aria-labelledby="routesEngineTitle">
+        <div class="flex min-w-0 items-start gap-3">
+          <span class="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-pink-100 to-violet-100 text-xl shadow-inner" aria-hidden="true">🛣️</span>
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 id="routesEngineTitle" class="text-sm font-black text-pink-900">Motor para ordenar rutas</h2>
+              <span class="rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wide"
+                    [class.bg-violet-100]="useRoadOptimizer()" [class.text-violet-700]="useRoadOptimizer()"
+                    [class.bg-pink-100]="!useRoadOptimizer()" [class.text-pink-700]="!useRoadOptimizer()">
+                {{ useRoadOptimizer() ? 'ORS por calles' : 'Respaldo local' }}
+              </span>
+            </div>
+            <p class="mt-1 text-[11px] leading-relaxed text-pink-500 sm:text-xs">
+              {{ useRoadOptimizer()
+                ? 'Las próximas rutas y reoptimizaciones probarán el recorrido por calles; si ORS falla, se usa el modo local.'
+                : 'Las próximas rutas usarán el algoritmo local sin costo, sin llamadas a ORS.' }}
+              Google Maps sigue mostrando el mapa y las direcciones.
+            </p>
+          </div>
+        </div>
+        <button type="button" role="switch"
+                [attr.aria-checked]="useRoadOptimizer()"
+                [attr.aria-label]="useRoadOptimizer() ? 'Desactivar ORS y volver al motor local' : 'Activar optimización por calles con ORS'"
+                (click)="toggleRoadOptimizerPreference()"
+                class="mt-3 inline-flex min-h-12 items-center gap-3 self-end rounded-2xl border border-pink-100 bg-pink-50/60 px-3 py-2 text-left shadow-inner transition active:scale-[.98] sm:mt-0 sm:self-auto">
+          <span class="text-[11px] font-black" [class.text-violet-700]="useRoadOptimizer()" [class.text-pink-600]="!useRoadOptimizer()">
+            {{ useRoadOptimizer() ? 'ACTIVADO' : 'APAGADO' }}
+          </span>
+          <span class="relative h-7 w-12 rounded-full transition-colors"
+                [class.bg-violet-400]="useRoadOptimizer()" [class.bg-pink-200]="!useRoadOptimizer()">
+            <span class="absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-transform"
+                  [class.translate-x-6]="useRoadOptimizer()" [class.translate-x-1]="!useRoadOptimizer()"></span>
+          </span>
+        </button>
+      </section>
+
       <!-- ═══ FILTRO DE RUTAS + AUTO-REFRESH ═══ -->
       <div class="relative z-10 mb-5 space-y-3 animate-slide-up" style="animation-delay:200ms">
         <label class="block w-full min-w-0 sm:max-w-md">
@@ -322,13 +381,19 @@ interface GeocodedOrder extends OrderSummaryDto {
                          [class]="route.status === 'Active' ? 'bg-blue-50' : route.status === 'Completed' ? 'bg-emerald-50' : 'bg-pink-50'">
                       {{ route.status === 'Active' ? '🚀' : route.status === 'Completed' ? '✅' : '🏎️' }}
                     </div>
-                    <div class="flex-1">
+                    <div class="flex-1 min-w-0">
                       <div class="flex items-center gap-2">
-                        <h3 class="text-base sm:text-lg font-black text-pink-900">Ruta #{{ route.id }}</h3>
+                        <h3 class="text-base sm:text-lg font-black text-pink-900 truncate">{{ route.name || ('Ruta #' + route.id) }}</h3>
+                        <button type="button"
+                                class="w-7 h-7 rounded-lg bg-pink-50 text-pink-400 hover:bg-pink-100 hover:text-pink-600 flex items-center justify-center text-xs shrink-0"
+                                title="Renombrar ruta"
+                                (click)="$event.stopPropagation(); openRenameModal(route)">
+                          ✏️
+                        </button>
                         <span class="text-pink-300 text-xs transition-transform duration-300" 
                               [class.rotate-180]="expandedRouteIds().has(route.id)">▼</span>
                       </div>
-                      <p class="text-[10px] sm:text-xs text-pink-400 font-semibold">{{ route.createdAt | date:'d MMM yyyy, h:mm a' }}</p>
+                      <p class="text-[10px] sm:text-xs text-pink-400 font-semibold">Ruta #{{ route.id }} · {{ route.createdAt | date:'d MMM yyyy, h:mm a' }}</p>
                     </div>
                   </div>
                   <div class="flex items-center justify-between sm:justify-end gap-3 w-full sm:w-auto border-t sm:border-t-0 pt-2 sm:pt-0 border-pink-50">
@@ -433,7 +498,11 @@ interface GeocodedOrder extends OrderSummaryDto {
                             <p class="text-[10px] text-emerald-500 font-bold">🚪 {{ getDoorTimeMinutes(d) }} min en puerta</p>
                           }
                           @if (d.notes) {
-                            <p class="text-[10px] text-gray-400 italic mt-0.5">💬 {{ d.notes }}</p>
+                            <button type="button"
+                                    class="inline-flex items-center gap-1 mt-1 max-w-full px-2 py-0.5 rounded-lg bg-violet-50 border border-violet-100 text-[10px] font-semibold text-violet-600 text-left hover:bg-violet-100"
+                                    (click)="$event.stopPropagation(); openNoteSheet(route, d)">
+                              📝 <span class="truncate">{{ d.notes }}</span>
+                            </button>
                           }
                           @if (d.evidenceUrls && d.evidenceUrls.length > 0) {
                             <div class="flex gap-1 mt-1 flex-wrap">
@@ -451,6 +520,14 @@ interface GeocodedOrder extends OrderSummaryDto {
                             <p class="text-sm font-black text-pink-600">{{ d.total | currency:'MXN':'symbol-narrow':'1.0-0' }}</p>
                             <span class="text-xs">{{ d.status === 'Delivered' ? '✅' : d.status === 'NotDelivered' ? '❌' : d.status === 'InTransit' ? '🏃' : '⏳' }}</span>
                           </div>
+                          @if (route.status !== 'Completed' && d.status !== 'Delivered') {
+                            <button type="button"
+                                    class="w-8 h-8 rounded-xl bg-violet-50 text-violet-500 hover:bg-violet-100 flex items-center justify-center text-xs border border-violet-100 active:scale-90 transition-all shrink-0"
+                                    (click)="$event.stopPropagation(); openNoteSheet(route, d)"
+                                    [title]="d.notes ? 'Editar nota para el chofer' : 'Agregar nota para el chofer'">
+                              📝
+                            </button>
+                          }
                           <button class="w-7 h-7 rounded-full bg-pink-50 text-pink-500 hover:bg-pink-100 flex items-center justify-center text-[10px] transition-all relative group shadow-sm border border-pink-100 shrink-0"
                                   (click)="$event.stopPropagation(); openAdminChat(route.id, d.deliveryId, d.clientName)"
                                   title="Chat con la Clienta">
@@ -601,6 +678,83 @@ interface GeocodedOrder extends OrderSummaryDto {
               }
             </div>
           }
+        </div>
+      }
+
+      <!-- ═══════════════════════════════════════════════════
+           SHEET: NOTA PARA EL CHOFER
+           ═══════════════════════════════════════════════════ -->
+      @if (noteSheet(); as ns) {
+        <div class="fixed inset-0 z-[3250] bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+             (click)="noteSheet.set(null)">
+          <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl p-5 space-y-3"
+               (click)="$event.stopPropagation()">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-base font-black text-pink-900">📝 Nota para el chofer</h3>
+                <p class="text-xs text-pink-500 font-semibold">{{ ns.delivery.clientName }}</p>
+              </div>
+              <button type="button" class="w-9 h-9 rounded-full bg-pink-50 text-pink-500 font-bold"
+                      (click)="noteSheet.set(null)">✕</button>
+            </div>
+            <div>
+              <textarea rows="3" maxlength="500" style="font-size:16px"
+                        placeholder="Ej. Llamar 5 min antes, casa rosa con portón negro..."
+                        [ngModel]="noteDraft()" (ngModelChange)="noteDraft.set($event)"
+                        class="w-full rounded-2xl border-2 border-pink-100 bg-pink-50/30 p-3 text-sm text-pink-950 focus:outline-none focus:border-pink-300"></textarea>
+              <p class="text-right text-[10px] text-pink-400 font-semibold mt-1">{{ noteDraft().length }}/500</p>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              @for (q of quickNotes; track q) {
+                <button type="button"
+                        class="px-2.5 py-1.5 rounded-full bg-violet-50 text-violet-700 border border-violet-100 text-[11px] font-bold hover:bg-violet-100"
+                        (click)="appendQuickNote(q)">+ {{ q }}</button>
+              }
+            </div>
+            <div class="flex gap-2 pt-2">
+              @if (ns.delivery.notes) {
+                <button type="button" class="min-h-11 px-4 rounded-xl bg-rose-50 text-rose-600 text-xs font-black border border-rose-100"
+                        [disabled]="savingNote()"
+                        (click)="noteDraft.set(''); saveNote()">Quitar</button>
+              }
+              <button type="button" class="flex-1 min-h-11 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-xs font-black shadow-md disabled:opacity-50"
+                      [disabled]="savingNote()"
+                      (click)="saveNote()">
+                {{ savingNote() ? 'Guardando...' : 'Guardar nota ✨' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+
+      <!-- ═══════════════════════════════════════════════════
+           MODAL: RENOMBRAR RUTA
+           ═══════════════════════════════════════════════════ -->
+      @if (renameTarget(); as rt) {
+        <div class="fixed inset-0 z-[3250] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+             (click)="renameTarget.set(null)">
+          <div class="bg-white w-full max-w-sm rounded-3xl shadow-2xl p-5 space-y-4"
+               (click)="$event.stopPropagation()">
+            <div class="flex items-center justify-between">
+              <h3 class="text-base font-black text-pink-900">✏️ Renombrar Ruta #{{ rt.id }}</h3>
+              <button type="button" class="w-9 h-9 rounded-full bg-pink-50 text-pink-500 font-bold"
+                      (click)="renameTarget.set(null)">✕</button>
+            </div>
+            <input type="text" maxlength="100" style="font-size:16px"
+                   [ngModel]="renameDraft()" (ngModelChange)="renameDraft.set($event)"
+                   (keyup.enter)="saveRename()"
+                   placeholder="Ej. Ruta Poniente · Jueves"
+                   class="w-full min-h-11 rounded-2xl border-2 border-pink-100 bg-pink-50/30 px-3.5 py-2 text-sm font-bold text-pink-950 focus:outline-none focus:border-pink-300" />
+            <div class="flex gap-2">
+              <button type="button" class="flex-1 min-h-11 rounded-xl bg-pink-50 text-pink-600 text-xs font-bold"
+                      (click)="renameTarget.set(null)">Cancelar</button>
+              <button type="button" class="flex-1 min-h-11 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-xs font-black shadow-md disabled:opacity-50"
+                      [disabled]="savingRename() || !renameDraft().trim()"
+                      (click)="saveRename()">
+                {{ savingRename() ? 'Guardando...' : 'Guardar ✨' }}
+              </button>
+            </div>
+          </div>
         </div>
       }
 
@@ -1106,6 +1260,7 @@ export class RoutesComponent implements OnInit, OnDestroy {
       if (f !== 'All' && route.status !== f) return false;
       if (!query) return true;
       const searchableValues = [
+        route.name ?? '',
         `ruta ${route.id}`,
         `#${route.id}`,
         ...route.deliveries.flatMap(delivery => [
@@ -1135,6 +1290,82 @@ export class RoutesComponent implements OnInit, OnDestroy {
 
   // ─── LIGHTBOX DE FOTOS ───
   lightboxUrl = signal<string | null>(null);
+
+  // ─── OPTIMIZER PREFERENCE, OVERVIEW, NOTES & RENAME ───
+  private optimizerPreference = inject(RouteOptimizerPreferenceService);
+  useRoadOptimizer = this.optimizerPreference.useRoadOptimizer;
+  overview = signal<RoutesOverviewDto | null>(null);
+
+  noteSheet = signal<{ route: RouteDto; delivery: RouteDeliveryDto } | null>(null);
+  noteDraft = signal('');
+  savingNote = signal(false);
+  readonly quickNotes = ['Llamar al llegar', 'Dejar en portería', 'Cobrar completo', 'Tocar timbre', 'Entregar en mano'];
+
+  renameTarget = signal<RouteDto | null>(null);
+  renameDraft = signal('');
+  savingRename = signal(false);
+
+  toggleRoadOptimizerPreference(): void {
+    const next = !this.useRoadOptimizer();
+    this.optimizerPreference.setUseRoadOptimizer(next);
+    this.toast.info(next ? 'Motor por calles (ORS) activado 🛣️' : 'Motor local sin costo activado');
+  }
+
+  openNoteSheet(route: RouteDto, delivery: RouteDeliveryDto): void {
+    this.noteSheet.set({ route, delivery });
+    this.noteDraft.set(delivery.notes ?? '');
+  }
+
+  appendQuickNote(text: string): void {
+    const current = this.noteDraft().trim();
+    const next = current ? `${current} · ${text}` : text;
+    this.noteDraft.set(next.slice(0, 500));
+  }
+
+  saveNote(): void {
+    const ns = this.noteSheet();
+    if (!ns) return;
+    this.savingNote.set(true);
+    this.api.updateDeliveryNotes(ns.route.id, ns.delivery.deliveryId, this.noteDraft()).subscribe({
+      next: (res) => {
+        this.savingNote.set(false);
+        this.routes.update(list => list.map(r => r.id !== ns.route.id ? r : {
+          ...r,
+          deliveries: r.deliveries.map(d => d.deliveryId === ns.delivery.deliveryId ? { ...d, notes: res.notes ?? undefined } : d)
+        }));
+        this.noteSheet.set(null);
+        this.toast.success(res.notes ? 'Nota guardada para el chofer 📝' : 'Nota eliminada');
+      },
+      error: (err) => {
+        this.savingNote.set(false);
+        this.toast.error(err?.error?.message || 'No se pudo guardar la nota');
+      }
+    });
+  }
+
+  openRenameModal(route: RouteDto): void {
+    this.renameTarget.set(route);
+    this.renameDraft.set(route.name || `Ruta #${route.id}`);
+  }
+
+  saveRename(): void {
+    const rt = this.renameTarget();
+    const name = this.renameDraft().trim();
+    if (!rt || !name) return;
+    this.savingRename.set(true);
+    this.api.renameRoute(rt.id, name).subscribe({
+      next: (res) => {
+        this.savingRename.set(false);
+        this.routes.update(list => list.map(r => r.id === rt.id ? { ...r, name: res.name } : r));
+        this.renameTarget.set(null);
+        this.toast.success('Nombre de ruta actualizado ✨');
+      },
+      error: (err) => {
+        this.savingRename.set(false);
+        this.toast.error(err?.error?.message || 'No se pudo renombrar la ruta');
+      }
+    });
+  }
 
   // ─── GOD MODE MAP STATE ───
   private godModeMapInitialized = false;
@@ -1892,12 +2123,12 @@ export class RoutesComponent implements OnInit, OnDestroy {
   }
 
   async optimizeRoute(routeId: number): Promise<void> {
-    this.toast.info('Optimizando ruta... 🧩');
+    this.toast.info(this.useRoadOptimizer() ? 'Optimizando por calles (ORS)... 🛣️' : 'Optimizando ruta... 🧩');
     const pos = await this.getCurrentLocation();
     
-    this.api.optimizeRoute(routeId, pos?.lat, pos?.lng).subscribe({
-      next: () => {
-        this.toast.success('Ruta optimizada con éxito 🚀');
+    this.api.optimizeRoute(routeId, pos?.lat, pos?.lng, this.useRoadOptimizer()).subscribe({
+      next: (res) => {
+        this.toast.success(res?.message || 'Ruta optimizada con éxito 🚀');
         this.loadRoutes();
       },
       error: () => this.toast.error('Error al optimizar')
@@ -1954,6 +2185,10 @@ export class RoutesComponent implements OnInit, OnDestroy {
   // ─── DATA LOADING ───
   loadRoutes(): void {
     this.loading.set(true);
+    this.api.getRoutesOverview().subscribe({
+      next: (ov) => this.overview.set(ov),
+      error: () => { /* optional pulse */ }
+    });
     this.api.getRoutes().subscribe({
       next: (r) => {
         r.sort((a, b) => b.id - a.id);

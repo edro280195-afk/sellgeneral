@@ -1,51 +1,70 @@
-import { Component, OnInit, inject, signal, computed, effect, ViewChild, CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, signal, computed, effect, ViewChild, CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, ActivatedRoute } from '@angular/router';
 import { GoogleMap, MapMarker, MapPolyline } from '@angular/google-maps';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ApiService } from '../../../../core/services/api.service';
+import { ColoniaService } from '../../../../core/services/colonia.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { OrderSummaryDto, OrderConsolidationDto, AvailableTandaDto, PreviewRouteResponse, PreviewStopDto, RouteDto, RouteDeliveryDto } from '../../../../core/models';
+import { RouteOptimizerPreferenceService } from '../../../../core/services/route-optimizer-preference.service';
+import {
+    OrderSummaryDto,
+    OrderConsolidationDto,
+    ConsolidationOwnerSummaryDto,
+    AvailableTandaDto,
+    PreviewRouteResponse,
+    PreviewStopDto,
+    RouteDto,
+    RouteDeliveryDto,
+    RoutePackagesRequiredDto
+} from '../../../../core/models';
 import { getEffectiveDeliveryAddress } from '../../../../core/utils/address.util';
+import { getRepeatedLocalities, sweepRouteByLocality } from './route-sweep.util';
 import { AddressEditorV2Component } from '../../clients/address-editor-v2/address-editor-v2.component';
-import { Subject } from 'rxjs';
+import { Subject, Subscription, forkJoin } from 'rxjs';
 import { debounceTime } from 'rxjs/operators';
 
-type StopKey = string; // "order:42" | "tanda:guid"
+type StopKey = string; // "order:42" | "bag:7" | "tanda:guid"
 type MobileView = 'list' | 'map' | 'route';
+type OrderAgeFilter = 'all' | 'last15' | 'days16to30' | 'over30' | 'unknown';
+type CandidateFilter = 'all' | 'selected' | 'failed' | 'no-packages' | 'no-coords' | 'tandas';
+
+interface SecondSweepAudit {
+    localities: string[];
+    distanceBeforeMeters: number;
+    distanceAfterMeters: number;
+}
 
 interface CandidateRow {
     key: StopKey;
     kind: 'Order' | 'Tanda';
     rawId: number | string;
+    createdAt?: string | null;
+    ageDays?: number | null;
     clientId?: number;
     clientName: string;
     phone?: string;
     address?: string;
     clientAddress?: string;
+    addressNeedsReview?: boolean;
     latitude?: number | null;
     longitude?: number | null;
     deliveryInstructions?: string;
     hasCoords: boolean;
+    packagesConfirmed?: boolean;
     packageCount?: number;
     consolidationId?: number;
     orderIds?: number[];
     orderCount?: number;
     total?: number;
     balanceDue?: number;
+    owners?: ConsolidationOwnerSummaryDto[];
     isTandaPending: boolean;
     tandaName?: string;
     tandaWeek?: number;
-}
-
-type CandidateFilter = 'all' | 'selected' | 'no-packages' | 'no-coords' | 'orders' | 'tandas';
-
-interface ClientCandidateGroup {
-    key: string;
-    clientName: string;
-    phone?: string;
-    rows: CandidateRow[];
-    selectedCount: number;
+    failedAttemptsCount: number;
+    lastFailureReason?: string | null;
 }
 
 declare const google: any;
@@ -56,13 +75,13 @@ declare const google: any;
     imports: [CommonModule, FormsModule, GoogleMap, MapMarker, MapPolyline, AddressEditorV2Component],
     schemas: [CUSTOM_ELEMENTS_SCHEMA],
     template: `
-    <div class="min-w-0 bg-[#fffaf8] p-3 sm:p-6">
+    <div class="min-h-screen min-w-0 bg-gradient-to-br from-pink-50 via-white to-rose-50 p-3 sm:p-6">
 
         <!-- HEADER + KPIS -->
         <div class="max-w-[1600px] mx-auto mb-4">
             <div class="flex items-center justify-between mb-4 flex-wrap gap-3">
                 <div>
-                    <button (click)="goBack()" class="text-pink-400 text-xs font-bold uppercase tracking-widest hover:text-pink-600 transition-colors">
+                    <button type="button" (click)="goBack()" class="text-pink-400 text-xs font-bold uppercase tracking-widest hover:text-pink-600 transition-colors">
                         ← Volver a Rutas
                     </button>
                     <h1 class="text-2xl sm:text-3xl font-black text-pink-900 font-display">
@@ -71,31 +90,24 @@ declare const google: any;
                     <p class="text-pink-400 text-xs sm:text-sm">
                         {{ isEditMode()
                             ? 'Modifica las paradas pendientes. Las ya entregadas quedan fijas.'
-                            : 'Selecciona y la ruta se calcula sola sin costo.' }}
+                            : 'Compara el recorrido por calles con el motor local de respaldo.' }}
                     </p>
                 </div>
-                <button (click)="save()"
-                        [disabled]="!canSave()"
-                        class="px-6 sm:px-8 py-3 sm:py-4 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 text-white font-black text-sm shadow-lg shadow-pink-200 hover:shadow-xl hover:-translate-y-0.5 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:transform-none disabled:hover:shadow-none">
-                    {{ saving() ? 'Guardando...' : (isEditMode() ? '🔄 Actualizar Ruta' : '✓ Guardar Ruta') }}
-                </button>
-            </div>
 
-            <div class="mb-4 grid grid-cols-3 items-start text-center">
-                <div class="relative flex flex-col items-center gap-1 text-pink-700">
-                    <span class="grid h-8 w-8 place-items-center rounded-full border-2 border-pink-500 bg-pink-50 text-xs font-black">1</span>
-                    <span class="text-[10px] font-black">Seleccionar</span>
-                </div>
-                <div class="relative flex flex-col items-center gap-1"
-                     [class.text-pink-700]="(preview()?.stops?.length ?? 0) > 0" [class.text-slate-400]="(preview()?.stops?.length ?? 0) === 0">
-                    <span class="grid h-8 w-8 place-items-center rounded-full border-2 text-xs font-black"
-                          [class.border-pink-500]="(preview()?.stops?.length ?? 0) > 0" [class.bg-pink-50]="(preview()?.stops?.length ?? 0) > 0"
-                          [class.border-slate-200]="(preview()?.stops?.length ?? 0) === 0">2</span>
-                    <span class="text-[10px] font-black">Preparar y revisar</span>
-                </div>
-                <div class="flex flex-col items-center gap-1 text-slate-400">
-                    <span class="grid h-8 w-8 place-items-center rounded-full border-2 border-slate-200 text-xs font-black">3</span>
-                    <span class="text-[10px] font-black">Crear y compartir</span>
+                <div class="flex items-center gap-2 flex-wrap">
+                    @if (!isEditMode()) {
+                        <input type="text"
+                               [(ngModel)]="routeName"
+                               maxlength="100"
+                               placeholder="Nombre opcional (ej. Ruta Poniente)"
+                               class="min-h-12 px-3.5 py-2 rounded-2xl border-2 border-pink-100 bg-white text-sm font-semibold text-pink-900 placeholder-pink-300 focus:outline-none focus:border-pink-300 w-56 sm:w-64" />
+                    }
+                    <button type="button"
+                            (click)="save()"
+                            [disabled]="!canSave()"
+                            class="min-h-12 px-6 sm:px-8 py-3 sm:py-4 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 text-white font-black text-sm shadow-lg shadow-pink-200 hover:shadow-xl hover:-translate-y-0.5 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:transform-none disabled:hover:shadow-none">
+                        {{ saving() ? 'Guardando...' : (isEditMode() ? '🔄 Actualizar Ruta' : '✓ Guardar Ruta') }}
+                    </button>
                 </div>
             </div>
 
@@ -111,12 +123,12 @@ declare const google: any;
                     </p>
                 </div>
                 <div class="bg-white rounded-2xl p-3 sm:p-4 shadow-sm border border-pink-100/60">
-                    <p class="text-[10px] font-black text-pink-400 uppercase tracking-widest">Distancia</p>
-                    <p class="text-xl sm:text-2xl font-black text-pink-900">{{ formatDistance(preview()?.totalDistanceMeters ?? 0) }}</p>
-                </div>
-                <div class="bg-white rounded-2xl p-3 sm:p-4 shadow-sm border border-pink-100/60">
                     <p class="text-[10px] font-black text-pink-400 uppercase tracking-widest">Duración</p>
                     <p class="text-xl sm:text-2xl font-black text-pink-900">{{ formatDuration(preview()?.totalDurationSeconds ?? 0) }}</p>
+                </div>
+                <div class="bg-white rounded-2xl p-3 sm:p-4 shadow-sm border border-pink-100/60">
+                    <p class="text-[10px] font-black text-pink-400 uppercase tracking-widest">Distancia</p>
+                    <p class="text-xl sm:text-2xl font-black text-pink-900">{{ formatDistance(preview()?.totalDistanceMeters ?? 0) }}</p>
                 </div>
                 <div class="rounded-2xl p-3 sm:p-4 shadow-sm border"
                      [class.bg-white]="!isApproxOptimizer()" [class.border-pink-100/60]="!isApproxOptimizer()"
@@ -132,19 +144,76 @@ declare const google: any;
             </div>
         </div>
 
-        <!-- ALERT: optimización aproximada (sin distancias reales de calle) -->
+        <!-- SELECTOR DE MOTOR: ORS para calles reales y modo local para respaldo -->
+        <section class="max-w-[1600px] mx-auto mb-4" aria-labelledby="routeEngineTitle">
+            <div class="rounded-3xl border border-pink-100/70 bg-white/90 p-4 shadow-sm sm:p-5">
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="flex min-w-0 items-start gap-3">
+                        <span class="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-pink-100 to-violet-100 text-xl shadow-inner" aria-hidden="true">🛣️</span>
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h2 id="routeEngineTitle" class="text-sm font-black text-pink-900 sm:text-base">Motor para ordenar la ruta</h2>
+                                <span class="rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wide"
+                                      [class.bg-violet-100]="useRoadOptimizer()"
+                                      [class.text-violet-700]="useRoadOptimizer()"
+                                      [class.bg-pink-100]="!useRoadOptimizer()"
+                                      [class.text-pink-700]="!useRoadOptimizer()">
+                                    {{ useRoadOptimizer() ? 'Por calles · ORS' : 'Motor local · respaldo' }}
+                                </span>
+                            </div>
+                            <p class="mt-1 text-xs leading-relaxed text-pink-500 sm:text-sm">
+                                {{ useRoadOptimizer()
+                                    ? 'Calcula con calles reales. Si ORS no está disponible, conserva todas las paradas y cambia al modo local.'
+                                    : 'Usa el cálculo local sin costo; no hace llamadas a ORS.' }}
+                            </p>
+                        </div>
+                    </div>
+                    <button type="button" role="switch"
+                            [attr.aria-checked]="useRoadOptimizer()"
+                            [attr.aria-label]="useRoadOptimizer() ? 'Desactivar optimización por calles y usar motor local' : 'Activar optimización por calles con OpenRouteService'"
+                            [disabled]="saving()"
+                            (click)="toggleRoadOptimizer()"
+                            class="inline-flex min-h-12 shrink-0 items-center gap-3 self-end rounded-2xl border border-pink-100 bg-pink-50/60 px-3 py-2 text-left shadow-inner transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-60 sm:self-auto">
+                        <span class="text-[11px] font-black" [class.text-violet-700]="useRoadOptimizer()" [class.text-pink-600]="!useRoadOptimizer()">
+                            {{ useRoadOptimizer() ? 'ACTIVADO' : 'APAGADO' }}
+                        </span>
+                        <span class="relative h-7 w-12 rounded-full transition-colors"
+                              [class.bg-violet-400]="useRoadOptimizer()"
+                              [class.bg-pink-200]="!useRoadOptimizer()">
+                            <span class="absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-transform"
+                                  [class.translate-x-6]="useRoadOptimizer()"
+                                  [class.translate-x-1]="!useRoadOptimizer()"></span>
+                        </span>
+                    </button>
+                </div>
+                <p class="mt-3 border-t border-pink-50 pt-3 text-[11px] leading-relaxed text-pink-400 sm:text-xs">
+                    Google Maps sigue mostrando el mapa y la geocodificación existente no cambia. El switch solo cambia cómo se ordenan las paradas.
+                    Al activar ORS, el API envía únicamente coordenadas de las paradas seleccionadas; no manda nombres, teléfonos ni saldos.
+                </p>
+            </div>
+        </section>
+
+        <!-- ALERT: optimización aproximada o segundo barrido -->
         @if (isApproxOptimizer()) {
             <div class="max-w-[1600px] mx-auto mb-4">
                 <div class="bg-amber-50 border-2 border-amber-300 rounded-3xl p-4 sm:p-5 shadow-sm">
                     <div class="flex items-start gap-3 sm:gap-4">
                         <span class="text-2xl sm:text-3xl">📐</span>
                         <div class="flex-1 min-w-0">
-                            <h3 class="font-black text-amber-900 mb-1 text-sm sm:text-base">Ruta calculada en modo aproximado</h3>
+                            <h3 class="font-black text-amber-900 mb-1 text-sm sm:text-base">
+                                {{ secondSweepAudit() ? 'Orden ajustado por colonia' : 'Ruta calculada en modo aproximado' }}
+                            </h3>
                             <p class="text-xs sm:text-sm text-amber-700">
-                                El orden se calculó con distancias en <strong>línea recta</strong>, no por calles reales,
-                                por lo que puede no ser el más eficiente (en una ciudad con sentidos y puentes el orden se ve raro).
-                                Revisa el orden antes de guardar. Si ya activaste las distancias reales de Google y sigues viendo
-                                esto, hay que revisar la configuración del servidor.
+                                @if (secondSweepAudit()) {
+                                    El segundo barrido agrupó colonias por cercanía geográfica. La distancia es en línea recta y el tiempo usa una velocidad fija de 25 km/h; confirma el recorrido en el mapa.
+                                } @else if (preview()?.optimizerMessage) {
+                                    {{ preview()?.optimizerMessage }}
+                                } @else {
+                                    El motor local estima distancias en línea recta, no por calles reales.
+                                }
+                                @if (!secondSweepAudit()) {
+                                    Revisa el orden antes de guardar. Puedes alternar ORS arriba cuando gustes.
+                                }
                             </p>
                         </div>
                     </div>
@@ -162,15 +231,15 @@ declare const google: any;
                             <h3 class="font-black text-amber-900 mb-1 text-sm sm:text-base">
                                 {{ selectedWithoutCoords().length }} {{ selectedWithoutCoords().length === 1 ? 'clienta sin coordenadas' : 'clientas sin coordenadas' }}
                             </h3>
-                            <p class="text-xs sm:text-sm text-amber-700 mb-2">No se puede optimizar bien sin ubicación. Geocodifica automático:</p>
+                            <p class="text-xs sm:text-sm text-amber-700 mb-2">No se puede optimizar bien sin ubicación. Geocodifica automático o ubica el pin manualmente:</p>
                             <div class="flex flex-wrap gap-1.5 mb-3">
                                 @for (row of selectedWithoutCoords(); track row.key) {
                                     <span class="px-2 py-1 bg-amber-100 text-amber-800 text-[11px] font-bold rounded-full">{{ row.clientName }}</span>
                                 }
                             </div>
-                            <button (click)="autoGeocodeSelected()"
+                            <button type="button" (click)="autoGeocodeSelected()"
                                     [disabled]="geocodingNow()"
-                                    class="px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-amber-500 text-white font-black text-xs uppercase tracking-wider shadow-sm hover:bg-amber-600 active:scale-95 transition-all disabled:opacity-60">
+                                    class="min-h-11 px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-amber-500 text-white font-black text-xs uppercase tracking-wider shadow-sm hover:bg-amber-600 active:scale-95 transition-all disabled:opacity-60">
                                 {{ geocodingNow() ? 'Geocodificando...' : '🪄 Geocodificar automático' }}
                             </button>
                         </div>
@@ -179,25 +248,47 @@ declare const google: any;
             </div>
         }
 
+        <!-- ALERT: pedidos con dirección alterna (revisar pin) -->
+        @if (selectedAddressReview().length > 0) {
+            <div class="max-w-[1600px] mx-auto mb-4">
+                <div class="rounded-3xl border-2 border-violet-200 bg-violet-50 p-4 shadow-sm sm:p-5">
+                    <h3 class="mb-1 text-sm font-black text-violet-900 sm:text-base">
+                        Revisar ubicación de {{ selectedAddressReview().length }} {{ selectedAddressReview().length === 1 ? 'pedido' : 'pedidos' }}
+                    </h3>
+                    <p class="mb-2 text-xs leading-relaxed text-violet-700 sm:text-sm">
+                        Usan una dirección alterna. Confirma que el pin del mapa corresponda a esa dirección antes de guardar.
+                    </p>
+                    <div class="flex flex-wrap gap-1.5">
+                        @for (row of selectedAddressReview(); track row.key) {
+                            <button type="button" (click)="focusOnCandidate(row)"
+                                    class="min-h-10 rounded-full bg-white px-3 py-1.5 text-[11px] font-bold text-violet-700 shadow-sm">
+                                📍 {{ row.clientName }}
+                            </button>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+
         <!-- MOBILE TABS -->
         <div class="max-w-[1600px] mx-auto mb-3 lg:hidden">
             <div class="bg-white rounded-2xl p-1 border border-pink-100/60 shadow-sm grid grid-cols-3 gap-1">
-                <button (click)="mobileView.set('list')"
+                <button type="button" (click)="mobileView.set('list')"
                         [class.bg-pink-500]="mobileView() === 'list'" [class.text-white]="mobileView() === 'list'"
                         [class.text-pink-500]="mobileView() !== 'list'"
-                        class="py-2 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all">
+                        class="min-h-11 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all">
                     📋 Lista ({{ selected().size }})
                 </button>
-                <button (click)="mobileView.set('map')"
+                <button type="button" (click)="mobileView.set('map')"
                         [class.bg-pink-500]="mobileView() === 'map'" [class.text-white]="mobileView() === 'map'"
                         [class.text-pink-500]="mobileView() !== 'map'"
-                        class="py-2 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all">
+                        class="min-h-11 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all">
                     🗺️ Mapa
                 </button>
-                <button (click)="mobileView.set('route')"
+                <button type="button" (click)="mobileView.set('route')"
                         [class.bg-pink-500]="mobileView() === 'route'" [class.text-white]="mobileView() === 'route'"
                         [class.text-pink-500]="mobileView() !== 'route'"
-                        class="py-2 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all">
+                        class="min-h-11 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all">
                     ✨ Ruta ({{ lockedStops().length + (preview()?.stops?.length ?? 0) }})
                 </button>
             </div>
@@ -212,51 +303,90 @@ declare const google: any;
                 <div class="p-4 border-b border-pink-50">
                     <h2 class="text-base font-black text-pink-900 mb-3">Pendientes</h2>
                     <input type="text" [(ngModel)]="searchTerm" (ngModelChange)="onSearchChange()"
-                           placeholder="🔍 Buscar..."
-                           class="w-full px-3 py-2.5 rounded-2xl border-2 border-pink-100 bg-pink-50/30 text-sm font-medium text-pink-900 placeholder-pink-300 focus:outline-none focus:border-pink-300 focus:bg-white transition-all">
-                    <div class="flex gap-1.5 mt-3">
-                        <button (click)="filterMode.set('all')"
+                           placeholder="🔍 Buscar clienta, dirección..."
+                           class="w-full px-3 py-2.5 rounded-2xl border-2 border-pink-100 bg-pink-50/30 text-base sm:text-sm font-medium text-pink-900 placeholder-pink-300 focus:outline-none focus:border-pink-300 focus:bg-white transition-all">
+
+                    <div class="grid grid-cols-2 gap-1.5 mt-3">
+                        <button type="button" (click)="filterMode.set('all')"
                                 [class.bg-pink-500]="filterMode() === 'all'" [class.text-white]="filterMode() === 'all'"
                                 [class.bg-pink-50]="filterMode() !== 'all'" [class.text-pink-600]="filterMode() !== 'all'"
-                                class="flex-1 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all">
+                                class="py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all">
                             Todas ({{ candidates().length }})
                         </button>
-                        <button (click)="filterMode.set('no-coords')"
+                        <button type="button" (click)="filterMode.set('failed')"
+                                [class.bg-rose-500]="filterMode() === 'failed'" [class.text-white]="filterMode() === 'failed'"
+                                [class.bg-rose-50]="filterMode() !== 'failed'" [class.text-rose-600]="filterMode() !== 'failed'"
+                                class="py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all">
+                            🔁 Fallados ({{ failedCount() }})
+                        </button>
+                        <button type="button" (click)="filterMode.set('no-coords')"
                                 [class.bg-amber-500]="filterMode() === 'no-coords'" [class.text-white]="filterMode() === 'no-coords'"
                                 [class.bg-amber-50]="filterMode() !== 'no-coords'" [class.text-amber-600]="filterMode() !== 'no-coords'"
-                                class="flex-1 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all">
+                                class="py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all">
                             Sin dir ({{ noCoordsCount() }})
                         </button>
-                        <button (click)="filterMode.set('tandas')"
+                        <button type="button" (click)="filterMode.set('tandas')"
                                 [class.bg-fuchsia-500]="filterMode() === 'tandas'" [class.text-white]="filterMode() === 'tandas'"
                                 [class.bg-fuchsia-50]="filterMode() !== 'tandas'" [class.text-fuchsia-600]="filterMode() !== 'tandas'"
-                                class="flex-1 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all">
+                                class="py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all">
                             Tandas ({{ tandasCount() }})
                         </button>
-                    </div>
-                    <div class="mt-1.5 flex gap-1.5">
-                        <button (click)="filterMode.set('selected')"
-                                [class.bg-pink-500]="filterMode() === 'selected'" [class.text-white]="filterMode() === 'selected'"
+                        <button type="button" (click)="filterMode.set('selected')"
+                                [class.bg-pink-600]="filterMode() === 'selected'" [class.text-white]="filterMode() === 'selected'"
                                 [class.bg-pink-50]="filterMode() !== 'selected'" [class.text-pink-600]="filterMode() !== 'selected'"
-                                class="flex-1 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all">
+                                class="py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all">
                             Elegidas ({{ selected().size }})
                         </button>
-                        <button (click)="filterMode.set('no-packages')"
+                        <button type="button" (click)="filterMode.set('no-packages')"
                                 [class.bg-violet-600]="filterMode() === 'no-packages'" [class.text-white]="filterMode() === 'no-packages'"
                                 [class.bg-violet-50]="filterMode() !== 'no-packages'" [class.text-violet-600]="filterMode() !== 'no-packages'"
-                                class="flex-1 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all">
+                                class="py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all">
                             Sin bolsas ({{ noPackagesCount() }})
                         </button>
-                        <button (click)="filterMode.set('orders')"
-                                [class.bg-pink-500]="filterMode() === 'orders'" [class.text-white]="filterMode() === 'orders'"
-                                [class.bg-pink-50]="filterMode() !== 'orders'" [class.text-pink-600]="filterMode() !== 'orders'"
-                                class="flex-1 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all">
-                            Pedidos
+                    </div>
+
+                    <p class="mt-3 text-[10px] font-black uppercase tracking-widest text-pink-400">Fecha de creación</p>
+                    <div class="mt-1.5 grid grid-cols-2 gap-1.5 sm:grid-cols-3" aria-label="Filtrar pedidos por antigüedad">
+                        <button type="button" [attr.aria-pressed]="ageFilter() === 'all'"
+                                (click)="ageFilter.set('all')"
+                                [class.bg-rose-500]="ageFilter() === 'all'" [class.text-white]="ageFilter() === 'all'"
+                                [class.bg-rose-50]="ageFilter() !== 'all'" [class.text-rose-700]="ageFilter() !== 'all'"
+                                class="min-h-10 rounded-xl px-2 py-1.5 text-[10px] font-black leading-tight transition-colors">
+                            Todas · {{ ageCounts().all }}
+                        </button>
+                        <button type="button" [attr.aria-pressed]="ageFilter() === 'last15'"
+                                (click)="ageFilter.set('last15')"
+                                [class.bg-rose-500]="ageFilter() === 'last15'" [class.text-white]="ageFilter() === 'last15'"
+                                [class.bg-rose-50]="ageFilter() !== 'last15'" [class.text-rose-700]="ageFilter() !== 'last15'"
+                                class="min-h-10 rounded-xl px-2 py-1.5 text-[10px] font-black leading-tight transition-colors">
+                            0–15d · {{ ageCounts().last15 }}
+                        </button>
+                        <button type="button" [attr.aria-pressed]="ageFilter() === 'days16to30'"
+                                (click)="ageFilter.set('days16to30')"
+                                [class.bg-rose-500]="ageFilter() === 'days16to30'" [class.text-white]="ageFilter() === 'days16to30'"
+                                [class.bg-rose-50]="ageFilter() !== 'days16to30'" [class.text-rose-700]="ageFilter() !== 'days16to30'"
+                                class="min-h-10 rounded-xl px-2 py-1.5 text-[10px] font-black leading-tight transition-colors">
+                            16–30d · {{ ageCounts().days16to30 }}
+                        </button>
+                        <button type="button" [attr.aria-pressed]="ageFilter() === 'over30'"
+                                (click)="ageFilter.set('over30')"
+                                [class.bg-rose-500]="ageFilter() === 'over30'" [class.text-white]="ageFilter() === 'over30'"
+                                [class.bg-rose-50]="ageFilter() !== 'over30'" [class.text-rose-700]="ageFilter() !== 'over30'"
+                                class="min-h-10 rounded-xl px-2 py-1.5 text-[10px] font-black leading-tight transition-colors">
+                            +30d · {{ ageCounts().over30 }}
+                        </button>
+                        <button type="button" [attr.aria-pressed]="ageFilter() === 'unknown'"
+                                (click)="ageFilter.set('unknown')"
+                                [class.bg-amber-500]="ageFilter() === 'unknown'" [class.text-white]="ageFilter() === 'unknown'"
+                                [class.bg-amber-50]="ageFilter() !== 'unknown'" [class.text-amber-700]="ageFilter() !== 'unknown'"
+                                class="min-h-10 rounded-xl px-2 py-1.5 text-[10px] font-black leading-tight transition-colors col-span-1 sm:col-span-2">
+                            Sin fecha · {{ ageCounts().unknown }}
                         </button>
                     </div>
-                    <div class="flex items-center justify-between mt-2 text-[11px] font-bold">
-                        <button (click)="selectAllVisible()" class="text-pink-500 hover:underline">Seleccionar visibles</button>
-                        <button (click)="clearSelection()" class="text-pink-400 hover:underline">Limpiar</button>
+
+                    <div class="flex items-center justify-between mt-2.5 text-[11px] font-bold">
+                        <button type="button" (click)="selectAllVisible()" class="text-pink-500 hover:underline">Seleccionar visibles</button>
+                        <button type="button" (click)="clearSelection()" class="text-pink-400 hover:underline">Limpiar</button>
                     </div>
                 </div>
 
@@ -266,31 +396,8 @@ declare const google: any;
                     } @else if (visibleCandidates().length === 0) {
                         <p class="text-center text-pink-300 italic text-sm py-8">Nada por aquí 🌸</p>
                     }
-                    @for (group of visibleClientGroups(); track group.key) {
-                        <button type="button" (click)="toggleClientGroup(group.key)"
-                                class="w-full mb-1.5 rounded-2xl border px-3 py-2.5 text-left transition-colors"
-                                [class.border-pink-200]="isClientGroupExpanded(group.key) || group.selectedCount > 0"
-                                [class.bg-pink-50]="isClientGroupExpanded(group.key) || group.selectedCount > 0"
-                                [class.border-pink-100]="!isClientGroupExpanded(group.key) && group.selectedCount === 0"
-                                [class.bg-white]="!isClientGroupExpanded(group.key) && group.selectedCount === 0">
-                            <div class="flex items-center gap-2">
-                                <span class="h-8 w-8 rounded-xl bg-pink-100 text-pink-700 flex items-center justify-center font-black text-xs">
-                                    {{ group.clientName.slice(0, 1).toUpperCase() }}
-                                </span>
-                                <span class="min-w-0 flex-1">
-                                    <span class="block truncate text-sm font-black text-pink-900">{{ group.clientName }}</span>
-                                    <span class="block truncate text-[10px] font-semibold text-pink-400">
-                                        {{ group.rows.length }} {{ group.rows.length === 1 ? 'pedido/tanda' : 'pedidos/tandas' }}
-                                        @if (group.selectedCount > 0) { · {{ group.selectedCount }} seleccionado{{ group.selectedCount === 1 ? '' : 's' }} }
-                                        @if (group.phone) { · {{ group.phone }} }
-                                    </span>
-                                </span>
-                                <span class="text-pink-500 text-lg">{{ isClientGroupExpanded(group.key) ? '⌃' : '⌄' }}</span>
-                            </div>
-                        </button>
-                        @if (isClientGroupExpanded(group.key)) {
-                        @for (row of group.rows; track row.key) {
-                        <label class="flex items-center gap-2 p-2.5 rounded-2xl cursor-pointer mb-1 transition-all"
+                    @for (row of visibleCandidates(); track row.key) {
+                        <label class="flex items-start gap-2 p-2.5 rounded-2xl cursor-pointer mb-1 transition-all"
                                [class.bg-pink-50]="selected().has(row.key)"
                                [class.border]="selected().has(row.key)"
                                [class.border-pink-200]="selected().has(row.key)"
@@ -299,7 +406,7 @@ declare const google: any;
                                (mouseleave)="hoveredKey.set(null)">
                             <input type="checkbox" [checked]="selected().has(row.key)"
                                    (change)="toggle(row.key)"
-                                   class="w-4 h-4 rounded-md text-pink-500 focus:ring-pink-300 cursor-pointer">
+                                   class="mt-0.5 w-4 h-4 rounded-md text-pink-500 focus:ring-pink-300 cursor-pointer shrink-0">
                             <div class="flex-1 min-w-0">
                                 <div class="flex items-center gap-1.5 flex-wrap">
                                     <p class="text-sm font-bold text-pink-900 truncate">{{ row.clientName }}</p>
@@ -307,43 +414,73 @@ declare const google: any;
                                         <span class="px-1 py-0.5 bg-fuchsia-100 text-fuchsia-700 text-[9px] font-black rounded uppercase">Tanda</span>
                                     }
                                     @if (row.consolidationId != null) {
-                                        <span class="px-1 py-0.5 bg-violet-100 text-violet-700 text-[9px] font-black rounded uppercase">Bolsa · {{ row.orderCount }} pedidos</span>
+                                        <span class="px-1.5 py-0.5 bg-violet-100 text-violet-700 text-[9px] font-black rounded-full uppercase">🛍️ Bolsa #{{ row.consolidationId }} · {{ row.orderCount }} pedidos</span>
+                                    }
+                                    @if (row.kind === 'Order' && row.failedAttemptsCount > 0) {
+                                        <span class="px-1.5 py-0.5 bg-rose-100 text-rose-700 text-[9px] font-black rounded-full uppercase">🔁 Reintento{{ row.failedAttemptsCount > 1 ? ' ×' + row.failedAttemptsCount : '' }}</span>
+                                    }
+                                    @if (row.kind === 'Order' && !row.packagesConfirmed && (row.packageCount ?? 0) === 0) {
+                                        <span class="px-1 py-0.5 bg-rose-100 text-rose-700 text-[9px] font-black rounded uppercase">Bolsas pendientes</span>
+                                    } @else if (row.kind === 'Order') {
+                                        <span class="px-1 py-0.5 rounded uppercase text-[9px] font-black"
+                                              [class.bg-emerald-50]="(row.packageCount ?? 0) > 0"
+                                              [class.text-emerald-700]="(row.packageCount ?? 0) > 0"
+                                              [class.bg-purple-50]="(row.packageCount ?? 0) === 0"
+                                              [class.text-purple-700]="(row.packageCount ?? 0) === 0">
+                                            {{ (row.packageCount ?? 0) > 0 ? ((row.packageCount ?? 0) + ((row.packageCount ?? 0) === 1 ? ' bolsa' : ' bolsas')) : 'Sin bolsas ✓' }}
+                                        </span>
                                     }
                                     @if (!row.hasCoords) {
                                         <span class="px-1 py-0.5 bg-amber-100 text-amber-700 text-[9px] font-black rounded uppercase">Sin dir</span>
                                     }
-                                    @if (row.kind === 'Order') {
-                                        <span class="px-1 py-0.5 rounded uppercase text-[9px] font-black"
-                                              [class.bg-emerald-50]="(row.packageCount ?? 0) > 0"
-                                              [class.text-emerald-700]="(row.packageCount ?? 0) > 0"
-                                              [class.bg-slate-100]="(row.packageCount ?? 0) === 0"
-                                              [class.text-slate-500]="(row.packageCount ?? 0) === 0">
-                                            {{ row.packageCount ?? 0 }} {{ (row.packageCount ?? 0) === 1 ? 'bolsa' : 'bolsas' }}
-                                        </span>
+                                    @if (row.addressNeedsReview) {
+                                        <span class="px-1 py-0.5 bg-violet-100 text-violet-700 text-[9px] font-black rounded uppercase" title="Confirma que el pin corresponda a la dirección alterna">Revisar pin</span>
                                     }
                                 </div>
                                 @if (row.address) {
                                     <p class="text-[10px] text-pink-400 truncate">📍 {{ row.address }}</p>
                                 }
+                                @if (row.failedAttemptsCount > 0 && row.lastFailureReason) {
+                                    <p class="text-[10px] font-semibold text-rose-500 truncate">⚠️ Intento anterior: {{ row.lastFailureReason }}</p>
+                                }
+                                @if (row.createdAt) {
+                                    <p class="text-[10px] font-semibold text-violet-600 truncate">
+                                        📅 {{ row.consolidationId ? 'Pedido más antiguo:' : 'Creado:' }}
+                                        {{ row.createdAt | date:'d MMM yyyy' }} · {{ formatOrderAge(row) }}
+                                    </p>
+                                } @else {
+                                    <p class="text-[10px] font-semibold text-amber-600 truncate">
+                                        📅 {{ row.kind === 'Tanda' ? 'La tanda no tiene fecha de pedido' : 'Sin fecha de creación' }}
+                                    </p>
+                                }
+                                @if (row.consolidationId && row.owners?.length) {
+                                    @for (owner of row.owners ?? []; track owner.ownerClientId) {
+                                        <p class="text-[10px] font-bold text-violet-700 truncate">{{ owner.ownerName }} · {{ owner.total | currency:'MXN':'symbol-narrow':'1.2-2' }} (debe {{ owner.balanceDue | currency:'MXN':'symbol-narrow':'1.2-2' }})</p>
+                                    }
+                                    <p class="text-[10px] font-black text-rose-500">Total {{ row.total | currency:'MXN':'symbol-narrow':'1.2-2' }} · Deben {{ row.balanceDue | currency:'MXN':'symbol-narrow':'1.2-2' }}</p>
+                                }
                             </div>
-                            @if (row.clientId) {
-                                <button (click)="openAddressPicker(row, $event)"
-                                        class="w-7 h-7 rounded-xl bg-pink-50 text-pink-400 hover:bg-pink-100 hover:text-pink-600 flex items-center justify-center text-sm transition-all shrink-0"
-                                        title="Editar ubicación e indicaciones">
-                                    📍
-                                </button>
-                            }
-                            @if (row.kind === 'Order' && row.consolidationId == null) {
-                                <button (click)="openPackageAdder(row, $event)"
-                                        class="px-2 h-7 rounded-xl bg-violet-50 text-violet-600 hover:bg-violet-100 text-[10px] font-black transition-all shrink-0"
-                                        [title]="(row.packageCount ?? 0) > 0 ? 'Agregar bolsas a este pedido' : 'Crear bolsas para este pedido'">
-                                    {{ (row.packageCount ?? 0) > 0 ? '+ Bolsas' : 'Crear bolsas' }}
-                                </button>
-                            }
+                            <div class="flex flex-col gap-1 shrink-0">
+                                @if (row.clientId) {
+                                    <button type="button" (click)="openAddressPicker(row, $event)"
+                                            class="w-7 h-7 rounded-xl bg-pink-50 text-pink-400 hover:bg-pink-100 hover:text-pink-600 flex items-center justify-center text-sm transition-all"
+                                            title="Editar ubicación e indicaciones">
+                                        📍
+                                    </button>
+                                }
+                                @if (row.kind === 'Order' && row.consolidationId == null) {
+                                    <button type="button" (click)="openPackageAdder(row, $event)"
+                                            class="px-1.5 h-6 rounded-lg bg-violet-50 text-violet-600 hover:bg-violet-100 text-[9px] font-black transition-all"
+                                            [title]="(row.packageCount ?? 0) > 0 ? 'Agregar bolsas' : 'Crear bolsas'">
+                                        {{ (row.packageCount ?? 0) > 0 ? '+B' : '🛍️' }}
+                                    </button>
+                                }
+                            </div>
                         </label>
+
                         @if (addingPackagesFor()?.key === row.key) {
                             <div class="mx-2 mb-2 flex items-center gap-2 rounded-2xl border border-violet-100 bg-violet-50/70 p-2.5">
-                                <span class="text-[11px] font-bold text-violet-800">Agregar</span>
+                                <span class="text-[11px] font-bold text-violet-800">Bolsas</span>
                                 <button type="button" (click)="changePackagesToAdd(-1)" [disabled]="packagesToAdd() <= 1"
                                         class="h-7 w-7 rounded-lg bg-white text-violet-700 font-black disabled:opacity-40">−</button>
                                 <span class="min-w-5 text-center text-sm font-black text-violet-900">{{ packagesToAdd() }}</span>
@@ -351,13 +488,11 @@ declare const google: any;
                                         class="h-7 w-7 rounded-lg bg-white text-violet-700 font-black">+</button>
                                 <button type="button" (click)="addPackagesToOrder(row)" [disabled]="generatingPackagesFor() === row.key"
                                         class="ml-auto rounded-xl bg-violet-600 px-3 py-1.5 text-[10px] font-black text-white disabled:opacity-50">
-                                    {{ generatingPackagesFor() === row.key ? 'Agregando...' : 'Confirmar' }}
+                                    {{ generatingPackagesFor() === row.key ? 'Guardando...' : 'Confirmar' }}
                                 </button>
-                                <button type="button" (click)="closePackageAdder()" class="text-violet-500 text-sm" title="Cancelar">×</button>
+                                <button type="button" (click)="closePackageAdder()" class="text-violet-500 text-sm px-1" title="Cancelar">×</button>
                             </div>
                         }
-                        }
-                    }
                     }
                 </div>
             </div>
@@ -368,86 +503,91 @@ declare const google: any;
                 @if (mapsReady()) {
                     <!-- Barra: selección por zona -->
                     <div class="flex items-center gap-2 p-2 border-b border-pink-100/60 bg-pink-50/40">
-                        <button (click)="toggleZoneSelect()"
+                        <button type="button" (click)="toggleZoneSelect()"
                                 [class.bg-pink-500]="zoneSelectMode()" [class.text-white]="zoneSelectMode()"
                                 [class.bg-white]="!zoneSelectMode()" [class.text-pink-600]="!zoneSelectMode()"
-                                class="px-3 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-wider border border-pink-200 shadow-sm active:scale-95 transition-all">
+                                class="min-h-10 px-3 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-wider border border-pink-200 shadow-sm active:scale-95 transition-all">
                             {{ zoneSelectMode() ? '✏️ Dibujando…' : '✏️ Seleccionar zona' }}
                         </button>
                         @if (ghostCandidates().length > 0) {
                             <span class="text-[11px] font-bold text-pink-400">{{ ghostCandidates().length }} sin elegir en el mapa</span>
                         }
                         @if (hasZones()) {
-                            <button (click)="clearZones()"
-                                    class="ml-auto px-3 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-wider bg-white text-pink-600 border border-pink-200 shadow-sm active:scale-95 transition-all">
+                            <button type="button" (click)="clearZones()"
+                                    class="ml-auto min-h-10 px-3 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-wider bg-white text-pink-600 border border-pink-200 shadow-sm active:scale-95 transition-all">
                                 🧹 Limpiar zona
                             </button>
                         }
                     </div>
                     <div class="relative">
-                    <google-map
-                        height="70vh"
-                        width="100%"
-                        [center]="mapCenter()"
-                        [zoom]="mapZoom()"
-                        [options]="mapOptions"
-                        (mapInitialized)="onMapReady($event)">
+                        <google-map
+                            height="70vh"
+                            width="100%"
+                            [center]="mapCenter()"
+                            [zoom]="mapZoom()"
+                            [options]="mapOptions"
+                            (mapInitialized)="onMapReady($event)">
 
-                        <!-- Candidatas SIN elegir (pines fantasma para encerrar) -->
-                        @for (c of ghostCandidates(); track c.key) {
-                            <map-marker
-                                [position]="{ lat: c.latitude!, lng: c.longitude! }"
-                                [options]="ghostMarkerOptions"
-                                (mapClick)="toggle(c.key)">
-                            </map-marker>
-                        }
-
-                        <!-- Depot marker -->
-                        @if (depotPosition(); as dp) {
-                            <map-marker [position]="dp" [options]="depotMarkerOptions"></map-marker>
-                        }
-
-                        <!-- Locked stops (grayed pins) -->
-                        @for (d of lockedStops(); track d.deliveryId) {
-                            @if (d.latitude != null && d.longitude != null) {
+                            <!-- Candidatas SIN elegir (pines fantasma para encerrar) -->
+                            @for (c of ghostCandidates(); track c.key) {
                                 <map-marker
-                                    [position]="{ lat: d.latitude, lng: d.longitude }"
-                                    [options]="lockedMarkerOptionsFor(d)">
+                                    [position]="{ lat: c.latitude!, lng: c.longitude! }"
+                                    [options]="ghostMarkerOptions"
+                                    (mapClick)="toggle(c.key)">
                                 </map-marker>
                             }
-                        }
 
-                        <!-- Preview stops (numbered pins) -->
-                        @for (stop of preview()?.stops ?? []; track stop.kind + (stop.orderId ?? stop.tandaParticipantId)) {
-                            @if (stop.latitude != null && stop.longitude != null) {
-                                <map-marker
-                                    [position]="{ lat: stop.latitude, lng: stop.longitude }"
-                                    [options]="markerOptionsFor(stop)"
-                                    (mapClick)="onMarkerClick(stop)"
-                                    (mapMouseover)="hoveredKey.set(keyOf(stop))"
-                                    (mapMouseout)="hoveredKey.set(null)">
-                                </map-marker>
+                            <!-- Depot marker -->
+                            @if (depotPosition(); as dp) {
+                                <map-marker [position]="dp" [options]="depotMarkerOptions"></map-marker>
                             }
-                        }
 
-                        <!-- Polyline -->
-                        @if (polylinePath().length > 0) {
-                            <map-polyline [path]="polylinePath()" [options]="polylineOptions"></map-polyline>
-                        }
-                    </google-map>
+                            <!-- Locked stops (grayed pins) -->
+                            @for (d of lockedStops(); track d.deliveryId) {
+                                @if (d.latitude != null && d.longitude != null) {
+                                    <map-marker
+                                        [position]="{ lat: d.latitude, lng: d.longitude }"
+                                        [options]="lockedMarkerOptionsFor(d)">
+                                    </map-marker>
+                                }
+                            }
 
-                    <!-- Lazo a mano alzada para touch: rodear pines con el dedo -->
-                    @if (zoneSelectMode() && isTouchDevice) {
-                      <div class="lasso-layer"
-                           (pointerdown)="lassoStart($event)"
-                           (pointermove)="lassoMove($event)"
-                           (pointerup)="lassoEnd($event)"
-                           (pointercancel)="lassoCancel()">
-                        <svg class="lasso-svg"><path [attr.d]="lassoPathD()"></path></svg>
-                        <div class="lasso-hint">Rodea con el dedo a las clientas ✏️</div>
-                      </div>
-                    }
+                            <!-- Preview stops (numbered pins) -->
+                            @for (stop of preview()?.stops ?? []; track stop.consolidationId ?? (stop.kind + (stop.orderId ?? stop.tandaParticipantId))) {
+                                @if (stop.latitude != null && stop.longitude != null) {
+                                    <map-marker
+                                        [position]="{ lat: stop.latitude, lng: stop.longitude }"
+                                        [options]="markerOptionsFor(stop)"
+                                        (mapClick)="onMarkerClick(stop)"
+                                        (mapMouseover)="hoveredKey.set(keyOf(stop))"
+                                        (mapMouseout)="hoveredKey.set(null)">
+                                    </map-marker>
+                                }
+                            }
+
+                            <!-- Polyline -->
+                            @if (polylinePath().length > 0) {
+                                <map-polyline [path]="polylinePath()" [options]="polylineOptions"></map-polyline>
+                            }
+                        </google-map>
+
+                        <!-- Lazo a mano alzada para touch: rodear pines con el dedo -->
+                        @if (zoneSelectMode() && isTouchDevice) {
+                            <div class="lasso-layer"
+                                 (pointerdown)="lassoStart($event)"
+                                 (pointermove)="lassoMove($event)"
+                                 (pointerup)="lassoEnd($event)"
+                                 (pointercancel)="lassoCancel()">
+                                <svg class="lasso-svg"><path [attr.d]="lassoPathD()"></path></svg>
+                                <div class="lasso-hint">Rodea con el dedo a las clientas ✏️</div>
+                            </div>
+                        }
                     </div>
+                    @if (preview()?.optimizerSource === 'ors-vroom') {
+                        <p class="border-t border-pink-50 bg-white px-3 py-2 text-center text-[9px] leading-relaxed text-pink-400 sm:text-[10px]">
+                            © openrouteservice.org by HeiGIT | Map data © OpenStreetMap contributors
+                        </p>
+                    }
                 } @else {
                     <div class="flex-1 flex items-center justify-center min-h-[70vh]">
                         <p class="text-pink-400 italic">Cargando mapa...</p>
@@ -455,7 +595,7 @@ declare const google: any;
                 }
             </div>
 
-            <!-- RIGHT: RUTA OPTIMIZADA EN VIVO -->
+            <!-- RIGHT: RUTA OPTIMIZADA EN VIVO + SEGUNDO BARRIDO POR COLONIA -->
             <div class="lg:col-span-3 bg-white rounded-3xl shadow-sm border border-pink-100/60 overflow-hidden flex flex-col"
                  [class.hidden]="mobileView() !== 'route'" [class.lg:flex]="true">
                 <div class="p-4 border-b border-pink-50 flex items-center justify-between">
@@ -464,6 +604,7 @@ declare const google: any;
                         <p class="text-[10px] text-pink-400">
                             @if (loadingPreview()) { Calculando... }
                             @else if ((preview()?.stops?.length ?? 0) === 0 && lockedStops().length === 0) { Selecciona para previsualizar }
+                            @else if (secondSweepAudit()) { Orden revisado por colonia }
                             @else { Orden calculado automático }
                         </p>
                     </div>
@@ -471,6 +612,47 @@ declare const google: any;
                         <div class="w-5 h-5 border-4 border-pink-100 border-t-pink-500 rounded-full animate-spin shrink-0"></div>
                     }
                 </div>
+
+                @if ((preview()?.stops?.length ?? 0) > 0 && !loadingPreview()) {
+                    <div class="border-b border-violet-100 bg-violet-50/70 p-3">
+                        @if (secondSweepAudit(); as audit) {
+                            <p class="text-[11px] font-black text-violet-900">Segundo barrido aplicado</p>
+                            <p class="mt-0.5 text-[10px] leading-relaxed text-violet-700">
+                                Colonias agrupadas: {{ audit.localities.join(', ') }}.
+                                Distancia geográfica estimada: {{ formatDistance(audit.distanceBeforeMeters) }} → {{ formatDistance(audit.distanceAfterMeters) }}.
+                            </p>
+                            @if (unclassifiedStops() > 0) {
+                                <p class="mt-1 text-[10px] font-bold text-amber-700">{{ unclassifiedStops() }} paradas sin colonia identificada; confirma esas direcciones en el mapa.</p>
+                            }
+                            <button type="button" (click)="restoreOriginalSweepOrder()"
+                                    class="mt-2 min-h-10 rounded-xl border border-violet-200 bg-white px-3 py-2 text-[10px] font-black text-violet-700 active:scale-[.98]">
+                                Deshacer segundo barrido
+                            </button>
+                        } @else if (repeatedLocalities().length > 0) {
+                            <p class="text-[11px] font-black text-violet-900">Revisión por colonia</p>
+                            <p class="mt-0.5 text-[10px] leading-relaxed text-violet-700">
+                                {{ repeatedLocalities().length }} colonias reaparecen separadas en la ruta: {{ repeatedLocalities().join(', ') }}.
+                            </p>
+                            @if (unclassifiedStops() > 0) {
+                                <p class="mt-1 text-[10px] font-bold text-amber-700">{{ unclassifiedStops() }} paradas no se asociaron con una colonia conocida; revisa sus pines.</p>
+                            }
+                            <button type="button" (click)="runSecondSweep()"
+                                    class="mt-2 min-h-11 w-full rounded-xl bg-violet-500 px-3 py-2 text-[11px] font-black text-white shadow-sm active:scale-[.98]">
+                                ✨ Agrupar y revisar paradas
+                            </button>
+                        } @else {
+                            @if (unclassifiedStops() > 0) {
+                                <p class="text-[10px] font-bold leading-relaxed text-amber-700">
+                                    {{ unclassifiedStops() }} paradas no se asociaron con una colonia conocida. Revisa sus direcciones y pines antes de guardar.
+                                </p>
+                            } @else {
+                                <p class="text-[10px] font-bold leading-relaxed text-violet-700">
+                                    ✨ Segundo barrido: las colonias conocidas ya están consecutivas.
+                                </p>
+                            }
+                        }
+                    </div>
+                }
 
                 <div class="flex-1 overflow-y-auto p-2 max-h-[65vh]">
 
@@ -507,7 +689,7 @@ declare const google: any;
                             La ruta aparecerá aquí en vivo. ✨
                         </p>
                     }
-                    @for (stop of preview()?.stops ?? []; track stop.kind + (stop.orderId ?? stop.tandaParticipantId)) {
+                    @for (stop of preview()?.stops ?? []; track stop.consolidationId ?? (stop.kind + (stop.orderId ?? stop.tandaParticipantId))) {
                         <div class="flex items-center gap-2 p-2 rounded-2xl mb-1 hover:bg-pink-50/40 transition-all cursor-pointer"
                              [class.bg-pink-50]="hoveredKey() === keyOf(stop)"
                              (mouseenter)="hoveredKey.set(keyOf(stop))"
@@ -525,7 +707,7 @@ declare const google: any;
                                         <span class="px-1 py-0.5 bg-fuchsia-100 text-fuchsia-700 text-[9px] font-black rounded uppercase">Tanda</span>
                                     }
                                     @if (stop.consolidationId != null) {
-                                        <span class="px-1 py-0.5 bg-violet-100 text-violet-700 text-[9px] font-black rounded uppercase">Bolsa · {{ stop.consolidationOrderIds?.length ?? 0 }} pedidos</span>
+                                        <span class="px-1.5 py-0.5 bg-violet-100 text-violet-700 text-[9px] font-black rounded-full uppercase">🛍️ {{ stop.consolidationOrderIds?.length ?? 0 }} pedidos · 1 parada</span>
                                     }
                                     @if (!stop.hasCoords) {
                                         <span class="px-1 py-0.5 bg-amber-100 text-amber-700 text-[9px] font-black rounded uppercase">Sin coords</span>
@@ -534,9 +716,14 @@ declare const google: any;
                                 @if (stop.clientAddress) {
                                     <p class="text-[10px] text-pink-400 truncate">📍 {{ stop.clientAddress }}</p>
                                 }
+                                @if (stop.consolidationId && stop.consolidationOwners?.length) {
+                                    @for (owner of stop.consolidationOwners ?? []; track owner.ownerClientId) {
+                                        <p class="text-[10px] font-bold text-violet-700 truncate">{{ owner.ownerName }} · {{ owner.total | currency:'MXN':'symbol-narrow':'1.2-2' }} (debe {{ owner.balanceDue | currency:'MXN':'symbol-narrow':'1.2-2' }})</p>
+                                    }
+                                }
                             </div>
                             @if (stop.kind !== 'Tanda' && stop.total > 0) {
-                                <span class="text-[10px] font-black text-emerald-500 shrink-0">{{ stop.total | currency:'MXN':'symbol-narrow':'1.0-0' }}</span>
+                                <span class="text-[10px] font-black text-pink-500 shrink-0">{{ stop.total | currency:'MXN':'symbol-narrow':'1.0-0' }}</span>
                             }
                         </div>
                     }
@@ -567,28 +754,86 @@ declare const google: any;
             (cancel)="pickingAddressFor.set(null)">
         </app-address-editor-v2>
     }
+
+    <!-- 🛍️ Puerta de bolsas: aparece si el backend detecta pedidos sin bolsas capturadas -->
+    @if (bagsGate(); as gate) {
+        <div class="fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" (click)="cancelBagsGate()">
+            <div class="bg-white w-full sm:max-w-lg sm:rounded-3xl rounded-t-3xl shadow-2xl max-h-[85vh] flex flex-col" (click)="$event.stopPropagation()">
+                <div class="p-5 border-b border-pink-100">
+                    <h3 class="text-lg font-black text-pink-700 flex items-center gap-2">🛍️ Faltan bolsas</h3>
+                    <p class="text-sm text-pink-400 mt-1">Antes de mandar a ruta, dime cuántas bolsas lleva cada pedido. Si no lleva bolsas, toca <b>Sin bolsas</b>.</p>
+                </div>
+                <div class="p-5 overflow-y-auto space-y-3 grow">
+                    @for (o of gate; track o.id) {
+                        <div class="bg-pink-50/50 rounded-2xl p-3 border border-pink-100">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="font-bold text-pink-900 text-sm">#{{ o.id }} · {{ o.clientName }}</span>
+                                @if (o.count === null) {
+                                    <span class="text-[10px] text-rose-500 font-bold bg-rose-50 px-2 py-0.5 rounded-full">Falta</span>
+                                } @else if (o.count === 0) {
+                                    <span class="text-[10px] text-purple-600 font-bold bg-purple-50 px-2 py-0.5 rounded-full">Sin bolsas</span>
+                                } @else {
+                                    <span class="text-[10px] text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded-full">{{ o.count }} ✓</span>
+                                }
+                            </div>
+                            <div class="flex flex-wrap gap-1.5 items-center">
+                                @for (n of [1,2,3,4,5]; track n) {
+                                    <button type="button" class="w-10 h-10 rounded-xl font-black text-sm transition-all active:scale-90"
+                                        [class]="o.count === n ? 'bg-pink-500 text-white shadow' : 'bg-white text-pink-500 border border-pink-100 hover:bg-pink-100'"
+                                        (click)="setGateBags(o.id, n)">{{ n }}</button>
+                                }
+                                <button type="button" class="w-10 h-10 rounded-xl font-black text-base transition-all active:scale-90"
+                                    [class]="(o.count ?? 0) > 5 ? 'bg-pink-500 text-white shadow' : 'bg-white text-pink-500 border border-pink-100 hover:bg-pink-100'"
+                                    (click)="bumpGateBags(o.id)">＋</button>
+                                <button type="button" class="px-3 h-10 rounded-xl font-bold text-xs transition-all active:scale-90"
+                                    [class]="o.count === 0 ? 'bg-purple-500 text-white shadow' : 'bg-white text-purple-500 border border-purple-100 hover:bg-purple-50'"
+                                    (click)="setGateBags(o.id, 0)">Sin bolsas</button>
+                            </div>
+                        </div>
+                    }
+                </div>
+                <div class="p-5 border-t border-pink-100 space-y-2">
+                    <button type="button" class="min-h-12 w-full rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 text-white py-3 font-black text-sm shadow-lg disabled:opacity-50"
+                        [disabled]="!allGateResolved() || savingGate()"
+                        (click)="confirmGateAndSave()">
+                        @if (savingGate()) { Guardando... }
+                        @else { Confirmar bolsas y mandar a ruta ✨ }
+                    </button>
+                    <div class="flex gap-2">
+                        <button type="button" class="flex-1 min-h-11 py-2.5 rounded-xl text-xs font-bold text-purple-600 bg-purple-50 hover:bg-purple-100 transition-all" (click)="allGateNoBags()">Todas van sin bolsas</button>
+                        <button type="button" class="flex-1 min-h-11 py-2.5 rounded-xl text-xs font-bold text-pink-500 bg-pink-50 hover:bg-pink-100 transition-all" (click)="cancelBagsGate()">Cancelar</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
     `,
     styles: [`
         .lasso-layer { position:absolute; inset:0; z-index:30; touch-action:none; cursor:crosshair; }
         .lasso-svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
         .lasso-svg path { fill: rgba(236,72,153,0.12); stroke:#ec4899; stroke-width:2.5; stroke-linejoin:round; stroke-linecap:round; }
-        .lasso-hint { position:absolute; top:8px; left:50%; transform:translateX(-50%); background:rgba(236,72,153,0.92); color:#fff; font-size:11px; font-weight:800; letter-spacing:.02em; padding:6px 12px; border-radius:999px; pointer-events:none; box-shadow:0 4px 12px rgba(236,72,153,.35); white-space:nowrap; }
+        .lasso-hint { position:absolute; top:8px; left:50%; transform:translateX(-50%); max-width:calc(100% - 1rem); background:rgba(236,72,153,0.92); color:#fff; font-size:11px; font-weight:800; letter-spacing:.02em; padding:6px 12px; border-radius:999px; pointer-events:none; box-shadow:0 4px 12px rgba(236,72,153,.35); white-space:normal; overflow-wrap:anywhere; text-align:center; }
     `]
 })
-export class RouteBuilderComponent implements OnInit {
+export class RouteBuilderComponent implements OnInit, OnDestroy {
     private api = inject(ApiService);
+    private coloniaService = inject(ColoniaService);
     private toast = inject(ToastService);
     private router = inject(Router);
     private route = inject(ActivatedRoute);
+    private optimizerPreference = inject(RouteOptimizerPreferenceService);
+    private readonly ageReferenceTime = Date.now();
+    private originalPreviewBeforeSweep: PreviewRouteResponse | null = null;
 
     @ViewChild(GoogleMap) googleMap?: GoogleMap;
 
     // ── Edit mode state ──
     editRouteId = signal<number | null>(null);
     isEditMode = computed(() => this.editRouteId() !== null);
-    lockedStops = signal<RouteDeliveryDto[]>([]);  // Delivered/Failed deliveries
+    lockedStops = signal<RouteDeliveryDto[]>([]);
     loadingRoute = signal(false);
 
+    routeName = '';
     pendingOrders = signal<OrderSummaryDto[]>([]);
     consolidations = signal<OrderConsolidationDto[]>([]);
     availableTandas = signal<AvailableTandaDto[]>([]);
@@ -599,17 +844,27 @@ export class RouteBuilderComponent implements OnInit {
     searchTerm = '';
     searchSignal = signal('');
     filterMode = signal<CandidateFilter>('all');
-    expandedClientGroups = signal<Set<string>>(new Set());
+    ageFilter = signal<OrderAgeFilter>('all');
     mobileView = signal<MobileView>('list');
 
     preview = signal<PreviewRouteResponse | null>(null);
     loadingPreview = signal(false);
+    secondSweepAudit = signal<SecondSweepAudit | null>(null);
     saving = signal(false);
+    useRoadOptimizer = this.optimizerPreference.useRoadOptimizer;
     geocodingNow = signal(false);
     pickingAddressFor = signal<CandidateRow | null>(null);
     addingPackagesFor = signal<CandidateRow | null>(null);
     packagesToAdd = signal(1);
     generatingPackagesFor = signal<StopKey | null>(null);
+
+    // 🛍️ Puerta de bolsas
+    bagsGate = signal<{ id: number; clientName: string; count: number | null }[] | null>(null);
+    savingGate = signal(false);
+    allGateResolved = computed(() => {
+        const g = this.bagsGate();
+        return !!g && g.length > 0 && g.every(o => o.count !== null);
+    });
 
     mapsReady = signal(typeof google !== 'undefined' && !!google?.maps);
     mapCenter = signal<google.maps.LatLngLiteral>({ lat: 27.4861, lng: -99.5069 });
@@ -622,12 +877,9 @@ export class RouteBuilderComponent implements OnInit {
         mapTypeControl: false,
         fullscreenControl: true,
         clickableIcons: false,
-        // Un dedo panea el mapa (igual que el resto de la app). Sin esto, Google usa
-        // 'auto' que en móvil con mapa parcial se vuelve 'cooperative' (exige 2 dedos).
         gestureHandling: 'greedy'
     };
 
-    /** Dispositivo táctil: en touch usamos el lazo a mano alzada; en escritorio, DrawingManager. */
     readonly isTouchDevice = typeof window !== 'undefined' &&
         ('ontouchstart' in window || navigator.maxTouchPoints > 0);
 
@@ -652,24 +904,22 @@ export class RouteBuilderComponent implements OnInit {
     };
 
     polylinePath = signal<google.maps.LatLngLiteral[]>([]);
-    depotPosition = signal<google.maps.LatLngLiteral | null>({ lat: 27.4861, lng: -99.5069 });
+    depotPosition = signal<google.maps.LatLngLiteral | null>(null);
 
-    // ── Selección por zona (dibujar polígono/círculo/rectángulo en el mapa) ──
+    // ── Selección por zona en el mapa ──
     zoneSelectMode = signal(false);
     hasZones = signal(false);
     private mapInstance?: google.maps.Map;
     private drawingManager?: google.maps.drawing.DrawingManager;
     private zoneOverlays: google.maps.MVCObject[] = [];
-    private zoneSelectedKeys = new Set<StopKey>(); // claves agregadas por zonas (para poder limpiarlas)
+    private zoneSelectedKeys = new Set<StopKey>();
 
     // ── Lazo a mano alzada (touch) ──
-    lassoPathD = signal('');                 // path SVG del trazo en curso
+    lassoPathD = signal('');
     private lassoActive = false;
     private lassoPoints: { x: number; y: number }[] = [];
-    private projectionOverlay?: google.maps.OverlayView; // para convertir pixeles → LatLng
+    private projectionOverlay?: google.maps.OverlayView;
 
-    // Pin fantasma para candidatas con coords aún no seleccionadas (para poder encerrarlas).
-    // Getter lazy: se evalúa al renderizar (google ya cargado), no en el constructor.
     private _ghostMarkerOptions?: google.maps.MarkerOptions;
     get ghostMarkerOptions(): google.maps.MarkerOptions {
         return this._ghostMarkerOptions ??= {
@@ -687,14 +937,24 @@ export class RouteBuilderComponent implements OnInit {
     }
 
     private previewTrigger$ = new Subject<void>();
-    private mapsPollTimer?: any;
+    private previewRequestSubscription?: Subscription;
+    private previewTriggerSubscription?: Subscription;
+    private mapsPollTimer?: ReturnType<typeof setInterval>;
 
     candidates = computed<CandidateRow[]>(() => {
+        const lockedOrderIds = new Set(
+            this.lockedStops()
+                .map(delivery => delivery.orderId)
+                .filter((orderId): orderId is number => orderId != null)
+        );
         const pendingById = new Map<number, OrderSummaryDto>(
-            this.pendingOrders().map(order => [order.id, order] as const)
+            this.pendingOrders()
+                .filter(order => !lockedOrderIds.has(order.id))
+                .map(order => [order.id, order] as const)
         );
         const groupedOrderIds = new Set<number>();
         const consolidatedRows: CandidateRow[] = [];
+        const currentRouteId = this.editRouteId();
 
         for (const consolidation of this.consolidations()) {
             const memberIds = consolidation.orders.map(member => member.orderId);
@@ -703,7 +963,6 @@ export class RouteBuilderComponent implements OnInit {
                 .map(id => pendingById.get(id))
                 .filter((order): order is OrderSummaryDto => order !== undefined);
             const missingMembers = consolidation.orders.filter(member => !pendingById.has(member.orderId));
-            const currentRouteId = this.editRouteId();
             const missingMembersAreClosedOnCurrentRoute = currentRouteId != null
                 && missingMembers.length > 0
                 && missingMembers.every(member => member.order.deliveryRouteId === currentRouteId
@@ -716,59 +975,75 @@ export class RouteBuilderComponent implements OnInit {
 
             const primary = consolidation.orders.find(member => member.orderId === consolidation.primaryOrderId)?.order
                 ?? members[0];
-            const hasPackagesForEveryOrder = members.every(order => (order.packageCount ?? 0) > 0);
+            const oldestDate = this.getOldestOrderDate(members);
+            const memberFailedCount = members.reduce((max, o) => Math.max(max, o.failedAttemptsCount ?? (o.status === 'NotDelivered' ? 1 : 0)), 0);
+            const memberFailureReason = members.map(o => o.lastFailureReason ?? o.failureReason).find(Boolean) ?? null;
+
             consolidatedRows.push({
                 key: `bag:${consolidation.id}`,
                 kind: 'Order' as const,
                 rawId: primary.id,
+                createdAt: oldestDate,
+                ageDays: this.getAgeDays(oldestDate),
                 clientId: consolidation.primaryClientId,
-                clientName: `${consolidation.primaryClientName} · bolsa`,
+                clientName: `Bolsa #${consolidation.id} · ${consolidation.primaryClientName}`,
                 phone: primary.clientPhone,
                 address: consolidation.primaryAddress,
                 clientAddress: consolidation.primaryAddress,
-                latitude: consolidation.primaryLatitude,
-                longitude: consolidation.primaryLongitude,
+                latitude: consolidation.primaryLatitude ?? primary.clientLatitude ?? null,
+                longitude: consolidation.primaryLongitude ?? primary.clientLongitude ?? null,
                 deliveryInstructions: consolidation.deliveryInstructions ?? undefined,
-                hasCoords: consolidation.primaryLatitude != null && consolidation.primaryLongitude != null,
-                packageCount: hasPackagesForEveryOrder
-                    ? members.reduce((count, order) => count + (order.packageCount ?? 0), 0)
-                    : 0,
+                hasCoords: (consolidation.primaryLatitude ?? primary.clientLatitude) != null
+                    && (consolidation.primaryLongitude ?? primary.clientLongitude) != null,
+                packagesConfirmed: members.every(o => o.packagesConfirmed === true || (o.packageCount ?? 0) > 0),
+                packageCount: members.reduce((sum, o) => sum + (o.packageCount ?? 0), 0),
                 consolidationId: consolidation.id,
                 orderIds: members.map(member => member.id),
                 orderCount: members.length,
                 total: consolidation.total,
                 balanceDue: consolidation.balanceDue,
-                isTandaPending: false
+                owners: this.summarizeOwners(consolidation),
+                isTandaPending: false,
+                failedAttemptsCount: memberFailedCount,
+                lastFailureReason: memberFailureReason
             });
         }
 
-        const orderRows: CandidateRow[] = this.pendingOrders()
+        const orderRows: CandidateRow[] = [...pendingById.values()]
             .filter(order => !groupedOrderIds.has(order.id))
             .map(order => ({
                 key: `order:${order.id}`,
                 kind: 'Order' as const,
                 rawId: order.id,
+                createdAt: order.createdAt,
+                ageDays: this.getAgeDays(order.createdAt),
                 clientId: order.clientId,
                 clientName: order.clientName,
                 phone: order.clientPhone,
                 address: getEffectiveDeliveryAddress(order.clientAddress, order.alternativeAddress),
                 clientAddress: order.clientAddress,
+                addressNeedsReview: this.hasDifferentAlternativeAddress(order),
                 latitude: order.clientLatitude,
                 longitude: order.clientLongitude,
                 deliveryInstructions: order.deliveryInstructions,
                 hasCoords: this.orderHasCoords(order),
+                packagesConfirmed: order.packagesConfirmed === true || (order.packageCount ?? 0) > 0,
                 packageCount: order.packageCount ?? 0,
                 orderIds: [order.id],
                 orderCount: 1,
                 total: order.total,
                 balanceDue: order.balanceDue,
-                isTandaPending: false
+                isTandaPending: false,
+                failedAttemptsCount: order.failedAttemptsCount ?? (order.status === 'NotDelivered' ? 1 : 0),
+                lastFailureReason: order.lastFailureReason ?? order.failureReason ?? null
             }));
-        const orderCandidateRows = [...orderRows, ...consolidatedRows];
+
         const tandaRows: CandidateRow[] = this.availableTandas().map(t => ({
             key: `tanda:${t.tandaParticipantId}`,
             kind: 'Tanda' as const,
             rawId: t.tandaParticipantId,
+            createdAt: null,
+            ageDays: null,
             clientId: t.clientId,
             clientName: t.clientName,
             phone: t.clientPhone,
@@ -780,62 +1055,71 @@ export class RouteBuilderComponent implements OnInit {
             hasCoords: t.clientLatitude != null && t.clientLongitude != null,
             isTandaPending: true,
             tandaName: t.tandaName,
-            tandaWeek: t.week
+            tandaWeek: t.week,
+            failedAttemptsCount: 0,
+            lastFailureReason: null
         }));
-        return [...orderCandidateRows, ...tandaRows];
+
+        return [...orderRows, ...consolidatedRows, ...tandaRows];
     });
 
     visibleCandidates = computed(() => {
         const term = this.searchSignal().trim().toLowerCase();
         const mode = this.filterMode();
+        const ageFilter = this.ageFilter();
         return this.candidates().filter(c => {
             if (mode === 'selected' && !this.selected().has(c.key)) return false;
-            if (mode === 'no-packages' && (c.kind !== 'Order' || (c.packageCount ?? 0) > 0)) return false;
+            if (mode === 'failed' && c.failedAttemptsCount === 0) return false;
+            if (mode === 'no-packages' && (c.kind !== 'Order' || c.packagesConfirmed || (c.packageCount ?? 0) > 0)) return false;
             if (mode === 'no-coords' && c.hasCoords) return false;
-            if (mode === 'orders' && c.kind !== 'Order') return false;
             if (mode === 'tandas' && c.kind !== 'Tanda') return false;
+            if (!this.matchesAgeFilter(c, ageFilter)) return false;
             if (term) {
-                const searchable = [c.clientName, c.phone, c.address, c.kind, String(c.rawId)]
-                    .filter((value): value is string => !!value)
-                    .join(' ')
-                    .toLowerCase();
+                const searchable = [
+                    c.clientName,
+                    c.phone,
+                    c.address,
+                    c.lastFailureReason,
+                    String(c.rawId),
+                    ...(c.owners ?? []).map(o => o.ownerName)
+                ].filter((v): v is string => !!v).join(' ').toLowerCase();
                 if (!searchable.includes(term)) return false;
             }
             return true;
         });
     });
 
+    failedCount = computed(() => this.candidates().filter(c => c.failedAttemptsCount > 0).length);
     noCoordsCount = computed(() => this.candidates().filter(c => !c.hasCoords).length);
     tandasCount = computed(() => this.candidates().filter(c => c.kind === 'Tanda').length);
-    noPackagesCount = computed(() => this.candidates().filter(c => c.kind === 'Order' && (c.packageCount ?? 0) === 0).length);
+    noPackagesCount = computed(() => this.candidates().filter(c => c.kind === 'Order' && !c.packagesConfirmed && (c.packageCount ?? 0) === 0).length);
 
-    visibleClientGroups = computed<ClientCandidateGroup[]>(() => {
-        const groups = new Map<string, CandidateRow[]>();
-        for (const row of this.visibleCandidates()) {
-            const key = `${row.clientName.trim().toLowerCase()}|${row.phone?.trim() ?? ''}`;
-            const entries = groups.get(key) ?? [];
-            entries.push(row);
-            groups.set(key, entries);
-        }
-
-        const selected = this.selected();
-        return [...groups.entries()].map(([key, rows]) => ({
-            key,
-            clientName: rows[0].clientName,
-            phone: rows[0].phone,
-            rows,
-            selectedCount: rows.filter(row => selected.has(row.key)).length
-        }));
+    ageCounts = computed(() => {
+        const rows = this.candidates();
+        return {
+            all: rows.length,
+            last15: rows.filter(row => this.matchesAgeFilter(row, 'last15')).length,
+            days16to30: rows.filter(row => this.matchesAgeFilter(row, 'days16to30')).length,
+            over30: rows.filter(row => this.matchesAgeFilter(row, 'over30')).length,
+            unknown: rows.filter(row => this.matchesAgeFilter(row, 'unknown')).length
+        };
     });
+
+    repeatedLocalities = computed(() => getRepeatedLocalities(
+        this.preview()?.stops ?? [],
+        stop => this.getKnownLocality(stop)
+    ));
+    unclassifiedStops = computed(() => (this.preview()?.stops ?? [])
+        .filter(stop => this.getKnownLocality(stop) == null).length);
 
     selectedRows = computed(() => {
         const sel = this.selected();
         return this.candidates().filter(c => sel.has(c.key));
     });
 
+    selectedAddressReview = computed(() => this.selectedRows().filter(row => row.addressNeedsReview));
     selectedWithoutCoords = computed(() => this.selectedRows().filter(r => !r.hasCoords));
 
-    /** Candidatas con coords que aún NO están seleccionadas (se muestran como pines fantasma). */
     ghostCandidates = computed(() => {
         const sel = this.selected();
         return this.candidates().filter(c =>
@@ -844,27 +1128,35 @@ export class RouteBuilderComponent implements OnInit {
 
     canSave = computed(() =>
         this.selected().size > 0
+        && this.selectedWithoutCoords().length === 0
         && !this.saving()
         && !this.loadingPreview()
         && (this.preview()?.stops?.length ?? 0) > 0
     );
 
     optimizerLabel = computed(() => {
+        if (this.secondSweepAudit()) return 'Segundo barrido · línea recta';
         const src = this.preview()?.optimizerSource;
         if (!src) return '—';
-        if (src === 'distance-matrix+2opt') return 'Aprox. sin costo';
-        if (src === 'haversine+2opt') return 'Aprox. sin costo';
-        if (src === 'google-routes-v2') return 'Ruta por calles';
-        if (src === 'haversine-fallback') return 'Aprox. sin costo';
+        if (src === 'distance-matrix+2opt' || src === 'haversine+2opt' || src === 'elite-haversine+2opt') return 'Local · línea recta';
+        if (src === 'google-routes-v2') return 'Google · calles reales';
+        if (src === 'ors-vroom') return 'ORS · calles reales';
+        if (src === 'haversine-fallback') return 'Respaldo local';
         if (src === 'no-coords') return '⚠️ Sin coords';
         return src;
     });
 
-    /** True cuando la optimización usó estimación en línea recta (no distancias reales de calle). */
     isApproxOptimizer = computed(() => {
+        if (this.secondSweepAudit()) return true;
         const src = this.preview()?.optimizerSource;
-        return src === 'haversine+2opt' || src === 'haversine-fallback';
+        return src === 'haversine+2opt' || src === 'elite-haversine+2opt' || src === 'haversine-fallback';
     });
+
+    toggleRoadOptimizer(): void {
+        const enabled = !this.useRoadOptimizer();
+        this.optimizerPreference.setUseRoadOptimizer(enabled);
+        if (this.selected().size > 0) this.refreshPreview();
+    }
 
     constructor() {
         effect(() => {
@@ -872,7 +1164,9 @@ export class RouteBuilderComponent implements OnInit {
             this.previewTrigger$.next();
         }, { allowSignalWrites: true });
 
-        this.previewTrigger$.pipe(debounceTime(500)).subscribe(() => this.refreshPreview());
+        this.previewTriggerSubscription = this.previewTrigger$
+            .pipe(debounceTime(500))
+            .subscribe(() => this.refreshPreview());
 
         effect(() => {
             const p = this.preview();
@@ -880,18 +1174,25 @@ export class RouteBuilderComponent implements OnInit {
                 this.polylinePath.set([]);
                 return;
             }
+            if (p.depotLatitude != null && p.depotLongitude != null && !this.depotPosition()) {
+                this.depotPosition.set({ lat: p.depotLatitude, lng: p.depotLongitude });
+            }
             if (p.polylineEncoded) {
                 this.polylinePath.set(this.decodePolyline(p.polylineEncoded));
             } else {
-                // Backend no devolvio polyline real; dibujamos linea aproximada sin costo.
                 this.polylinePath.set(this.buildApproxPolyline(p.stops));
             }
             this.fitMapBounds();
         }, { allowSignalWrites: true });
     }
 
+    ngOnDestroy(): void {
+        this.previewTriggerSubscription?.unsubscribe();
+        this.previewRequestSubscription?.unsubscribe();
+        if (this.mapsPollTimer != null) clearInterval(this.mapsPollTimer);
+    }
+
     ngOnInit(): void {
-        // Detect edit mode from :id route param
         const idParam = this.route.snapshot.paramMap.get('id');
         if (idParam) {
             const routeId = parseInt(idParam, 10);
@@ -914,7 +1215,7 @@ export class RouteBuilderComponent implements OnInit {
                 this.mapCenter.set(loc);
                 if (this.selected().size > 0) this.previewTrigger$.next();
             },
-            () => { /* denied or unavailable — keep NLD default */ },
+            () => { /* denied or unavailable — keep business depot */ },
             { timeout: 8000, maximumAge: 300000 }
         );
     }
@@ -929,7 +1230,6 @@ export class RouteBuilderComponent implements OnInit {
                 ).sort((a, b) => a.sortOrder - b.sortOrder);
                 this.lockedStops.set(locked);
 
-                // Pre-select the pending deliveries from the existing route
                 const preSelected = new Set<StopKey>();
                 for (const d of route.deliveries) {
                     if (d.status === 'Delivered' || d.status === 'NotDelivered') continue;
@@ -959,7 +1259,7 @@ export class RouteBuilderComponent implements OnInit {
         this.mapsPollTimer = setInterval(() => {
             if (typeof google !== 'undefined' && google?.maps) {
                 this.mapsReady.set(true);
-                clearInterval(this.mapsPollTimer);
+                if (this.mapsPollTimer != null) clearInterval(this.mapsPollTimer);
             }
         }, 200);
     }
@@ -1042,22 +1342,34 @@ export class RouteBuilderComponent implements OnInit {
         if (window.innerWidth < 1024) this.mobileView.set('map');
     }
 
+    focusOnCandidate(row: CandidateRow): void {
+        if (row.latitude == null || row.longitude == null) return;
+        this.mapCenter.set({ lat: row.latitude, lng: row.longitude });
+        this.mapZoom.set(15);
+        if (window.innerWidth < 1024) this.mobileView.set('map');
+    }
+
     loadCandidates(): void {
         this.loading.set(true);
         let ordersLoaded = false, tandasLoaded = false, consolidationsLoaded = false;
-        const done = () => { if (ordersLoaded && tandasLoaded && consolidationsLoaded) this.loading.set(false); };
+        const done = () => {
+            if (ordersLoaded && tandasLoaded && consolidationsLoaded) {
+                this.loading.set(false);
+                if (this.selected().size > 0) this.refreshPreview();
+            }
+        };
         const editId = this.route.snapshot.paramMap.get('id');
         const currentRouteId = editId ? parseInt(editId, 10) : null;
 
         this.api.getOrders().subscribe({
             next: (items: OrderSummaryDto[]) => {
                 const eligible = (items ?? []).filter(o =>
-                    o.status !== 'Canceled' && o.status !== 'Delivered' && o.status !== 'NotDelivered'
+                    o.status !== 'Canceled'
+                    && o.status !== 'Delivered'
                     && o.orderType !== 'PickUp'
-                    // In edit mode, allow orders that belong to this route (they have deliveryRouteId = currentRouteId)
                     && (currentRouteId != null
-                        ? (!o.deliveryRouteId || o.deliveryRouteId === currentRouteId)
-                        : !o.deliveryRouteId)
+                        ? (!o.deliveryRouteId || o.deliveryRouteId === currentRouteId || o.status === 'NotDelivered')
+                        : (!o.deliveryRouteId || o.status === 'NotDelivered'))
                 );
                 this.pendingOrders.set(eligible);
                 ordersLoaded = true;
@@ -1072,7 +1384,11 @@ export class RouteBuilderComponent implements OnInit {
                 consolidationsLoaded = true;
                 done();
             },
-            error: () => { consolidationsLoaded = true; done(); }
+            error: () => {
+                this.consolidations.set([]);
+                consolidationsLoaded = true;
+                done();
+            }
         });
 
         this.api.getAvailableTandas().subscribe({
@@ -1083,6 +1399,150 @@ export class RouteBuilderComponent implements OnInit {
             },
             error: () => { tandasLoaded = true; done(); }
         });
+    }
+
+    formatOrderAge(row: CandidateRow): string {
+        if (row.ageDays == null) return 'fecha por revisar';
+        if (row.ageDays === 0) return 'hoy';
+        return `hace ${row.ageDays} ${row.ageDays === 1 ? 'día' : 'días'}`;
+    }
+
+    private hasDifferentAlternativeAddress(order: OrderSummaryDto): boolean {
+        const alternativeAddress = order.alternativeAddress?.trim();
+        if (!alternativeAddress) return false;
+        const clientAddress = order.clientAddress?.trim();
+        return !clientAddress
+            || alternativeAddress.toLocaleLowerCase('es-MX') !== clientAddress.toLocaleLowerCase('es-MX');
+    }
+
+    private getAgeDays(createdAt?: string | null): number | null {
+        if (!createdAt) return null;
+        const createdAtMs = Date.parse(createdAt);
+        if (!Number.isFinite(createdAtMs) || createdAtMs > this.ageReferenceTime) return null;
+        return Math.floor((this.ageReferenceTime - createdAtMs) / 86_400_000);
+    }
+
+    private getOldestOrderDate(orders: OrderSummaryDto[]): string | null {
+        return orders
+            .map(order => order.createdAt)
+            .filter((createdAt): createdAt is string => this.getAgeDays(createdAt) != null)
+            .sort((first, second) => Date.parse(first) - Date.parse(second))[0] ?? null;
+    }
+
+    private matchesAgeFilter(row: CandidateRow, filter: OrderAgeFilter): boolean {
+        if (filter === 'all') return true;
+        if (filter === 'unknown') return row.ageDays == null;
+        if (row.ageDays == null) return false;
+        if (filter === 'last15') return row.ageDays <= 15;
+        if (filter === 'days16to30') return row.ageDays >= 16 && row.ageDays <= 30;
+        return row.ageDays > 30;
+    }
+
+    private getKnownLocality(stop: PreviewStopDto): string | null {
+        const candidate = this.candidates().find(row => row.key === this.keyOf(stop));
+        const locality = this.coloniaService.classifyAddress(
+            candidate?.address?.trim() || stop.clientAddress?.trim() || 'Entrega a domicilio',
+            stop.latitude,
+            stop.longitude,
+            'Delivery'
+        );
+
+        if (locality.isPickup || locality.name === 'Otras Colonias') return null;
+        return locality.name;
+    }
+
+    private getSweepStartPoint(): { lat: number; lng: number } {
+        const lastLockedStop = [...this.lockedStops()].reverse().find(stop =>
+            stop.latitude != null && stop.longitude != null
+        );
+        if (lastLockedStop?.latitude != null && lastLockedStop.longitude != null) {
+            return { lat: lastLockedStop.latitude, lng: lastLockedStop.longitude };
+        }
+
+        const p = this.preview();
+        if (p?.depotLatitude != null && p.depotLongitude != null) {
+            return { lat: p.depotLatitude, lng: p.depotLongitude };
+        }
+        return this.depotPosition() ?? { lat: 27.4861, lng: -99.5069 };
+    }
+
+    runSecondSweep(): void {
+        const currentPreview = this.preview();
+        if (!currentPreview || currentPreview.stops.length === 0) return;
+
+        const repeatedLocalities = this.repeatedLocalities();
+        if (repeatedLocalities.length === 0) {
+            this.toast.success('Las colonias reconocidas ya están agrupadas.');
+            return;
+        }
+
+        if (currentPreview.stops.some(stop =>
+            stop.latitude == null || stop.longitude == null
+            || !Number.isFinite(stop.latitude) || !Number.isFinite(stop.longitude)
+        )) {
+            this.toast.error('No se puede hacer el segundo barrido: hay paradas sin coordenadas válidas.');
+            return;
+        }
+
+        const result = sweepRouteByLocality(
+            currentPreview.stops,
+            this.getSweepStartPoint(),
+            stop => this.getKnownLocality(stop)
+        );
+        if (!result) {
+            this.toast.error('No se pudo mejorar el orden de las paradas.');
+            return;
+        }
+
+        this.originalPreviewBeforeSweep = currentPreview;
+        const orderedStops = result.orderedStops.map((stop, index) => ({
+            ...stop,
+            sortOrder: index + 1
+        }));
+        const averageSpeedMetersPerSecond = 25_000 / 3_600;
+        this.secondSweepAudit.set({
+            localities: result.repeatedLocalities,
+            distanceBeforeMeters: result.distanceBeforeMeters,
+            distanceAfterMeters: result.distanceAfterMeters
+        });
+        this.preview.set({
+            ...currentPreview,
+            stops: orderedStops,
+            totalDistanceMeters: result.distanceAfterMeters,
+            totalDurationSeconds: result.distanceAfterMeters / averageSpeedMetersPerSecond,
+            polylineEncoded: undefined,
+            optimizerMessage: 'Segundo barrido por cercanía geográfica y colonia. Distancia en línea recta y tiempo estimado a velocidad fija de 25 km/h.'
+        });
+        this.toast.success(`Paradas agrupadas por colonia: ${result.repeatedLocalities.join(', ')}.`);
+    }
+
+    restoreOriginalSweepOrder(): void {
+        if (!this.originalPreviewBeforeSweep) return;
+        this.preview.set(this.originalPreviewBeforeSweep);
+        this.originalPreviewBeforeSweep = null;
+        this.secondSweepAudit.set(null);
+        this.toast.success('Se restauró el orden calculado originalmente.');
+    }
+
+    private summarizeOwners(consolidation: OrderConsolidationDto): ConsolidationOwnerSummaryDto[] {
+        const grouped = new Map<number, ConsolidationOwnerSummaryDto>();
+        for (const member of consolidation.orders) {
+            const current = grouped.get(member.ownerClientId);
+            if (current) {
+                current.orderIds.push(member.orderId);
+                current.total += member.order.total;
+                current.balanceDue += member.order.balanceDue;
+            } else {
+                grouped.set(member.ownerClientId, {
+                    ownerClientId: member.ownerClientId,
+                    ownerName: member.ownerNameSnapshot,
+                    orderIds: [member.orderId],
+                    total: member.order.total,
+                    balanceDue: member.order.balanceDue
+                });
+            }
+        }
+        return [...grouped.values()].sort((first, second) => first.ownerName.localeCompare(second.ownerName));
     }
 
     orderHasCoords(o: OrderSummaryDto): boolean {
@@ -1096,17 +1556,6 @@ export class RouteBuilderComponent implements OnInit {
         this.selected.set(next);
     }
 
-    isClientGroupExpanded(key: string): boolean {
-        return this.expandedClientGroups().has(key);
-    }
-
-    toggleClientGroup(key: string): void {
-        const next = new Set(this.expandedClientGroups());
-        if (next.has(key)) next.delete(key);
-        else next.add(key);
-        this.expandedClientGroups.set(next);
-    }
-
     selectAllVisible(): void {
         const next = new Set(this.selected());
         for (const c of this.visibleCandidates()) next.add(c.key);
@@ -1115,10 +1564,8 @@ export class RouteBuilderComponent implements OnInit {
 
     // ── Selección por zona en el mapa ──
 
-    /** Captura la instancia nativa del mapa cuando Google la inicializa. */
     onMapReady(map: google.maps.Map): void {
         this.mapInstance = map;
-        // OverlayView vacío solo para acceder a la proyección (pixel de pantalla → LatLng).
         const ov = new google.maps.OverlayView();
         ov.onAdd = () => {};
         ov.draw = () => {};
@@ -1127,7 +1574,6 @@ export class RouteBuilderComponent implements OnInit {
         this.projectionOverlay = ov;
     }
 
-    /** Activa/desactiva el modo de dibujo de zona (polígono / círculo / rectángulo). */
     toggleZoneSelect(): void {
         if (this.zoneSelectMode()) {
             this.stopDrawing();
@@ -1138,14 +1584,11 @@ export class RouteBuilderComponent implements OnInit {
             return;
         }
 
-        // Touch: lazo a mano alzada (overlay propio). La capa con touch-action:none
-        // captura el dedo, así que el mapa no se panea mientras se dibuja.
         if (this.isTouchDevice) {
             this.zoneSelectMode.set(true);
             return;
         }
 
-        // Escritorio: DrawingManager (polígono / círculo / rectángulo).
         if (!google?.maps?.drawing) {
             this.toast.show('El mapa aún no está listo', 'error');
             return;
@@ -1156,7 +1599,6 @@ export class RouteBuilderComponent implements OnInit {
         this.zoneSelectMode.set(true);
     }
 
-    // ── Lazo a mano alzada (touch) ──
     lassoStart(ev: PointerEvent): void {
         (ev.currentTarget as HTMLElement).setPointerCapture?.(ev.pointerId);
         this.lassoActive = true;
@@ -1184,7 +1626,6 @@ export class RouteBuilderComponent implements OnInit {
         this.lassoPathD.set(d + ' Z');
     }
 
-    /** Al soltar el dedo: convierte el trazo a un polígono y selecciona las candidatas adentro. */
     lassoEnd(ev: PointerEvent): void {
         if (!this.lassoActive) return;
         this.lassoActive = false;
@@ -1239,8 +1680,6 @@ export class RouteBuilderComponent implements OnInit {
             this.zoneOverlays.push(e.overlay as google.maps.MVCObject);
             this.hasZones.set(true);
             this.selectInsideShape(e.type, e.overlay);
-            // Tras dibujar, salir del modo dibujo (la zona queda pintada como referencia)
-            // y devolver el paneo de un dedo al mapa.
             dm.setDrawingMode(null);
             this.zoneSelectMode.set(false);
             this.mapInstance?.setOptions({ gestureHandling: 'greedy' });
@@ -1261,7 +1700,6 @@ export class RouteBuilderComponent implements OnInit {
         };
     }
 
-    /** Selecciona (suma) todas las candidatas con coords que caigan dentro de la figura dibujada. */
     private selectInsideShape(type: google.maps.drawing.OverlayType, overlay: any): void {
         const inside = (lat: number, lng: number): boolean => {
             const point = new google.maps.LatLng(lat, lng);
@@ -1307,8 +1745,6 @@ export class RouteBuilderComponent implements OnInit {
         this.lassoPathD.set('');
     }
 
-    /** Borra las figuras dibujadas y des-selecciona SOLO las clientas que agregaron esas zonas
-     *  (las elegidas a mano se conservan). */
     clearZones(): void {
         for (const ov of this.zoneOverlays) (ov as any).setMap?.(null);
         this.zoneOverlays = [];
@@ -1326,6 +1762,8 @@ export class RouteBuilderComponent implements OnInit {
     clearSelection(): void {
         this.selected.set(new Set());
         this.preview.set(null);
+        this.secondSweepAudit.set(null);
+        this.originalPreviewBeforeSweep = null;
     }
 
     onSearchChange(): void {
@@ -1333,6 +1771,11 @@ export class RouteBuilderComponent implements OnInit {
     }
 
     refreshPreview(): void {
+        this.previewRequestSubscription?.unsubscribe();
+        this.previewRequestSubscription = undefined;
+        this.originalPreviewBeforeSweep = null;
+        this.secondSweepAudit.set(null);
+
         const orderIds = this.selectedRows()
             .filter(row => row.kind === 'Order')
             .flatMap(row => row.orderIds ?? [Number(row.rawId)]);
@@ -1343,12 +1786,20 @@ export class RouteBuilderComponent implements OnInit {
 
         if (orderIds.length === 0 && tandaIds.length === 0) {
             this.preview.set(null);
+            this.loadingPreview.set(false);
             return;
         }
 
         this.loadingPreview.set(true);
-        const depot = this.depotPosition() ?? { lat: 27.4861, lng: -99.5069 };
-        this.api.previewRoute(orderIds, tandaIds, depot.lat, depot.lng, this.editRouteId()).subscribe({
+        const depot = this.depotPosition();
+        this.previewRequestSubscription = this.api.previewRoute(
+            orderIds,
+            tandaIds,
+            depot?.lat,
+            depot?.lng,
+            this.editRouteId(),
+            this.useRoadOptimizer()
+        ).subscribe({
             next: (res) => {
                 this.preview.set(res);
                 this.loadingPreview.set(false);
@@ -1392,26 +1843,12 @@ export class RouteBuilderComponent implements OnInit {
 
     save(): void {
         if (!this.canSave()) return;
-        const withoutPackages = this.selectedRows().filter(row =>
-            row.kind === 'Order' && (row.packageCount ?? 0) === 0);
-        const withoutCoords = this.selectedWithoutCoords();
-        if (withoutPackages.length > 0 || withoutCoords.length > 0) {
-            const warnings: string[] = [];
-            if (withoutPackages.length > 0) {
-                warnings.push(`${withoutPackages.length} ${withoutPackages.length === 1 ? 'pedido no tiene bolsas' : 'pedidos no tienen bolsas'}`);
-            }
-            if (withoutCoords.length > 0) {
-                warnings.push(`${withoutCoords.length} ${withoutCoords.length === 1 ? 'parada no tiene ubicación' : 'paradas no tienen ubicación'}`);
-            }
-            const confirmed = window.confirm(
-                `Puedes crear la ruta, pero hay pendientes:\n\n• ${warnings.join('\n• ')}\n\n¿Crear de todos modos?`
-            );
-            if (!confirmed) return;
-        }
+
         const stops = this.preview()?.stops ?? [];
         const orderIds: number[] = [];
         const tandaIds: string[] = [];
         const orderedStopIds: string[] = [];
+
         for (const s of stops) {
             if (s.kind === 'Order' && s.orderId != null) {
                 orderIds.push(...(s.consolidationOrderIds ?? [s.orderId]));
@@ -1426,8 +1863,13 @@ export class RouteBuilderComponent implements OnInit {
         const routeId = this.editRouteId();
 
         if (routeId != null) {
-            // Edit mode: recompose existing route
-            this.api.recomposeRoute(routeId, orderIds, tandaIds).subscribe({
+            this.api.recomposeRoute(
+                routeId,
+                orderIds,
+                tandaIds,
+                orderedStopIds,
+                this.useRoadOptimizer()
+            ).subscribe({
                 next: (res) => {
                     this.saving.set(false);
                     if (res.skipped && res.skipped.length > 0) {
@@ -1443,8 +1885,14 @@ export class RouteBuilderComponent implements OnInit {
                 }
             });
         } else {
-            // New route
-            this.api.createRoute(orderIds, false, tandaIds, true, orderedStopIds).subscribe({
+            this.api.createRoute(
+                orderIds,
+                false,
+                tandaIds,
+                true,
+                orderedStopIds,
+                this.routeName.trim() || undefined
+            ).subscribe({
                 next: (res) => {
                     this.saving.set(false);
                     if (res.skipped && res.skipped.length > 0) {
@@ -1456,10 +1904,60 @@ export class RouteBuilderComponent implements OnInit {
                 },
                 error: (err) => {
                     this.saving.set(false);
+                    if (this.tryOpenBagsGate(err)) return;
                     this.toast.error(err.error?.message || 'Error al guardar la ruta');
                 }
             });
         }
+    }
+
+    // ── 🛍️ Puerta de bolsas ──
+
+    private tryOpenBagsGate(err: HttpErrorResponse): boolean {
+        const payload = err.error as RoutePackagesRequiredDto | null;
+        if (payload?.code === 'PACKAGES_REQUIRED' && Array.isArray(payload.orders)) {
+            this.bagsGate.set(payload.orders.map(order => ({
+                id: order.id,
+                clientName: order.clientName,
+                count: order.totalPackages ?? null
+            })));
+            return true;
+        }
+        return false;
+    }
+
+    setGateBags(id: number, count: number | null): void {
+        this.bagsGate.update(g => g ? g.map(o => o.id === id ? { ...o, count } : o) : g);
+    }
+
+    bumpGateBags(id: number): void {
+        this.bagsGate.update(g => g ? g.map(o =>
+            o.id === id ? { ...o, count: (o.count && o.count > 0 ? o.count : 5) + 1 } : o) : g);
+    }
+
+    allGateNoBags(): void {
+        this.bagsGate.update(g => g ? g.map(o => ({ ...o, count: 0 })) : g);
+    }
+
+    cancelBagsGate(): void {
+        this.bagsGate.set(null);
+    }
+
+    confirmGateAndSave(): void {
+        const g = this.bagsGate();
+        if (!g || !this.allGateResolved()) return;
+        this.savingGate.set(true);
+        forkJoin(g.map(o => this.api.setOrderPackages(o.id, o.count, true))).subscribe({
+            next: () => {
+                this.savingGate.set(false);
+                this.bagsGate.set(null);
+                this.save();
+            },
+            error: () => {
+                this.savingGate.set(false);
+                this.toast.error('No se pudieron guardar las bolsas. Intenta de nuevo 🥺');
+            }
+        });
     }
 
     private decodePolyline(encoded: string): google.maps.LatLngLiteral[] {
@@ -1477,18 +1975,18 @@ export class RouteBuilderComponent implements OnInit {
         return path;
     }
 
-    // Dibuja la ruta aproximada sin pedir rutas reales al navegador.
     private buildApproxPolyline(stops: PreviewStopDto[]): google.maps.LatLngLiteral[] {
-        const depot = this.depotPosition() ?? { lat: 27.4861, lng: -99.5069 };
+        const startPoint = this.getSweepStartPoint();
         const geocoded = stops.filter(s => s.latitude != null && s.longitude != null);
         if (geocoded.length === 0) return [];
         return [
-            depot,
+            startPoint,
             ...geocoded.map(s => ({ lat: s.latitude!, lng: s.longitude! }))
         ];
     }
 
     openAddressPicker(row: CandidateRow, event: Event): void {
+        event.preventDefault();
         event.stopPropagation();
         this.pickingAddressFor.set(row);
     }
@@ -1565,7 +2063,7 @@ export class RouteBuilderComponent implements OnInit {
     formatDistance(meters: number): string {
         if (!meters) return '—';
         const km = meters / 1000;
-        return km < 1 ? `${meters} m` : `${km.toFixed(1)} km`;
+        return km < 1 ? `${Math.round(meters)} m` : `${km.toFixed(1)} km`;
     }
 
     formatDuration(seconds: number): string {

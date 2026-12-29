@@ -23,7 +23,8 @@ import {
     InventoryLabelPrintDto, BuyerNotificationDto, SalesPeriodDto, MergeOrdersRequest,
     OrderConsolidationDto, CreateOrderConsolidationRequest,
     OrderReminderDto, SaveOrderReminderRequest, OrderPaymentReportDto,
-    DailyExchangeRateDto, BuyerHomeDto, BuyerOrdersResponse, ClientClaimCandidateDto
+    DailyExchangeRateDto, BuyerHomeDto, BuyerOrdersResponse, ClientClaimCandidateDto,
+    RoutesOverviewDto
 } from '../models';
 
 @Injectable({ providedIn: 'root' })
@@ -357,25 +358,49 @@ export class ApiService {
         return this.http.get<RouteDto>(`${this.base}/routes/${id}`);
     }
 
+    getRoutesOverview(): Observable<RoutesOverviewDto> {
+        return this.http.get<RoutesOverviewDto>(`${this.base}/routes/overview`);
+    }
+
+    renameRoute(routeId: number, name: string): Observable<{ id: number; name: string }> {
+        return this.http.patch<{ id: number; name: string }>(`${this.base}/routes/${routeId}/name`, { name });
+    }
+
+    updateDeliveryNotes(routeId: number, deliveryId: number, notes: string): Observable<{ message: string; notes: string | null }> {
+        return this.http.patch<{ message: string; notes: string | null }>(
+            `${this.base}/routes/${routeId}/deliveries/${deliveryId}/notes`,
+            { notes }
+        );
+    }
+
     createRoute(
         orderIds: number[],
         force: boolean = false,
         tandaParticipantIds?: string[],
         preOptimized: boolean = false,
-        orderedStopIds?: string[]
+        orderedStopIds?: string[],
+        name?: string
     ): Observable<CreateRouteResponse> {
         return this.http.post<CreateRouteResponse>(`${this.base}/routes`, {
             orderIds,
             force,
             tandaParticipantIds,
             preOptimized,
-            orderedStopIds
+            orderedStopIds,
+            ...(name?.trim() ? { name: name.trim() } : {})
         });
     }
 
-    previewRoute(orderIds: number[], tandaParticipantIds: string[], startLat?: number, startLng?: number, routeId?: number | null): Observable<PreviewRouteResponse> {
+    previewRoute(
+        orderIds: number[],
+        tandaParticipantIds: string[],
+        startLat?: number,
+        startLng?: number,
+        routeId?: number | null,
+        useRoadOptimizer: boolean = false
+    ): Observable<PreviewRouteResponse> {
         return this.http.post<PreviewRouteResponse>(`${this.base}/routes/preview`, {
-            orderIds, tandaParticipantIds, startLat, startLng, routeId
+            orderIds, tandaParticipantIds, startLat, startLng, routeId, useRoadOptimizer
         });
     }
 
@@ -688,10 +713,18 @@ export class ApiService {
         return this.http.delete(`${this.base}/routes/${routeId}/remove-tanda/${tandaParticipantId}`);
     }
 
-    recomposeRoute(routeId: number, orderIds: number[], tandaParticipantIds?: string[]): Observable<RecomposeRouteResponse> {
+    recomposeRoute(
+        routeId: number,
+        orderIds: number[],
+        tandaParticipantIds?: string[],
+        orderedStopIds?: string[],
+        useRoadOptimizer: boolean = false
+    ): Observable<RecomposeRouteResponse> {
         return this.http.put<RecomposeRouteResponse>(`${this.base}/routes/${routeId}/recompose`, {
             orderIds,
-            tandaParticipantIds: tandaParticipantIds ?? []
+            tandaParticipantIds: tandaParticipantIds ?? [],
+            orderedStopIds,
+            useRoadOptimizer
         });
     }
 
@@ -700,10 +733,11 @@ export class ApiService {
         return this.http.put<any>(`${this.base}/routes/${routeId}/reorder`, deliveryIds);
     }
 
-    optimizeRoute(routeId: number, lat?: number, lng?: number): Observable<any> {
+    optimizeRoute(routeId: number, lat?: number, lng?: number, useRoadOptimizer: boolean = false): Observable<any> {
         let params = new HttpParams();
         if (lat !== undefined) params = params.set('lat', lat.toString());
         if (lng !== undefined) params = params.set('lng', lng.toString());
+        if (useRoadOptimizer) params = params.set('useRoadOptimizer', 'true');
         return this.http.post(`${this.base}/routes/${routeId}/optimize`, {}, { params });
     }
 

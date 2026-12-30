@@ -2,14 +2,19 @@
 
 > **Repo:** este es `sellgeneral` (frontend) — la copia de trabajo de Regi Bazar que se está convirtiendo en plataforma **multi-tenant**. El backend vive en `sellgeneral-api`. Los repos ORIGINALES (`regibazar-web` y `api/EntregasApi`) están **congelados y no se tocan**.
 
+## Decisión de distribución
+- El producto se distribuye únicamente como web/PWA desde `https://app.nenisapp.com`.
+- La app móvil Flutter de `nenis-app/` y los empaques nativos quedan archivados por tiempo indefinido. No generar releases ni publicarlos; conservar sus archivos sin cambios hasta que Eduardo indique lo contrario.
+- El diseño de la suscripción y los bloqueos de acceso está documentado en [PRODUCTO-Y-SUSCRIPCIONES.md](PRODUCTO-Y-SUSCRIPCIONES.md).
+
 ## Qué es
 Sistema de gestión de entregas para un negocio de ventas en vivo por Facebook. Los pedidos se capturan durante transmisiones en vivo ("Live Mode"), se gestionan en un tablero Kanban, y se entregan por un solo conductor con seguimiento en tiempo real. **Hoy es single-tenant** (un solo negocio, un solo conductor) — ver la sección "Single-tenant hoy".
 
 ## Arquitectura (dos repos)
 ```
-C:\Codigos\sellgeneral\       → Frontend: Angular 21.2.1 (standalone + SSR/Express + PWA), Capacitor 8 (Android)
+C:\Codigos\sellgeneral\       → Frontend: Angular 21.2.1 (standalone + SSR/Express + PWA)
   ├── src/app/                → core/ · features/ (auth, admin, client, driver, live) · shared/
-  ├── android/                → proyecto Capacitor (app del conductor)
+  ├── android/                → wrapper nativo archivado; no distribuir ni publicar
   └── ARQUITECTURA-INVENTARIO.md · MIGRACION-DIAGNOSTICO.md  (fuente de verdad detallada)
 
 C:\Codigos\sellgeneral-api\   → Backend: .NET 8, EF Core 8, PostgreSQL (Neon), SignalR
@@ -18,10 +23,10 @@ C:\Codigos\sellgeneral-api\   → Backend: .NET 8, EF Core 8, PostgreSQL (Neon),
 ```
 
 ## Stack específico (real)
-- **Frontend:** Angular **21.2.1** (standalone components), **SSR** (Angular SSR + Express), **PWA** (service worker), **Capacitor 8** (Android). Tailwind CSS 4, Angular CDK drag-drop, `@microsoft/signalr ^10`, `@angular/google-maps`, `@mercadopago/sdk-js`.
+- **Frontend:** Angular **21.2.1** (standalone components), **SSR** (Angular SSR + Express), **PWA** (service worker). Tailwind CSS 4, Angular CDK drag-drop, `@microsoft/signalr ^10`, `@angular/google-maps`, `@mercadopago/sdk-js`. El wrapper nativo de Capacitor queda archivado y no es canal de distribución.
 - **Backend:** **.NET 8**, Entity Framework Core 8, SignalR. Desplegado en **Render**.
 - **Base de datos:** **PostgreSQL en Neon** (`*.neon.tech`) — **NO Render**.
-- **Android:** Foreground Service para GPS (background-geolocation), empaquetado vía Capacitor.
+- **App móvil:** archivada por tiempo indefinido; el producto vigente es web/PWA.
 - **Auth:** **JWT de 7 días, SIN refresh token** (no existe lógica de refresh).
 
 ## Autenticación (real)
@@ -87,8 +92,6 @@ cd ../sellgeneral-api && dotnet run
 # Frontend (Angular 21)
 ng serve
 
-# Android
-# Abrir android/ en Android Studio → Run
 ```
 
 ## Publicación web de Neni’s App en producción

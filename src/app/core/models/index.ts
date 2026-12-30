@@ -923,6 +923,13 @@ export interface SubscriptionSummaryDto {
     isLocked: boolean;
     daysLeft: number;
     pastDueGraceDays: number;
+    accessLevel: SubscriptionAccessLevelName;
+    subscriptionPeriodMonths: number;
+    pastDueReadOnlyAfterHours: number;
+    pastDueFullLockAfterHours: number;
+    nextRestrictionAt: string | null;
+    hoursUntilNextRestriction: number | null;
+    hasRecoverablePreapproval: boolean;
 }
 
 export interface BusinessMeDto {
@@ -944,6 +951,8 @@ export type SubscriptionStatusName =
     | 'Expired'
     | 'Canceled';
 
+export type SubscriptionAccessLevelName = 'Full' | 'ReadOnly' | 'BillingOnly';
+
 export type PlanTierName = 'Básico' | 'Pro' | 'Elite' | 'Bloqueado';
 
 export type PeriodicityName = 'monthly' | 'quarterly' | 'annual';
@@ -959,6 +968,13 @@ export interface SubscriptionAccountStateDto {
     isLocked: boolean;
     daysLeft: number;
     pastDueGraceDays: number;
+    accessLevel: SubscriptionAccessLevelName;
+    subscriptionPeriodMonths: number;
+    pastDueReadOnlyAfterHours: number;
+    pastDueFullLockAfterHours: number;
+    nextRestrictionAt: string | null;
+    hoursUntilNextRestriction: number | null;
+    hasRecoverablePreapproval: boolean;
 }
 
 export interface BusinessOnboardingResponse {

@@ -3,7 +3,7 @@ import { forkJoin } from 'rxjs';
 import { tap, catchError, of } from 'rxjs';
 import { BrandService } from './brand.service';
 import { SubscriptionService } from './subscription.service';
-import { BusinessMeDto, SubscriptionAccountStateDto } from '../models';
+import { BusinessMeDto, PeriodicityName, SubscriptionAccountStateDto } from '../models';
 
 const FEATURE_LABELS: Record<string, { label: string; icon: string; plan: 'Básico' | 'Pro' | 'Elite' }> = {
     ManualOrders: { label: 'Pedidos manuales', icon: 'file-text', plan: 'Básico' },
@@ -51,6 +51,24 @@ export class BusinessBootstrapService {
 
     readonly features = computed(() => this._me()?.features ?? []);
     readonly isLocked = computed(() => this._state()?.isLocked ?? false);
+    readonly accessLevel = computed(() => this._state()?.accessLevel ?? 'BillingOnly');
+    readonly isReadOnly = computed(() => this.accessLevel() === 'ReadOnly');
+    readonly hoursUntilNextRestriction = computed(
+        () => this._state()?.hoursUntilNextRestriction ?? null,
+    );
+    readonly nextRestrictionAt = computed(
+        () => this._state()?.nextRestrictionAt ?? null,
+    );
+    readonly hasRecoverablePreapproval = computed(
+        () => this._state()?.hasRecoverablePreapproval ?? false,
+    );
+    readonly subscriptionPeriodicity = computed<PeriodicityName>(() => {
+        switch (this._state()?.subscriptionPeriodMonths) {
+            case 3: return 'quarterly';
+            case 12: return 'annual';
+            default: return 'monthly';
+        }
+    });
     readonly effectivePlan = computed(() => this._state()?.effectivePlan ?? 'Bloqueado');
     readonly planTier = computed(() => this._state()?.planTier ?? 'Bloqueado');
     readonly subscriptionStatus = computed(

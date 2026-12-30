@@ -191,9 +191,10 @@ const PLAN_THEMES: Record<string, PlanTheme> = {
                             </div>
                             <a
                                 [routerLink]="['/admin/subscription/checkout']"
-                                [queryParams]="{ plan: recommendedPlan, periodicity: 'monthly' }"
+                                [queryParams]="checkoutQueryParams()"
                                 class="sub-alert-cta">
-                                <app-icon name="credit-card" [size]="15" /> Ir a pagar
+                                <app-icon name="credit-card" [size]="15" />
+                                {{ bootstrap.hasRecoverablePreapproval() ? 'Actualizar tarjeta' : 'Ir a pagar' }}
                             </a>
                         </div>
                     } @else if (bootstrap.subscriptionStatus() === 'Trialing' && bootstrap.daysLeft() > 0) {
@@ -217,11 +218,26 @@ const PLAN_THEMES: Record<string, PlanTheme> = {
                                 <app-icon name="alert-triangle" [size]="18" />
                             </div>
                             <div class="sub-alert-body">
-                                <p class="sub-alert-title">
-                                    Pago atrasado. Tienes {{ bootstrap.pastDueGraceDays() }} días de gracia
-                                    para actualizar el método de pago.
-                                </p>
+                                @if (bootstrap.accessLevel() === 'Full' && bootstrap.hoursUntilNextRestriction() !== null) {
+                                    <p class="sub-alert-title">
+                                        Pago pendiente. Tienes {{ bootstrap.hoursUntilNextRestriction() }} horas con acceso completo.
+                                    </p>
+                                    <p class="sub-alert-sub">Después podrás consultar tus datos, pero no hacer cambios.</p>
+                                } @else if (bootstrap.accessLevel() === 'ReadOnly' && bootstrap.hoursUntilNextRestriction() !== null) {
+                                    <p class="sub-alert-title">
+                                        Tu cuenta está en solo lectura. Se bloqueará totalmente en
+                                        {{ bootstrap.hoursUntilNextRestriction() }} horas si no se confirma el pago.
+                                    </p>
+                                } @else {
+                                    <p class="sub-alert-title">Tu cuenta está bloqueada por falta de pago.</p>
+                                }
                             </div>
+                            <a
+                                [routerLink]="['/admin/subscription/checkout']"
+                                [queryParams]="checkoutQueryParams()"
+                                class="sub-alert-cta">
+                                <app-icon name="credit-card" [size]="15" /> Actualizar tarjeta
+                            </a>
                         </div>
                     }
                 }
@@ -668,6 +684,7 @@ export class SubscriptionComponent implements OnInit {
     protected canPick(plan: PlanTierName): boolean {
         if (this.isPendingPlan(plan)) return false;
         if (this.isCurrentPlan(plan)) return false;
+        if (this.bootstrap.subscriptionStatus() === 'Canceled' && !this.bootstrap.isLocked()) return false;
         return plan !== 'Bloqueado';
     }
 
@@ -710,7 +727,7 @@ export class SubscriptionComponent implements OnInit {
         switch (status) {
             case 'Active': return 'Activa';
             case 'Trialing': return 'En prueba';
-            case 'PastDue': return 'Pago atrasado';
+            case 'PastDue': return 'Pago pendiente';
             case 'Expired': return 'Vencida';
             case 'Canceled': return 'Cancelada';
             default: return status;
@@ -729,7 +746,10 @@ export class SubscriptionComponent implements OnInit {
             return `Tu prueba Pro termina en ${days} ${days === 1 ? 'día' : 'días'}.`;
         }
         if (status === 'Active') return 'Tu suscripción está al día.';
-        if (status === 'PastDue') return 'Actualiza el método de pago para evitar el bloqueo.';
+        if (status === 'PastDue' && this.bootstrap.accessLevel() === 'ReadOnly') {
+            return 'Tu tienda está en solo lectura. Actualiza la tarjeta para restablecer los cambios.';
+        }
+        if (status === 'PastDue') return 'Actualiza la tarjeta para mantener el acceso completo.';
         if (status === 'Expired') return 'Elige un plan para reactivar la cuenta.';
         if (status === 'Canceled') return 'Tu cuenta está activa hasta fin de periodo.';
         return '';
@@ -741,8 +761,8 @@ export class SubscriptionComponent implements OnInit {
         if (status === 'Active' && this.bootstrap.currentPeriodEndsAt()) {
             return 'Renueva el';
         }
-        if (status === 'PastDue' && this.bootstrap.currentPeriodEndsAt()) {
-            return 'Fin de gracia';
+        if (status === 'PastDue' && this.bootstrap.nextRestrictionAt()) {
+            return this.bootstrap.accessLevel() === 'ReadOnly' ? 'Bloqueo total el' : 'Solo lectura desde';
         }
         if (status === 'Canceled' && this.bootstrap.currentPeriodEndsAt()) {
             return 'Se bloquea el';
@@ -754,6 +774,9 @@ export class SubscriptionComponent implements OnInit {
         const status = this.bootstrap.subscriptionStatus();
         if (status === 'Trialing' && this.bootstrap.trialEndsAt()) {
             return this.bootstrap.trialEndsAt();
+        }
+        if (status === 'PastDue' && this.bootstrap.nextRestrictionAt()) {
+            return this.bootstrap.nextRestrictionAt();
         }
         if (this.bootstrap.currentPeriodEndsAt()) {
             return this.bootstrap.currentPeriodEndsAt();
@@ -771,11 +794,39 @@ export class SubscriptionComponent implements OnInit {
 
     protected hasActiveSubscription(): boolean {
         const status = this.bootstrap.subscriptionStatus();
-        return status === 'Active' || status === 'PastDue' || status === 'Canceled';
+        return status === 'Active' ||
+            status === 'Trialing' && this.bootstrap.hasRecoverablePreapproval();
+    }
+
+    protected checkoutQueryParams(): Record<string, string> {
+        const currentPlan = this.bootstrap.planTier();
+        const plan = currentPlan === 'Bloqueado' ? this.recommendedPlan : currentPlan;
+        const queryParams: Record<string, string> = {
+            plan,
+            periodicity: this.bootstrap.subscriptionPeriodicity(),
+        };
+
+        if (this.bootstrap.hasRecoverablePreapproval()) {
+            queryParams['mode'] = 'recover';
+        }
+
+        return queryParams;
     }
 
     protected onChoose(plan: SubscriptionPlanPriceDto): void {
         if (this.actionInFlight()) return;
+        const status = this.bootstrap.subscriptionStatus();
+        if (status === 'PastDue' || status === 'Expired' || this.bootstrap.isLocked()) {
+            this.router.navigate(['/admin/subscription/checkout'], {
+                queryParams: {
+                    plan: plan.planTier,
+                    periodicity: this.periodicity(),
+                    ...(this.bootstrap.hasRecoverablePreapproval() ? { mode: 'recover' } : {}),
+                },
+            });
+            return;
+        }
+
         // Si hay suscripcion activa (preapproval vivo) y solo queremos ajustar
         // plan/periodicidad, NO pedimos nueva tarjeta: usamos updatePreapproval.
         // Si la cuenta esta bloqueada o sin preapproval, vamos al checkout.
@@ -790,14 +841,8 @@ export class SubscriptionComponent implements OnInit {
     }
 
     protected goToCheckoutWithCurrent(): void {
-        this.actionInFlight.set('checkout');
         this.router.navigate(['/admin/subscription/checkout'], {
-            queryParams: {
-                plan: this.bootstrap.planTier() === 'Bloqueado'
-                    ? this.recommendedPlan
-                    : this.bootstrap.planTier(),
-                periodicity: 'monthly',
-            },
+            queryParams: this.checkoutQueryParams(),
         });
     }
 

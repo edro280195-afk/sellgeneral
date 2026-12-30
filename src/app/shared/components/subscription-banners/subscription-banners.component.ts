@@ -39,17 +39,33 @@ import { AppIconComponent } from '../app-icon/app-icon.component';
                     </span>
                     <div class="banner-text">
                         <p class="banner-title">
-                            Pago atrasado
+                            Pago pendiente
                             <span class="banner-meta">
-                                · {{ bootstrap.pastDueGraceDays() }} días de gracia
+                                @if (bootstrap.accessLevel() === 'Full' && bootstrap.hoursUntilNextRestriction() !== null) {
+                                    · {{ bootstrap.hoursUntilNextRestriction() }} h con acceso completo
+                                } @else if (bootstrap.accessLevel() === 'ReadOnly' && bootstrap.hoursUntilNextRestriction() !== null) {
+                                    · {{ bootstrap.hoursUntilNextRestriction() }} h antes del bloqueo total
+                                } @else {
+                                    · acceso bloqueado
+                                }
                             </span>
                         </p>
-                        <p class="banner-sub">
-                            Actualiza tu método de pago antes de que se agote la gracia o
-                            tu cuenta quedará bloqueada.
-                        </p>
+                        @if (bootstrap.accessLevel() === 'Full' && bootstrap.hoursUntilNextRestriction() !== null) {
+                            <p class="banner-sub">Después tendrás acceso de solo lectura. Actualiza tu tarjeta para evitarlo.</p>
+                        } @else if (bootstrap.accessLevel() === 'ReadOnly') {
+                            <p class="banner-sub">Tu tienda está en solo lectura. Actualiza tu tarjeta para reactivar los cambios.</p>
+                        } @else {
+                            <p class="banner-sub">Tu cuenta está bloqueada. Actualiza tu tarjeta para reactivar el acceso.</p>
+                        }
                     </div>
-                    <a routerLink="/admin/subscription" class="banner-cta">Actualizar pago</a>
+                    <a
+                        routerLink="/admin/subscription/checkout"
+                        [queryParams]="{
+                            plan: bootstrap.planTier(),
+                            periodicity: bootstrap.subscriptionPeriodicity(),
+                            mode: 'recover'
+                        }"
+                        class="banner-cta">Actualizar tarjeta</a>
                 </div>
             }
 

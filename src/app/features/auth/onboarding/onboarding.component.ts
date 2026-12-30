@@ -438,6 +438,13 @@ export class OnboardingComponent {
             isLocked: trial.isLocked,
             daysLeft: trial.daysLeft,
             pastDueGraceDays: trial.pastDueGraceDays,
+            accessLevel: trial.accessLevel,
+            subscriptionPeriodMonths: trial.subscriptionPeriodMonths,
+            pastDueReadOnlyAfterHours: trial.pastDueReadOnlyAfterHours,
+            pastDueFullLockAfterHours: trial.pastDueFullLockAfterHours,
+            nextRestrictionAt: trial.nextRestrictionAt,
+            hoursUntilNextRestriction: trial.hoursUntilNextRestriction,
+            hasRecoverablePreapproval: trial.hasRecoverablePreapproval,
         });
         this.creating.set(false);
         this.currentStep.set('listo');

@@ -1,6 +1,6 @@
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { ThemeService } from '../../../../core/services/theme.service';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import confetti from 'canvas-confetti';
@@ -36,7 +36,7 @@ const INPUTS = {
 
 @Component({
     selector: 'app-subscription-checkout',
-    imports: [DatePipe, DecimalPipe, FormsModule, RouterLink, AppIconComponent],
+    imports: [DecimalPipe, FormsModule, RouterLink, AppIconComponent],
     template: `
         <div class="checkout-page min-w-0 space-y-6 pb-12">
             <header class="checkout-header">
@@ -49,10 +49,13 @@ const INPUTS = {
                     </div>
                     <div>
                         <p class="page-eyebrow">Suscripción segura</p>
-                        <h1 class="checkout-title">Activar tu plan</h1>
+                        <h1 class="checkout-title">{{ isRecovery() ? 'Actualizar tu tarjeta' : 'Activar tu plan' }}</h1>
                         <p class="checkout-sub">
-                            Se te cobra hoy. Tu tarjeta nunca se guarda con nosotros — la maneja Mercado Pago
-                            y puedes cancelar cuando quieras.
+                            @if (isRecovery()) {
+                                Mercado Pago actualizará la tarjeta de tu suscripción. Tu acceso volverá cuando confirme el cobro pendiente.
+                            } @else {
+                                Tu tarjeta la procesa Mercado Pago; Neni's App no guarda el número ni el código de seguridad. Puedes cancelar cuando quieras.
+                            }
                         </p>
                     </div>
                 </div>
@@ -74,7 +77,7 @@ const INPUTS = {
                             class="summary-select"
                             [ngModel]="periodicity()"
                             (ngModelChange)="setPeriodicity($event)"
-                            [disabled]="status() === 'submitting' || status() === 'success'">
+                            [disabled]="isRecovery() || status() === 'submitting' || status() === 'success'">
                             @for (p of periodicities; track p.key) {
                                 <option [value]="p.key">{{ p.label }}</option>
                             }
@@ -82,7 +85,7 @@ const INPUTS = {
                     </div>
 
                     <div class="summary-row">
-                        <span>Se cobra hoy</span>
+                        <span>{{ isRecovery() ? 'Cargo recurrente' : 'Primer cargo' }}</span>
                         <strong class="summary-amount">
                             &#36;{{ price() | number: '1.2-2' }} MXN
                         </strong>
@@ -112,18 +115,22 @@ const INPUTS = {
                             <div class="success-icon icon-tile icon-tile-lg mx-auto" aria-hidden="true">
                                 <app-icon name="sparkles" [size]="30" />
                             </div>
-                            <p class="success-eyebrow">Pago confirmado</p>
-                            <h2 class="success-title">¡Tu plan {{ plan() }} está activo!</h2>
+                            <p class="success-eyebrow">
+                                {{ isRecovery() ? 'Tarjeta actualizada' : 'Solicitud registrada' }}
+                            </p>
+                            <h2 class="success-title">
+                                {{ isRecovery() ? 'Mercado Pago recibió tu nueva tarjeta.' : 'Tu plan ' + plan() + ' espera la confirmación del primer cobro.' }}
+                            </h2>
                             <p class="success-sub">
-                                El primer cobro ya pasó. La próxima fecha de renovación es
-                                {{ result()?.nextPaymentDate | date: 'longDate' }}.
+                                @if (isRecovery()) {
+                                    El acceso se reactiva cuando Mercado Pago confirme el cobro pendiente.
+                                } @else {
+                                    Tu cuenta se activa cuando Mercado Pago confirme el primer cobro. Revisa su estado en Mi Plan.
+                                }
                             </p>
                             <div class="success-actions">
-                                <a routerLink="/admin" class="btn-coquette success-primary">
-                                    Entrar al panel
-                                </a>
                                 <a routerLink="/admin/subscription" class="success-secondary">
-                                    Ver mi suscripción
+                                    Ver estado de suscripción
                                 </a>
                             </div>
                         </div>
@@ -205,13 +212,16 @@ const INPUTS = {
                                     Procesando pago...
                                 } @else {
                                     <app-icon name="lock" [size]="16" />
-                                    Pagar &#36;{{ price() | number: '1.2-2' }} MXN
+                                    {{ isRecovery() ? 'Actualizar tarjeta' : 'Continuar con el pago' }}
                                 }
                             </button>
 
                             <p class="pay-foot">
-                                Al pagar aceptas la suscripción recurrente. Puedes cancelar cuando
-                                quieras — tu cuenta sigue activa hasta el fin del periodo pagado.
+                                @if (isRecovery()) {
+                                    Mercado Pago guarda la tarjeta y reanuda los intentos de cobro. Neni's App no recibe los datos de la tarjeta.
+                                } @else {
+                                    Al continuar autorizas el cargo recurrente. Puedes cancelar cuando quieras; la tarjeta la procesa Mercado Pago.
+                                }
                             </p>
                         }
                     }
@@ -292,6 +302,7 @@ export class SubscriptionCheckoutComponent implements OnInit, OnDestroy {
 
     protected plan = signal<PlanTierName>('Pro');
     protected periodicity = signal<PeriodicityKey>('monthly');
+    protected isRecovery = signal(false);
     protected pricing = signal<SubscriptionPricingDto | null>(null);
     protected pricingError = signal<string | null>(null);
     protected payerEmail = signal<string>('');
@@ -324,8 +335,11 @@ export class SubscriptionCheckoutComponent implements OnInit, OnDestroy {
 
     ngOnInit(): void {
         const params = this.route.snapshot.queryParamMap;
+        this.isRecovery.set(params.get('mode') === 'recover');
         const plan = (params.get('plan') ?? 'Pro') as PlanTierName;
-        const periodicity = (params.get('periodicity') ?? 'monthly') as PeriodicityKey;
+        const periodicity = this.isRecovery()
+            ? this.bootstrap.subscriptionPeriodicity()
+            : (params.get('periodicity') ?? 'monthly') as PeriodicityKey;
 
         if (!VALID_PLANS.includes(plan)) {
             this.toast.error('Plan no válido.');
@@ -339,7 +353,7 @@ export class SubscriptionCheckoutComponent implements OnInit, OnDestroy {
         }
 
         this.plan.set(plan);
-        this.periodicity.set(periodicity);
+        this.periodicity.set(periodicity as PeriodicityKey);
 
         this.loadPricing();
         this.mountBrick();
@@ -476,8 +490,11 @@ export class SubscriptionCheckoutComponent implements OnInit, OnDestroy {
                 this.result.set(summary);
                 this.status.set('success');
                 this.unmountBrick();
-                this.celebrate();
+                if (!this.isRecovery()) this.celebrate();
                 this.bootstrap.refresh();
+                if (this.isRecovery()) {
+                    this.toast.success('Tarjeta actualizada. Mercado Pago confirmará el cobro pendiente.');
+                }
             },
             error: err => {
                 this.status.set('ready');

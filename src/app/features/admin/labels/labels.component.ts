@@ -11,13 +11,18 @@ import { ApiService } from '../../../core/services/api.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { ThemeService } from '../../../core/services/theme.service';
 import {
+    GUIDED_PRINTER_PROFILES,
+    GuidedPrinterProfile,
     OutputRotation,
     PaperMode,
+    PrinterProfileId,
     computeSheetGrid,
     getSampleData
 } from '../../../core/services/labels/label-presets.util';
 import { ThermalProtocol } from '../../../core/services/labels/label-thermal-encoder';
 import {
+    RenderProgress,
+    StreamingBatchResult,
     UniversalLabelPrinterService,
     UniversalOutputAction
 } from '../../../core/services/labels/universal-label-printer.service';
@@ -40,6 +45,8 @@ export class LabelsComponent implements OnInit {
     readonly printer = inject(UniversalLabelPrinterService);
 
     readonly activeTab = signal<LabelsTab>('queue');
+    readonly guidedProfiles = GUIDED_PRINTER_PROFILES;
+    readonly showWizard = signal(false);
 
     // Cola de bolsas
     readonly packages = signal<AvailableLabelPackageDto[]>([]);
@@ -49,6 +56,7 @@ export class LabelsComponent implements OnInit {
     readonly statusFilter = signal<'ALL' | 'Packed' | 'Loaded'>('ALL');
     readonly copies = signal(1);
     readonly busyAction = signal<string | null>(null);
+    readonly progress = signal<RenderProgress | null>(null);
 
     // Plantillas disponibles para bolsas
     readonly orderTemplates = signal<LabelTemplateSummaryDto[]>([]);
@@ -58,7 +66,23 @@ export class LabelsComponent implements OnInit {
 
     // Vista previa de calibración
     readonly calibrationPreviewUrl = signal<string | null>(null);
-    readonly loadingCalibrationPreview = signal(false);
+
+    readonly platformLabel = computed(() =>
+        this.printer.platform === 'ios'
+            ? 'iPhone / iPad'
+            : this.printer.platform === 'android'
+              ? 'Android'
+              : 'Computadora'
+    );
+
+    readonly activeGuidedProfile = computed<GuidedPrinterProfile | null>(() => {
+        const id = this.printer.settings().printerProfileId;
+        return this.guidedProfiles.find(p => p.id === id) ?? null;
+    });
+
+    readonly recommended = computed(() =>
+        this.printer.getRecommendedAction(this.printer.settings(), this.printer.platform)
+    );
 
     readonly filteredPackages = computed(() => {
         const q = this.searchQuery().trim().toLowerCase();
@@ -66,10 +90,7 @@ export class LabelsComponent implements OnInit {
         return this.packages().filter(p => {
             if (st !== 'ALL' && p.status !== st) return false;
             if (!q) return true;
-            return (
-                p.clientName.toLowerCase().includes(q) ||
-                String(p.orderId).includes(q)
-            );
+            return p.clientName.toLowerCase().includes(q) || String(p.orderId).includes(q);
         });
     });
 
@@ -85,12 +106,16 @@ export class LabelsComponent implements OnInit {
         return list.find(t => t.id === id) ?? list[0] ?? null;
     });
 
+    readonly totalOutputLabels = computed(() =>
+        Math.max(0, this.selected().size) * Math.max(1, Number(this.copies()) || 1)
+    );
+
     readonly sheetEstimate = computed(() => {
         const tpl = this.activeTemplate();
         const widthMm = tpl?.widthMm ?? 101.6;
         const heightMm = tpl?.heightMm ?? 152.4;
         const settings = this.printer.settings();
-        const totalLabels = Math.max(1, this.selected().size) * Math.max(1, this.copies());
+        const totalLabels = Math.max(1, this.selected().size) * Math.max(1, Number(this.copies()) || 1);
 
         if (settings.paperMode === 'roll') {
             return {
@@ -149,7 +174,6 @@ export class LabelsComponent implements OnInit {
         try {
             let list = await firstValueFrom(this.api.getLabelTemplates('OrderPackage'));
             if (!list.length) {
-                // Aseguramos la plantilla inicial de la tienda para que siempre exista al menos una
                 await firstValueFrom(this.api.getOrderLabelTemplate('Shipping4x6'));
                 list = await firstValueFrom(this.api.getLabelTemplates('OrderPackage'));
             }
@@ -170,6 +194,27 @@ export class LabelsComponent implements OnInit {
             next: jobs => this.recentJobs.set(jobs),
             error: () => this.recentJobs.set([])
         });
+    }
+
+    selectGuidedProfile(profileId: PrinterProfileId): void {
+        this.printer.applyGuidedProfile(profileId);
+        // Si ya existe una plantilla compatible con el perfil elegido, la seleccionamos automáticamente
+        const templates = this.orderTemplates();
+        if (profileId === 'mini-50') {
+            const small = templates.find(t => t.widthMm <= 60 && t.heightMm <= 60);
+            if (small) this.selectedTemplateId.set(small.id);
+        } else if (profileId === 'thermal-4x6') {
+            const large = templates.find(t => t.mediaSize === 'Shipping4x6' || (t.widthMm >= 95 && t.heightMm >= 140));
+            if (large) this.selectedTemplateId.set(large.id);
+        }
+        this.showWizard.set(false);
+        this.toast.success('¡Impresora configurada para este dispositivo! ✨');
+    }
+
+    profileTipForDevice(profile: GuidedPrinterProfile): string {
+        if (this.printer.platform === 'ios') return profile.tipIos;
+        if (this.printer.platform === 'android') return profile.tipAndroid;
+        return profile.tipDesktop;
     }
 
     toggle(id: string): void {
@@ -233,6 +278,7 @@ export class LabelsComponent implements OnInit {
         const outputType = this.mapOutputEnum(action);
 
         this.busyAction.set(action);
+        this.progress.set({ current: 0, total: packageIds.length * copies, percent: 4, stage: 'Preparando lote…' });
         try {
             const job = await firstValueFrom(
                 this.api.createLabelPrintJob({
@@ -244,27 +290,14 @@ export class LabelsComponent implements OnInit {
                 })
             );
 
-            await this.dispatchRenderedJob(job, action);
+            const result = await this.printer.exportOrderJobStreaming(job, action, p => this.progress.set(p));
 
             await firstValueFrom(
-                this.api.updateLabelPrintJobStatus(job.id, {
-                    status: 'SentToSystem',
-                    output: outputType
-                })
+                this.api.updateLabelPrintJobStatus(job.id, { status: 'SentToSystem', output: outputType })
             ).catch(() => undefined);
 
             this.loadRecentJobs();
-            if (action === 'print') {
-                this.toast.success(`Listo: ${packageIds.length} ${packageIds.length === 1 ? 'bolsa enviada' : 'bolsas enviadas'} a impresión 🖨️`);
-            } else if (action === 'pdf') {
-                this.toast.success('PDF multipágina generado a medida exacta 📄');
-            } else if (action === 'share-pdf' || action === 'share-png') {
-                this.toast.success('Archivo preparado para la app de tu impresora 📲');
-            } else if (action === 'png') {
-                this.toast.success('Imágenes PNG descargadas 🖼️');
-            } else {
-                this.toast.success(`Archivo térmico .${action.toUpperCase()} listo ⚡`);
-            }
+            this.notifyDelivery(result, action);
         } catch (err: unknown) {
             const msg =
                 (err as { error?: { message?: string } })?.error?.message ||
@@ -272,6 +305,7 @@ export class LabelsComponent implements OnInit {
             this.toast.error(msg);
         } finally {
             this.busyAction.set(null);
+            this.progress.set(null);
         }
     }
 
@@ -283,6 +317,7 @@ export class LabelsComponent implements OnInit {
         const copies = Math.max(1, Math.min(100, Number(this.copies()) || 1));
 
         this.busyAction.set('ble');
+        this.progress.set({ current: 0, total: packageIds.length, percent: 5, stage: 'Conectando Bluetooth…' });
         try {
             const job = await firstValueFrom(
                 this.api.createLabelPrintJob({
@@ -293,17 +328,7 @@ export class LabelsComponent implements OnInit {
                     templateId: tpl?.id
                 })
             );
-            const { labelCanvases, design } = await this.printer.renderOrderPrintJob(job, {
-                ...this.printer.settings(),
-                colorMode: 'thermal'
-            });
-            await this.printer.sendViaWebBluetooth(
-                labelCanvases,
-                design.canvas.widthMm,
-                design.canvas.heightMm,
-                protocol,
-                copies
-            );
+            await this.printer.sendOrderJobViaWebBluetooth(job, protocol, p => this.progress.set(p));
             await firstValueFrom(
                 this.api.updateLabelPrintJobStatus(job.id, { status: 'SentToSystem', output: 'BluetoothDirect' })
             ).catch(() => undefined);
@@ -314,19 +339,22 @@ export class LabelsComponent implements OnInit {
             this.toast.error(msg);
         } finally {
             this.busyAction.set(null);
+            this.progress.set(null);
         }
     }
 
-    async reprintJob(job: LabelPrintJobDto, action: 'print' | 'pdf' | 'share-pdf'): Promise<void> {
+    async reprintJob(job: LabelPrintJobDto, action: 'print' | 'pdf' | 'share-pdf' | 'rawbt'): Promise<void> {
         if (this.busyAction()) return;
         this.busyAction.set(`reprint-${job.id}`);
+        this.progress.set({ current: 0, total: job.items.length * job.copies, percent: 5, stage: 'Reimprimiendo lote…' });
         try {
-            await this.dispatchRenderedJob(job, action);
-            this.toast.success(action === 'pdf' ? 'PDF reimpreso 📄' : 'Reimpresión preparada 🖨️');
+            const res = await this.printer.exportOrderJobStreaming(job, action, p => this.progress.set(p));
+            this.notifyDelivery(res, action);
         } catch (err) {
             this.toast.error(err instanceof Error ? err.message : 'No pudimos reimprimir este trabajo.');
         } finally {
             this.busyAction.set(null);
+            this.progress.set(null);
         }
     }
 
@@ -334,7 +362,6 @@ export class LabelsComponent implements OnInit {
         if (this.busyAction()) return;
         const tplSummary = this.activeTemplate();
         this.busyAction.set(`cal-${action}`);
-        this.loadingCalibrationPreview.set(action === 'preview');
         try {
             const full = tplSummary
                 ? await firstValueFrom(this.api.getLabelTemplateById(tplSummary.id))
@@ -351,10 +378,14 @@ export class LabelsComponent implements OnInit {
                 calibrationFrame: true
             });
 
-            // Para hojas Carta/A4 mostramos 4 etiquetas de muestra para apreciar las guías de corte
             const sampleCount = settings.paperMode === 'roll' ? 1 : Math.min(4, this.sheetEstimate().perPage);
-            const batch = Array.from({ length: sampleCount }, () => canvas);
-            const pages = this.printer.buildPrintablePages(batch, design.canvas.widthMm, design.canvas.heightMm, 1, settings);
+            const pages = this.printer.buildPrintablePages(
+                Array.from({ length: sampleCount }, () => canvas),
+                design.canvas.widthMm,
+                design.canvas.heightMm,
+                1,
+                settings
+            );
 
             if (action === 'preview') {
                 this.calibrationPreviewUrl.set(pages[0]?.canvas.toDataURL('image/png') ?? null);
@@ -363,7 +394,7 @@ export class LabelsComponent implements OnInit {
                 this.toast.success('Prueba enviada a tu impresora 🧪');
             } else if (action === 'pdf') {
                 this.printer.downloadPdf(pages, 'prueba-calibracion-etiqueta');
-                this.toast.success('PDF de calibración descargado 📄');
+                this.toast.success('PDF sin pérdida de calibración descargado 📄');
             } else {
                 await this.printer.sharePages(pages, 'prueba-calibracion-etiqueta', 'pdf');
                 this.toast.success('PDF de calibración listo para compartir 📲');
@@ -372,50 +403,45 @@ export class LabelsComponent implements OnInit {
             this.toast.error(err instanceof Error ? err.message : 'No pudimos generar la prueba de calibración.');
         } finally {
             this.busyAction.set(null);
-            this.loadingCalibrationPreview.set(false);
         }
     }
 
-    private async dispatchRenderedJob(job: LabelPrintJobDto, action: UniversalOutputAction): Promise<void> {
-        const settings = this.printer.settings();
-        const { labelCanvases, pages, design } = await this.printer.renderOrderPrintJob(job, settings);
-        const title = `Etiquetas-${job.items.length}-bolsas`;
-
-        switch (action) {
-            case 'print':
-                await this.printer.printPages(pages, title);
+    private notifyDelivery(result: StreamingBatchResult, action: UniversalOutputAction): void {
+        const countText = `${result.labelCount} ${result.labelCount === 1 ? 'etiqueta' : 'etiquetas'}`;
+        switch (result.deliveredVia) {
+            case 'zip-download':
+                this.toast.success(`Paquete .ZIP con ${result.pageCount} imágenes PNG descargado 🗜️`);
                 break;
-            case 'pdf':
-                this.printer.downloadPdf(pages, title);
+            case 'png-download':
+                this.toast.success('Imagen PNG descargada 🖼️');
                 break;
-            case 'share-pdf':
-                await this.printer.sharePages(pages, title, 'pdf');
+            case 'pdf-download':
+                this.toast.success(`PDF exacto (${countText}, ${result.pageCount} pág.) descargado 📄`);
                 break;
-            case 'share-png':
-                await this.printer.sharePages(pages, title, 'png');
+            case 'pdf-viewer':
+                this.toast.success(`PDF abierto (${result.pageCount} pág.) listo para imprimir / AirPrint 🖨️`);
                 break;
-            case 'png':
-                await this.printer.downloadPngPages(pages, title);
+            case 'rawbt':
+                this.toast.success(`${countText} enviadas directo a RawBT ⚡`);
                 break;
-            case 'tspl':
-            case 'zpl':
-            case 'escpos':
-                this.printer.downloadThermalRaw(
-                    labelCanvases,
-                    design.canvas.widthMm,
-                    design.canvas.heightMm,
-                    action,
-                    title,
-                    job.copies
-                );
+            case 'shared':
+                this.toast.success(`Listo para imprimir desde tu app (${countText}) 📲`);
+                break;
+            case 'raw-download':
+                this.toast.success(`Archivo térmico .${action.toUpperCase()} listo ⚡`);
+                break;
+            default:
+                this.toast.success(`${countText} enviadas a impresión 🖨️`);
                 break;
         }
     }
 
     private mapOutputEnum(action: UniversalOutputAction): string {
-        if (action === 'pdf') return 'PdfExport';
+        if (action === 'pdf' || action === 'png' || action === 'tspl' || action === 'zpl' || action === 'escpos') {
+            return 'PdfExport';
+        }
         if (action === 'share-pdf' || action === 'share-png') return 'Share';
-        if (action === 'tspl' || action === 'zpl' || action === 'escpos') return 'PdfExport';
+        if (action === 'rawbt') return 'BluetoothDirect';
         return 'SystemPrint';
     }
 }

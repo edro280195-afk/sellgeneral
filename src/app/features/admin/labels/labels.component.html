@@ -3,7 +3,7 @@
     <div>
       <span class="eyebrow">CENTRO UNIVERSAL DE ETIQUETAS</span>
       <h1>Imprime en cualquier impresora y tamaño <span>✦</span></h1>
-      <p>Desde iPhone, iPad, Android o computadora · Térmicas de rollo de cualquier marca o impresora normal en hoja Carta / A4.</p>
+      <p>De 1 a 100+ etiquetas sin trabarse · PDF sin pérdida en streaming para iPhone, Android y PC · Rollo térmico o Hoja Carta / A4.</p>
     </div>
 
     <div class="tab-bar" role="tablist">
@@ -21,6 +21,17 @@
       </button>
     </div>
   </header>
+
+  <!-- Banner de Asistente Guiado cuando aún no elige impresora en este dispositivo -->
+  @if (!activeGuidedProfile()) {
+    <section class="wizard-banner">
+      <div class="wb-text">
+        <strong>🪄 ¿Qué impresora usas en este dispositivo ({{ platformLabel() }})?</strong>
+        <span>Elígela una sola vez y Neni's App configurará automáticamente el formato y botón perfecto para que tus etiquetas salgan en 1 toque.</span>
+      </div>
+      <button type="button" class="btn-pri sm" (click)="showWizard.set(true)">Configurar mi impresora →</button>
+    </section>
+  }
 
   <!-- ══ PESTAÑA 1: COLA DE IMPRESIÓN DE BOLSAS ══ -->
   @if (activeTab() === 'queue') {
@@ -78,12 +89,12 @@
           <div class="empty-state">
             <div class="empty-heart">🛍️</div>
             <h3>No hay bolsas pendientes con este filtro</h3>
-            <p>Cuando empacas pedidos en el módulo de Pedidos, sus bolsas aparecen aquí listas para imprimir en lote. También puedes diseñar tus plantillas ahora mismo.</p>
+            <p>Cuando empacas pedidos en Pedidos, sus bolsas aparecen aquí listas para imprimir en lote (de 1 hasta 100 bolsas seguidas).</p>
             <button type="button" class="btn-sec" (click)="activeTab.set('studio')">🎨 Ir al diseñador de etiquetas</button>
           </div>
         }
 
-        <!-- Historial de trabajos recientes para reimpresión -->
+        <!-- Historial de trabajos recientes -->
         @if (recentJobs().length > 0) {
           <div class="history-wrap">
             <button type="button" class="history-toggle" (click)="showHistory.set(!showHistory())">
@@ -111,10 +122,15 @@
         }
       </div>
 
-      <!-- Panel derecho: Salida universal -->
+      <!-- Panel derecho: Salida universal inteligente -->
       <aside class="card print-panel">
-        <span class="eyebrow">SALIDA UNIVERSAL</span>
-        <h2>Imprime como prefieras</h2>
+        <div class="panel-top-row">
+          <div>
+            <span class="eyebrow">SALIDA PARA {{ platformLabel().toUpperCase() }}</span>
+            <h2>{{ activeGuidedProfile() ? activeGuidedProfile()!.icon + ' ' + activeGuidedProfile()!.title : 'Imprime como prefieras' }}</h2>
+          </div>
+          <button type="button" class="link-btn" (click)="showWizard.set(true)">🪄 Cambiar</button>
+        </div>
 
         <div class="count-strip">
           <strong>{{ selected().size }}</strong>
@@ -164,35 +180,65 @@
           </label>
         </div>
 
+        <!-- Barra de progreso en vivo (vital para 50-100 etiquetas) -->
+        @if (progress(); as p) {
+          <div class="progress-box" role="status" aria-live="polite">
+            <div class="progress-top">
+              <span>{{ p.stage }}</span>
+              <strong>{{ p.percent }}%</strong>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" [style.width.%]="p.percent"></div>
+            </div>
+          </div>
+        }
+
         <div class="out-actions">
-          <button type="button" class="btn-pri full" [disabled]="!selected().size || !!busyAction()" (click)="executeOutput('print')">
-            {{ busyAction() === 'print' ? 'Preparando impresión…' : '🖨️ Imprimir ahora' }}
+          <!-- Botón principal inteligente adaptado al dispositivo e impresora -->
+          <button type="button" class="btn-pri full" [disabled]="!selected().size || !!busyAction()" (click)="executeOutput(recommended().action)">
+            {{ busyAction() ? 'Generando etiquetas…' : recommended().label }}
           </button>
+          <p class="rec-hint">{{ recommended().hint }}</p>
 
           <div class="out-grid">
+            @if (recommended().action !== 'print') {
+              <button type="button" class="btn-sec" [disabled]="!selected().size || !!busyAction()" (click)="executeOutput('print')">
+                🖨️ Imprimir sistema
+              </button>
+            }
             <button type="button" class="btn-sec" [disabled]="!selected().size || !!busyAction()" (click)="executeOutput('pdf')">
-              {{ busyAction() === 'pdf' ? 'Generando…' : '📄 Descargar PDF' }}
+              📄 Descargar PDF
             </button>
-            <button type="button" class="btn-sec" [disabled]="!selected().size || !!busyAction()" (click)="executeOutput('share-pdf')">
-              {{ busyAction() === 'share-pdf' ? 'Abriendo…' : '📲 App impresora' }}
+            @if (recommended().action !== 'share-pdf') {
+              <button type="button" class="btn-sec" [disabled]="!selected().size || !!busyAction()" (click)="executeOutput('share-pdf')">
+                📲 App impresora
+              </button>
+            }
+            <button type="button" class="btn-ghost" [disabled]="!selected().size || !!busyAction()" (click)="executeOutput('png')">
+              {{ totalOutputLabels() > 1 ? '🗜️ Bajar ZIP (PNG)' : '🖼️ Bajar PNG' }}
             </button>
             <button type="button" class="btn-ghost" [disabled]="!selected().size || !!busyAction()" (click)="executeOutput('share-png')">
               📲 Enviar PNG
             </button>
-            <button type="button" class="btn-ghost" [disabled]="!selected().size || !!busyAction()" (click)="executeOutput('png')">
-              🖼️ Bajar PNG
-            </button>
+            @if (printer.platform === 'android' && recommended().action !== 'rawbt') {
+              <button type="button" class="btn-ghost" [disabled]="!selected().size || !!busyAction()" (click)="executeOutput('rawbt')">
+                ⚡ RawBT (1 toque)
+              </button>
+            }
           </div>
 
           <details class="adv-box">
-            <summary>⚡ Impresión térmica avanzada (Bluetooth / TSPL / ZPL)</summary>
+            <summary>⚡ Impresión térmica avanzada (RawBT / Bluetooth / TSPL / ZPL)</summary>
             <div class="adv-content">
+              <button type="button" class="btn-sec full sm" [disabled]="!selected().size || !!busyAction()" (click)="executeOutput('rawbt')">
+                ⚡ Enviar directo a RawBT (Android Bluetooth / USB / WiFi)
+              </button>
               @if (supportsWebBluetooth) {
                 <button type="button" class="btn-sec full sm" [disabled]="!selected().size || !!busyAction()" (click)="sendQueueViaWebBluetooth('tspl')">
-                  📡 Enviar por Bluetooth (TSPL · 4×6 / 80mm / Rollo / Munbyn / AIYIN)
+                  📡 Web Bluetooth directo (TSPL · 4×6 / 80mm / Rollo / Munbyn / AIYIN)
                 </button>
                 <button type="button" class="btn-ghost full sm" [disabled]="!selected().size || !!busyAction()" (click)="sendQueueViaWebBluetooth('escpos')">
-                  📡 Enviar por Bluetooth (ESC/POS · Térmicas 58mm / 80mm)
+                  📡 Web Bluetooth directo (ESC/POS · Térmicas 58 / 80 mm)
                 </button>
               }
               <div class="raw-row">
@@ -200,14 +246,10 @@
                 <button type="button" class="mini-act" [disabled]="!selected().size || !!busyAction()" (click)="executeOutput('zpl')">📥 .ZPL (Zebra)</button>
                 <button type="button" class="mini-act" [disabled]="!selected().size || !!busyAction()" (click)="executeOutput('escpos')">📥 ESC/POS</button>
               </div>
-              <p class="tiny-note">Ideal para Zebra, Rollo, TSC, RawBT en Android o envío directo sin drivers.</p>
+              <p class="tiny-note">El PDF térmico usa compresión 1-bit sin pérdida: 100 etiquetas pesan ~1.5 MB con QR y barras perfectamente nítidos.</p>
             </div>
           </details>
         </div>
-
-        <p class="print-note">
-          💡 En iPhone/Android con <strong>NIIMBOT, Phomemo, Print Master, Labelife, Munbyn o FlashLabel</strong>, toca <strong>📲 App impresora</strong> o <strong>Enviar PNG</strong> y elige tu app de impresora.
-        </p>
       </aside>
     </section>
   }
@@ -221,9 +263,14 @@
   @if (activeTab() === 'printer') {
     <section class="cal-grid">
       <div class="card cal-card">
-        <span class="eyebrow">CONFIGURACIÓN DE ESTE DISPOSITIVO</span>
-        <h2>Ajusta a tu impresora exacta ⚙️</h2>
-        <p class="sub">Esta configuración se guarda en este celular o computadora para que cada dispositivo recuerde qué impresora usa.</p>
+        <div class="panel-top-row">
+          <div>
+            <span class="eyebrow">CONFIGURACIÓN DE ESTE DISPOSITIVO ({{ platformLabel().toUpperCase() }})</span>
+            <h2>Ajusta a tu impresora exacta ⚙️</h2>
+          </div>
+          <button type="button" class="btn-pri sm" (click)="showWizard.set(true)">🪄 Asistente guiado</button>
+        </div>
+        <p class="sub">Se guarda en este celular o computadora para que cada equipo recuerde su propia impresora.</p>
 
         <div class="cal-section">
           <h3>1. Tipo de papel</h3>
@@ -266,7 +313,7 @@
             <div class="fld">
               <span>Modo de tinta</span>
               <div class="seg-2">
-                <button type="button" [class.on]="printer.settings().colorMode === 'thermal'" (click)="setColorMode('thermal')">🖤 Térmico B/N</button>
+                <button type="button" [class.on]="printer.settings().colorMode === 'thermal'" (click)="setColorMode('thermal')">🖤 Térmico 1-bit</button>
                 <button type="button" [class.on]="printer.settings().colorMode === 'color'" (click)="setColorMode('color')">🎨 Color / Tinta</button>
               </div>
             </div>
@@ -283,12 +330,12 @@
         <div class="cal-section">
           <h3>3. Calibración fina (si sale corrida o volteada)</h3>
           <div class="two-col">
-            <label class="fld"><span>Mover izquierda / derecha (mm): {{ printer.settings().offsetXMm }} mm</span>
+            <label class="fld"><span>Izquierda / derecha: {{ printer.settings().offsetXMm }} mm</span>
               <input type="range" min="-10" max="10" step="0.5"
                      [ngModel]="printer.settings().offsetXMm"
                      (ngModelChange)="printer.updateSettings({ offsetXMm: +$event })" />
             </label>
-            <label class="fld"><span>Mover arriba / abajo (mm): {{ printer.settings().offsetYMm }} mm</span>
+            <label class="fld"><span>Arriba / abajo: {{ printer.settings().offsetYMm }} mm</span>
               <input type="range" min="-10" max="10" step="0.5"
                      [ngModel]="printer.settings().offsetYMm"
                      (ngModelChange)="printer.updateSettings({ offsetYMm: +$event })" />
@@ -305,12 +352,12 @@
           </div>
 
           <div class="two-col">
-            <label class="fld"><span>Densidad térmica (TSPL: 1–15)</span>
+            <label class="fld"><span>Densidad térmica (1–15)</span>
               <input type="number" min="1" max="15"
                      [ngModel]="printer.settings().thermalDensity"
                      (ngModelChange)="printer.updateSettings({ thermalDensity: +$event })" />
             </label>
-            <label class="fld"><span>Separación de rollo / Gap (mm)</span>
+            <label class="fld"><span>Gap de rollo (mm)</span>
               <input type="number" min="0" max="10" step="0.5"
                      [ngModel]="printer.settings().thermalGapMm"
                      (ngModelChange)="printer.updateSettings({ thermalGapMm: +$event })" />
@@ -326,7 +373,7 @@
 
           @if (calibrationPreviewUrl(); as imgUrl) {
             <div class="cal-preview">
-              <p class="eyebrow">VISTA PREVIA DE SALIDA ({{ printer.settings().paperMode === 'roll' ? 'ROLLO' : printer.settings().paperMode.toUpperCase() }})</p>
+              <p class="eyebrow">VISTA PREVIA ({{ printer.settings().paperMode === 'roll' ? 'ROLLO' : printer.settings().paperMode.toUpperCase() }})</p>
               <img [src]="imgUrl" alt="Vista previa de calibración" />
             </div>
           }
@@ -334,28 +381,57 @@
       </div>
 
       <aside class="card guide-card">
-        <span class="eyebrow">GUÍA UNIVERSAL SIN ATADURAS</span>
-        <h2>Funciona con cualquier impresora 🖨️</h2>
+        <span class="eyebrow">GUÍA UNIVERSAL PARA 1 A 100+ ETIQUETAS</span>
+        <h2>Imprime desde donde quieras 🖨️</h2>
         <div class="guide-list">
           <article class="guide-item">
-            <h4>📱 iPhone / iPad (Safari o PWA)</h4>
-            <p><strong>Impresoras WiFi / AirPrint:</strong> Toca <em>Imprimir ahora</em> y elige tu impresora.<br>
-            <strong>NIIMBOT, Phomemo, Munbyn, Labelife, Jadens, Nelko:</strong> Toca <em>📲 App impresora</em> (PDF) o <em>Enviar PNG</em> y compártelo directo a la app de tu impresora.</p>
+            <h4>📱 iPhone / iPad (1, 50 o 100 etiquetas)</h4>
+            <p>Usamos <strong>1 solo PDF 1-bit sin pérdida</strong> (100 etiquetas pesan solo ~1.5 MB). Toca <em>Abrir en tu app</em> y elige <strong>Labelife, FlashLabel, Munbyn, Phomemo, Print Master, NIIMBOT o AirPrint</strong>: todas salen corridas sin trabar Safari.</p>
           </article>
           <article class="guide-item">
-            <h4>🤖 Teléfonos y tablets Android</h4>
-            <p>Usa <em>Imprimir ahora</em> (Android Print / Mopria), <em>📲 App impresora</em> para enviar a NIIMBOT, Print Master, Labelife o RawBT, o conecta térmicas genéricas con <em>📡 Bluetooth directo</em> desde Chrome.</p>
+            <h4>🤖 Android (con app o RawBT 1-toque)</h4>
+            <p>Comparte el PDF a tu app de impresora, usa <strong>⚡ RawBT</strong> para mandar directo a cualquier térmica Bluetooth barata de 58/80/100mm en 1 toque, o usa <strong>Web Bluetooth</strong> desde Chrome.</p>
           </article>
           <article class="guide-item">
-            <h4>💻 Computadora Windows / Mac</h4>
-            <p>Para térmicas USB/WiFi (Rollo, Munbyn, Zebra, Brother, 58/80mm) selecciona <strong>Rollo</strong>, escala 100% y sin márgenes. Para impresoras HP, Epson, Canon o láser en casa elige <strong>Hoja Carta o A4</strong> con líneas de corte automáticas.</p>
+            <h4>💻 Windows / Mac</h4>
+            <p>Conecta cualquier térmica USB/WiFi/BT (escala 100%, sin márgenes) o imprime en tu impresora normal de casa en <strong>Hoja Carta / A4</strong> con líneas punteadas de corte.</p>
           </article>
           <article class="guide-item">
-            <h4>📐 ¿Qué tamaño de etiqueta uso?</h4>
-            <p>En <strong>Diseñar plantillas → Nueva plantilla</strong> puedes elegir entre 10 tamaños estándar (4×6", 100×100, 100×75, 100×50, 80×50, 70×40, 50×50, 50×30, 40×30, 40×20 mm) o escribir <strong>cualquier medida en milímetros</strong>.</p>
+            <h4>🗜️ ¿Tu app solo acepta imágenes PNG?</h4>
+            <p>Al tocar <strong>Bajar ZIP (PNG)</strong> te entregamos 1 solo archivo <code>.zip</code> con todas las etiquetas numeradas (<code>001</code> a <code>100</code>) sin que el navegador bloquee las descargas.</p>
           </article>
         </div>
       </aside>
     </section>
+  }
+
+  <!-- ══ MODAL ASISTENTE GUIADO "¿CUÁL ES TU IMPRESORA?" ══ -->
+  @if (showWizard()) {
+    <div class="wiz-mask" (click)="showWizard.set(false)" role="dialog" aria-modal="true" aria-labelledby="wiz-title">
+      <div class="wiz-card" (click)="$event.stopPropagation()">
+        <header class="wiz-head">
+          <div>
+            <span class="eyebrow">ASISTENTE RÁPIDO · {{ platformLabel().toUpperCase() }}</span>
+            <h3 id="wiz-title">¿Cuál impresora usas aquí? 🖨️</h3>
+          </div>
+          <button type="button" class="wiz-close" (click)="showWizard.set(false)" aria-label="Cerrar">✕</button>
+        </header>
+
+        <div class="wiz-grid">
+          @for (p of guidedProfiles; track p.id) {
+            <button type="button" class="wiz-option"
+                    [class.active]="printer.settings().printerProfileId === p.id"
+                    (click)="selectGuidedProfile(p.id)">
+              <span class="wiz-ico">{{ p.icon }}</span>
+              <div class="wiz-info">
+                <strong>{{ p.title }}</strong>
+                <small class="wiz-brands">{{ p.brands }}</small>
+                <span class="wiz-tip">💡 {{ profileTipForDevice(p) }}</span>
+              </div>
+            </button>
+          }
+        </div>
+      </div>
+    </div>
   }
 </div>

@@ -25,7 +25,8 @@ import {
     computeSheetGrid
 } from '../../../core/services/labels/label-presets.util';
 import {
-    PrintablePage,
+    RenderProgress,
+    StreamingBatchResult,
     UniversalLabelPrinterService,
     UniversalOutputAction
 } from '../../../core/services/labels/universal-label-printer.service';
@@ -40,7 +41,7 @@ import {
             <div class="up-card" (click)="$event.stopPropagation()">
                 <header class="up-head">
                     <div>
-                        <span class="up-kicker">IMPRESIÓN UNIVERSAL</span>
+                        <span class="up-kicker">IMPRESIÓN UNIVERSAL · {{ platformLabel() }}</span>
                         <h3 id="up-title">{{ title() }}</h3>
                     </div>
                     <button type="button" class="up-close" (click)="closed.emit()" aria-label="Cerrar">✕</button>
@@ -99,23 +100,32 @@ import {
                     </div>
                 </div>
 
+                @if (progress(); as p) {
+                    <div class="up-progress" role="status">
+                        <div class="up-prog-top"><span>{{ p.stage }}</span><strong>{{ p.percent }}%</strong></div>
+                        <div class="up-prog-track"><div class="up-prog-fill" [style.width.%]="p.percent"></div></div>
+                    </div>
+                }
+
                 <footer class="up-foot">
-                    <button type="button" class="up-btn pri full" [disabled]="!!busyAction() || loadingTemplates()" (click)="runAction('print')">
-                        {{ busyAction() === 'print' ? 'Preparando impresión…' : '🖨️ Imprimir ahora' }}
+                    <button type="button" class="up-btn pri full" [disabled]="!!busyAction() || loadingTemplates()" (click)="runAction(recommended().action)">
+                        {{ busyAction() ? 'Preparando etiquetas…' : recommended().label }}
                     </button>
+                    <p class="up-hint">{{ recommended().hint }}</p>
                     <div class="up-foot-grid">
-                        <button type="button" class="up-btn sec" [disabled]="!!busyAction() || loadingTemplates()" (click)="runAction('pdf')">
-                            {{ busyAction() === 'pdf' ? 'Creando PDF…' : '📄 Descargar PDF' }}
-                        </button>
-                        <button type="button" class="up-btn sec" [disabled]="!!busyAction() || loadingTemplates()" (click)="runAction('share-pdf')">
-                            📲 App impresora
-                        </button>
-                        <button type="button" class="up-btn ghost" [disabled]="!!busyAction() || loadingTemplates()" (click)="runAction('share-png')">
-                            📲 Enviar PNG
-                        </button>
+                        @if (recommended().action !== 'print') {
+                            <button type="button" class="up-btn sec" [disabled]="!!busyAction() || loadingTemplates()" (click)="runAction('print')">🖨️ Imprimir</button>
+                        }
+                        <button type="button" class="up-btn sec" [disabled]="!!busyAction() || loadingTemplates()" (click)="runAction('pdf')">📄 PDF exacto</button>
+                        @if (recommended().action !== 'share-pdf') {
+                            <button type="button" class="up-btn sec" [disabled]="!!busyAction() || loadingTemplates()" (click)="runAction('share-pdf')">📲 App impresora</button>
+                        }
                         <button type="button" class="up-btn ghost" [disabled]="!!busyAction() || loadingTemplates()" (click)="runAction('png')">
-                            🖼️ Bajar PNG
+                            {{ totalLabels() > 1 ? '🗜️ ZIP (PNG)' : '🖼️ PNG' }}
                         </button>
+                        @if (printer.platform === 'android' && recommended().action !== 'rawbt') {
+                            <button type="button" class="up-btn ghost" [disabled]="!!busyAction() || loadingTemplates()" (click)="runAction('rawbt')">⚡ RawBT</button>
+                        }
                     </div>
                 </footer>
             </div>
@@ -141,11 +151,17 @@ import {
         .up-seg3 button.on, .up-seg2 button.on { background: #ff0072; border-color: #ff0072; color: #fff; }
         .up-two { display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 8px; }
         .up-meta { margin: 0; padding: 8px 10px; border-radius: 10px; background: #fff6fa; border: 1px dashed #efb8d4; font-size: 12px; color: #7a395a; font-weight: 700; }
-        .up-preview { min-height: 210px; padding: 12px; border-radius: 16px; background: #f8edf3; border: 1px solid #efd0e0; display: grid; place-items: center; }
-        .up-preview img { max-width: 100%; max-height: 290px; object-fit: contain; border-radius: 6px; background: #fff; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.14); }
+        .up-preview { min-height: 200px; padding: 12px; border-radius: 16px; background: #f8edf3; border: 1px solid #efd0e0; display: grid; place-items: center; }
+        .up-preview img { max-width: 100%; max-height: 270px; object-fit: contain; border-radius: 6px; background: #fff; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.14); }
         .up-loading { font-size: 12px; color: #8c5c75; text-align: center; }
-        .up-foot { padding: 14px 18px calc(14px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid #f4dae8; background: #fff; display: grid; gap: 8px; }
-        .up-foot-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+        .up-progress { padding: 8px 18px; background: #fff0f7; border-top: 1px solid #f7cde0; display: grid; gap: 5px; }
+        .up-prog-top { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; color: #8c1950; }
+        .up-prog-track { height: 7px; border-radius: 999px; background: #f7d2e5; overflow: hidden; }
+        .up-prog-fill { height: 100%; border-radius: 999px; background: #ff0072; transition: width 0.15s; }
+        .up-foot { padding: 12px 18px calc(14px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid #f4dae8; background: #fff; display: grid; gap: 7px; }
+        .up-hint { margin: 0; font-size: 11px; color: #7e526b; text-align: center; }
+        .up-foot-grid { display: flex; flex-wrap: wrap; gap: 7px; }
+        .up-foot-grid .up-btn { flex: 1 1 115px; }
         .up-btn { min-height: 42px; padding: 8px 10px; border-radius: 12px; border: 0; font-weight: 800; font-size: 12px; cursor: pointer; touch-action: manipulation; }
         .up-btn:disabled { opacity: 0.5; cursor: not-allowed; }
         .up-btn.pri { background: linear-gradient(135deg, #ff0072, #cc005c); color: #fff; font-size: 14px; }
@@ -154,7 +170,6 @@ import {
         .full { width: 100%; }
         @media (max-width: 640px) {
             .up-body { grid-template-columns: 1fr; }
-            .up-foot-grid { grid-template-columns: repeat(2, 1fr); }
         }
     `]
 })
@@ -176,20 +191,33 @@ export class UniversalPrintModalComponent implements OnInit {
     readonly previewUrl = signal<string | null>(null);
     readonly copies = signal(1);
     readonly busyAction = signal<string | null>(null);
+    readonly progress = signal<RenderProgress | null>(null);
 
     private cachedOrderJob: LabelPrintJobDto | null = null;
     private cachedInventoryJob: InventoryLabelPrintDto | null = null;
+
+    readonly platformLabel = computed(() =>
+        this.printer.platform === 'ios' ? 'IPHONE / IPAD' : this.printer.platform === 'android' ? 'ANDROID' : 'COMPUTADORA'
+    );
+
+    readonly recommended = computed(() =>
+        this.printer.getRecommendedAction(this.printer.settings(), this.printer.platform)
+    );
 
     readonly activeTemplate = computed(
         () => this.templates().find(t => t.id === this.selectedTemplateId()) ?? this.templates()[0] ?? null
     );
 
+    readonly totalLabels = computed(() => {
+        const count = this.kind() === 'OrderPackage' ? Math.max(1, this.packageIds().length) : 1;
+        return count * Math.max(1, Number(this.copies()) || 1);
+    });
+
     readonly layoutSummary = computed(() => {
         const tpl = this.activeTemplate();
         const w = tpl?.widthMm ?? (this.kind() === 'OrderPackage' ? 101.6 : 50);
         const h = tpl?.heightMm ?? (this.kind() === 'OrderPackage' ? 152.4 : 50);
-        const itemsCount = this.kind() === 'OrderPackage' ? Math.max(1, this.packageIds().length) : 1;
-        const total = itemsCount * Math.max(1, this.copies());
+        const total = this.totalLabels();
         const s = this.printer.settings();
         if (s.paperMode === 'roll') {
             return `${total} ${total === 1 ? 'etiqueta' : 'etiquetas'} · Rollo ${w} × ${h} mm`;
@@ -245,8 +273,40 @@ export class UniversalPrintModalComponent implements OnInit {
     private async refreshPreview(): Promise<void> {
         this.loadingPreview.set(true);
         try {
-            const pages = await this.buildPages(false);
-            this.previewUrl.set(pages[0]?.canvas.toDataURL('image/png') ?? null);
+            const tpl = this.activeTemplate();
+            const settings = this.printer.settings();
+            if (this.kind() === 'OrderPackage') {
+                const ids = this.packageIds();
+                if (!ids.length) return;
+                const job = await firstValueFrom(
+                    this.api.createLabelPrintJob({
+                        packageIds: [ids[0]],
+                        mediaSize: tpl?.mediaSize ?? 'Shipping4x6',
+                        copies: 1,
+                        output: 'SystemPrint',
+                        templateId: tpl?.id
+                    })
+                );
+                this.cachedOrderJob = job;
+                const res = await this.printer.renderOrderPrintJob(job, settings);
+                this.previewUrl.set(res.pages[0]?.canvas.toDataURL('image/png') ?? null);
+            } else {
+                const targetId = this.inventoryTargetId();
+                if (!targetId) return;
+                const print = await firstValueFrom(
+                    this.api.createInventoryLabelPrint({
+                        kind: this.kind(),
+                        targetId,
+                        mediaSize: tpl?.mediaSize ?? 'Square50x50',
+                        copies: 1,
+                        output: 'SystemPrint',
+                        templateId: tpl?.id
+                    })
+                );
+                this.cachedInventoryJob = print;
+                const res = await this.printer.renderInventoryPrintJob(print, settings);
+                this.previewUrl.set(res.pages[0]?.canvas.toDataURL('image/png') ?? null);
+            }
         } catch {
             this.previewUrl.set(null);
         } finally {
@@ -276,25 +336,66 @@ export class UniversalPrintModalComponent implements OnInit {
 
     async runAction(action: UniversalOutputAction): Promise<void> {
         if (this.busyAction()) return;
+        const tpl = this.activeTemplate();
+        const copies = Math.max(1, Math.min(100, Number(this.copies()) || 1));
+        const output =
+            action === 'pdf' || action === 'png'
+                ? 'PdfExport'
+                : action === 'share-pdf' || action === 'share-png'
+                  ? 'Share'
+                  : action === 'rawbt'
+                    ? 'BluetoothDirect'
+                    : 'SystemPrint';
+
         this.busyAction.set(action);
+        this.progress.set({ current: 0, total: this.totalLabels(), percent: 5, stage: 'Preparando etiquetas…' });
         try {
-            const pages = await this.buildPages(true, action);
-            const filename = this.title();
-            if (action === 'print') {
-                await this.printer.printPages(pages, filename);
+            let res: StreamingBatchResult;
+            if (this.kind() === 'OrderPackage') {
+                const ids = this.packageIds();
+                if (!ids.length) throw new Error('No hay bolsas seleccionadas.');
+                const job = await firstValueFrom(
+                    this.api.createLabelPrintJob({
+                        packageIds: ids,
+                        mediaSize: tpl?.mediaSize ?? 'Shipping4x6',
+                        copies,
+                        output,
+                        templateId: tpl?.id
+                    })
+                );
+                res = await this.printer.exportOrderJobStreaming(job, action, p => this.progress.set(p));
+                await firstValueFrom(
+                    this.api.updateLabelPrintJobStatus(job.id, { status: 'SentToSystem', output })
+                ).catch(() => undefined);
+            } else {
+                const targetId = this.inventoryTargetId();
+                if (!targetId) throw new Error('No encontramos el registro de bodega.');
+                const print = await firstValueFrom(
+                    this.api.createInventoryLabelPrint({
+                        kind: this.kind(),
+                        targetId,
+                        mediaSize: tpl?.mediaSize ?? 'Square50x50',
+                        copies,
+                        output,
+                        templateId: tpl?.id
+                    })
+                );
+                res = await this.printer.exportInventoryPrintStreaming(print, this.title(), action, p => this.progress.set(p));
+                await firstValueFrom(
+                    this.api.updateInventoryLabelPrintStatus(print.id, 'SentToSystem', undefined, output)
+                ).catch(() => undefined);
+            }
+
+            if (res.deliveredVia === 'zip-download') {
+                this.toast.success(`Paquete .ZIP con ${res.pageCount} PNGs descargado 🗜️`);
+            } else if (res.deliveredVia === 'rawbt') {
+                this.toast.success('Etiquetas enviadas directo a RawBT ⚡');
+            } else if (res.deliveredVia === 'pdf-download') {
+                this.toast.success(`PDF exacto (${res.pageCount} pág.) descargado 📄`);
+            } else if (res.deliveredVia === 'shared') {
+                this.toast.success('Listo para abrir en la app de tu impresora 📲');
+            } else {
                 this.toast.success('Enviado a impresión 🖨️');
-            } else if (action === 'pdf') {
-                this.printer.downloadPdf(pages, filename);
-                this.toast.success('PDF descargado a medida exacta 📄');
-            } else if (action === 'share-pdf') {
-                await this.printer.sharePages(pages, filename, 'pdf');
-                this.toast.success('PDF listo para la app de tu impresora 📲');
-            } else if (action === 'share-png') {
-                await this.printer.sharePages(pages, filename, 'png');
-                this.toast.success('Imagen lista para compartir 📲');
-            } else if (action === 'png') {
-                await this.printer.downloadPngPages(pages, filename);
-                this.toast.success('Imagen PNG descargada 🖼️');
             }
         } catch (err: unknown) {
             const msg =
@@ -303,64 +404,7 @@ export class UniversalPrintModalComponent implements OnInit {
             this.toast.error(msg);
         } finally {
             this.busyAction.set(null);
+            this.progress.set(null);
         }
-    }
-
-    private async buildPages(commitStatus: boolean, action: UniversalOutputAction = 'print'): Promise<PrintablePage[]> {
-        const tpl = this.activeTemplate();
-        const copies = Math.max(1, Math.min(100, Number(this.copies()) || 1));
-        const output = action === 'pdf' ? 'PdfExport' : action === 'share-pdf' || action === 'share-png' ? 'Share' : 'SystemPrint';
-        const settings = this.printer.settings();
-
-        if (this.kind() === 'OrderPackage') {
-            const ids = this.packageIds();
-            if (!ids.length) throw new Error('No hay bolsas seleccionadas.');
-            const job =
-                !commitStatus && this.cachedOrderJob
-                    ? this.cachedOrderJob
-                    : await firstValueFrom(
-                          this.api.createLabelPrintJob({
-                              packageIds: ids,
-                              mediaSize: tpl?.mediaSize ?? 'Shipping4x6',
-                              copies,
-                              output,
-                              templateId: tpl?.id
-                          })
-                      );
-            this.cachedOrderJob = job;
-            const rendered = await this.printer.renderOrderPrintJob(job, settings);
-            if (commitStatus) {
-                await firstValueFrom(
-                    this.api.updateLabelPrintJobStatus(job.id, { status: 'SentToSystem', output })
-                ).catch(() => undefined);
-                this.cachedOrderJob = null;
-            }
-            return rendered.pages;
-        }
-
-        const targetId = this.inventoryTargetId();
-        if (!targetId) throw new Error('No encontramos el registro de bodega.');
-        const print =
-            !commitStatus && this.cachedInventoryJob
-                ? this.cachedInventoryJob
-                : await firstValueFrom(
-                      this.api.createInventoryLabelPrint({
-                          kind: this.kind(),
-                          targetId,
-                          mediaSize: tpl?.mediaSize ?? 'Square50x50',
-                          copies,
-                          output,
-                          templateId: tpl?.id
-                      })
-                  );
-        this.cachedInventoryJob = print;
-        const rendered = await this.printer.renderInventoryPrintJob(print, settings);
-        if (commitStatus) {
-            await firstValueFrom(
-                this.api.updateInventoryLabelPrintStatus(print.id, 'SentToSystem', undefined, output)
-            ).catch(() => undefined);
-            this.cachedInventoryJob = null;
-        }
-        return rendered.pages;
     }
 }

@@ -14,24 +14,43 @@ import {
 } from '../../models';
 import {
     DEFAULT_PRINTER_SETTINGS,
+    DevicePlatform,
+    GUIDED_PRINTER_PROFILES,
     PrinterCalibrationSettings,
+    PrinterProfileId,
     computeSheetGrid
 } from './label-presets.util';
-import { PdfPageInput, buildMultiPagePdfBlob } from './label-pdf-builder';
+import { PdfPageInput, StreamingPdfBuilder, buildMultiPagePdfBlob } from './label-pdf-builder';
+import { StreamingZipBuilder } from './label-zip-builder';
 import { ThermalProtocol, encodeThermalJob } from './label-thermal-encoder';
 
 const SETTINGS_STORAGE_KEY = 'nenis_universal_label_printer_v1';
+const MAX_RAWBT_URI_BYTES = 1_100_000; // ~1.1 MB límite seguro para URI scheme rawbt:base64
 
-export type UniversalOutputAction = 'print' | 'pdf' | 'share-pdf' | 'share-png' | 'png' | 'tspl' | 'zpl' | 'escpos';
+export type UniversalOutputAction =
+    | 'print'
+    | 'pdf'
+    | 'share-pdf'
+    | 'share-png'
+    | 'png'
+    | 'rawbt'
+    | 'tspl'
+    | 'zpl'
+    | 'escpos';
+
+export interface RenderProgress {
+    current: number;
+    total: number;
+    percent: number;
+    stage: string;
+}
 
 export interface RenderLabelOptions {
     data: Readonly<Record<string, string>>;
     assetUrls?: ReadonlyMap<string, string>;
     dpi?: 203 | 300;
     colorMode?: 'thermal' | 'color';
-    /** Sobrescribe escala sobre 203/300 DPI (ej. 1 para térmico nativo, 1.25 para vista previa). */
     scale?: number;
-    /** Dibuja marcas de prueba de margen en hoja de calibración. */
     calibrationFrame?: boolean;
 }
 
@@ -41,14 +60,33 @@ export interface PrintablePage {
     heightMm: number;
 }
 
+export interface RecommendedActionSpec {
+    action: UniversalOutputAction;
+    label: string;
+    hint: string;
+}
+
+export interface StreamingBatchItem {
+    data: Readonly<Record<string, string>>;
+    filenameHint: string;
+}
+
+export interface StreamingBatchResult {
+    deliveredVia: 'print' | 'pdf-viewer' | 'pdf-download' | 'shared' | 'png-download' | 'zip-download' | 'rawbt' | 'raw-download';
+    pageCount: number;
+    labelCount: number;
+}
+
 /**
  * Motor universal de renderizado e impresión para Neni's App.
- * Funciona en iPhone/iPad (Safari/PWA/AirPrint), Android (Chrome/PWA/apps térmicas)
- * y Windows/Mac (USB/WiFi/Bluetooth/hoja Carta o A4).
+ * Diseñado para manejar de 1 a 100+ etiquetas sin saturar la memoria de iPhone/Android:
+ * reutiliza un único canvas en streaming, codifica PDF térmico en 1-bit sin pérdida (FlateDecode),
+ * empaqueta PNGs múltiples en un solo `.ZIP` y soporta AirPrint, apps térmicas, RawBT y PC.
  */
 @Injectable({ providedIn: 'root' })
 export class UniversalLabelPrinterService {
     readonly settings = signal<PrinterCalibrationSettings>(this.loadSettings());
+    readonly platform: DevicePlatform = this.detectPlatform();
 
     updateSettings(patch: Partial<PrinterCalibrationSettings>): void {
         this.settings.update(current => {
@@ -67,9 +105,75 @@ export class UniversalLabelPrinterService {
         });
     }
 
+    applyGuidedProfile(profileId: PrinterProfileId): void {
+        const profile = GUIDED_PRINTER_PROFILES.find(p => p.id === profileId);
+        if (!profile) return;
+        this.updateSettings({
+            printerProfileId: profile.id,
+            paperMode: profile.recommendedPaperMode,
+            colorMode: profile.recommendedColorMode,
+            dpi: 203,
+            showCutGuides: profile.recommendedPaperMode !== 'roll',
+            autoRotateOnSheet: true
+        });
+    }
+
     resetSettings(): void {
         this.settings.set({ ...DEFAULT_PRINTER_SETTINGS });
         this.saveSettings(DEFAULT_PRINTER_SETTINGS);
+    }
+
+    /** Devuelve la acción principal óptima según el dispositivo (iOS/Android/PC) y el tipo de impresora elegido. */
+    getRecommendedAction(
+        settings: PrinterCalibrationSettings = this.settings(),
+        platform: DevicePlatform = this.platform
+    ): RecommendedActionSpec {
+        if (platform === 'ios') {
+            if (settings.paperMode !== 'roll') {
+                return {
+                    action: 'print',
+                    label: `🖨️ Imprimir en hoja ${settings.paperMode === 'letter' ? 'Carta' : 'A4'} (AirPrint)`,
+                    hint: 'Abre el PDF exacto con guías de corte listo para AirPrint o guardar.'
+                };
+            }
+            return {
+                action: 'share-pdf',
+                label: '📲 Abrir en tu app de impresora (PDF)',
+                hint: 'Envía 1 solo PDF nítido a FlashLabel, Labelife, Munbyn, Phomemo, NIIMBOT o AirPrint.'
+            };
+        }
+
+        if (platform === 'android') {
+            if (settings.printerProfileId === 'generic-58-80' && settings.paperMode === 'roll') {
+                return {
+                    action: 'rawbt',
+                    label: '⚡ Imprimir directo con RawBT (1 toque)',
+                    hint: 'Manda todas tus etiquetas directo por Bluetooth/USB a tu térmica usando RawBT.'
+                };
+            }
+            if (settings.paperMode === 'roll') {
+                return {
+                    action: 'share-pdf',
+                    label: '📲 Abrir en tu app de impresora (PDF)',
+                    hint: 'Envía 1 solo PDF multipágina a Labelife, Munbyn, Phomemo, NIIMBOT o RawBT.'
+                };
+            }
+            return {
+                action: 'print',
+                label: `🖨️ Imprimir en hoja ${settings.paperMode === 'letter' ? 'Carta' : 'A4'}`,
+                hint: 'Abre el diálogo de impresión Android o descarga el PDF exacto.'
+            };
+        }
+
+        // Desktop (Windows / macOS)
+        return {
+            action: 'print',
+            label:
+                settings.paperMode === 'roll'
+                    ? '🖨️ Imprimir ahora (Rollo)'
+                    : `🖨️ Imprimir en hoja ${settings.paperMode === 'letter' ? 'Carta' : 'A4'}`,
+            hint: 'Imprime directo en tu impresora USB/WiFi/Bluetooth instalada (escala 100%, sin márgenes).'
+        };
     }
 
     parseDesign(designJson: string): LabelDesignDefinition {
@@ -95,17 +199,23 @@ export class UniversalLabelPrinterService {
         };
     }
 
-    /** Renderiza una sola etiqueta a un HTMLCanvasElement nítido a la resolución exacta solicitada. */
-    async renderDesign(design: LabelDesignDefinition, options: RenderLabelOptions): Promise<HTMLCanvasElement> {
+    /**
+     * Renderiza una etiqueta en un HTMLCanvasElement (opcionalmente reutilizable para streaming).
+     */
+    async renderDesign(
+        design: LabelDesignDefinition,
+        options: RenderLabelOptions,
+        reuseCanvas?: HTMLCanvasElement
+    ): Promise<HTMLCanvasElement> {
         const dpi = options.dpi ?? this.settings().dpi;
         const scale = options.scale ?? 1;
         const pixelsPerMm = (dpi / 25.4) * scale;
         const widthPx = Math.max(40, Math.round(design.canvas.widthMm * pixelsPerMm));
         const heightPx = Math.max(40, Math.round(design.canvas.heightMm * pixelsPerMm));
 
-        const canvas = document.createElement('canvas');
-        canvas.width = widthPx;
-        canvas.height = heightPx;
+        const canvas = reuseCanvas ?? document.createElement('canvas');
+        if (canvas.width !== widthPx) canvas.width = widthPx;
+        if (canvas.height !== heightPx) canvas.height = heightPx;
 
         const ctx = canvas.getContext('2d', { alpha: false });
         if (!ctx) throw new Error('El navegador no pudo inicializar el lienzo de impresión.');
@@ -130,19 +240,20 @@ export class UniversalLabelPrinterService {
             try {
                 this.applyThermalMonochrome(ctx, widthPx, heightPx);
             } catch {
-                // Si una imagen remota bloqueó lectura de píxeles, conservamos el render limpio sin fallar
+                // Imagen externa CORS-restricted: conservamos render limpio
             }
         }
 
         return canvas;
     }
 
-    /** Aplica offset X/Y (mm) y rotación (0/90/180/270) configurados para la impresora del dispositivo. */
+    /** Aplica offset X/Y (mm) y rotación (0/90/180/270) reutilizando un canvas opcional para evitar picos de RAM. */
     applyCalibrationTransform(
         source: HTMLCanvasElement,
         widthMm: number,
         heightMm: number,
-        settings: PrinterCalibrationSettings = this.settings()
+        settings: PrinterCalibrationSettings = this.settings(),
+        reuseCanvas?: HTMLCanvasElement
     ): PrintablePage {
         const { offsetXMm, offsetYMm, rotation } = settings;
         if (!offsetXMm && !offsetYMm && rotation === 0) {
@@ -152,22 +263,24 @@ export class UniversalLabelPrinterService {
         const swap = rotation === 90 || rotation === 270;
         const outWidthMm = swap ? heightMm : widthMm;
         const outHeightMm = swap ? widthMm : heightMm;
-        const outCanvas = document.createElement('canvas');
-        outCanvas.width = swap ? source.height : source.width;
-        outCanvas.height = swap ? source.width : source.height;
+        const outW = swap ? source.height : source.width;
+        const outH = swap ? source.width : source.height;
+        const outCanvas = reuseCanvas ?? document.createElement('canvas');
+        if (outCanvas.width !== outW) outCanvas.width = outW;
+        if (outCanvas.height !== outH) outCanvas.height = outH;
 
         const ctx = outCanvas.getContext('2d', { alpha: false });
         if (!ctx) return { canvas: source, widthMm, heightMm };
 
         ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(0, 0, outCanvas.width, outCanvas.height);
+        ctx.fillRect(0, 0, outW, outH);
 
-        const pxPerMm = outCanvas.width / Math.max(1, outWidthMm);
+        const pxPerMm = outW / Math.max(1, outWidthMm);
         const dx = offsetXMm * pxPerMm;
         const dy = offsetYMm * pxPerMm;
 
         ctx.save();
-        ctx.translate(outCanvas.width / 2 + dx, outCanvas.height / 2 + dy);
+        ctx.translate(outW / 2 + dx, outH / 2 + dy);
         ctx.rotate((rotation * Math.PI) / 180);
         ctx.drawImage(source, -source.width / 2, -source.height / 2);
         ctx.restore();
@@ -176,10 +289,412 @@ export class UniversalLabelPrinterService {
     }
 
     /**
-     * Prepara las páginas finales según el modo de papel del dispositivo:
-     * - `roll`: 1 etiqueta por página a su tamaño exacto (con offset y rotación).
-     * - `letter` / `a4`: impone N etiquetas automáticamente por hoja con guías opcionales de corte.
+     * Pipeline principal en STREAMING para 1 a 100+ etiquetas sin saturar la memoria móvil:
+     * - Renderiza 1 etiqueta a la vez reutilizando el mismo canvas.
+     * - Codifica PDF térmico en 1-bit sin pérdida (FlateDecode) para máxima nitidez y mínimo peso.
+     * - Empaqueta múltiples PNGs en un solo `.zip` para evitar bloqueos de descargas múltiples.
+     * - Soporta RawBT Android (1 toque), AirPrint iOS, Share Sheet y PC.
      */
+    async exportOrderJobStreaming(
+        job: LabelPrintJobDto,
+        action: UniversalOutputAction,
+        onProgress?: (p: RenderProgress) => void,
+        settings: PrinterCalibrationSettings = this.settings()
+    ): Promise<StreamingBatchResult> {
+        const design = this.parseDesign(job.templateVersion.designJson);
+        const assetUrls = new Map(job.assets.map(a => [a.id, a.url]));
+        const items: StreamingBatchItem[] = job.items.map((item, idx) => ({
+            data: this.payloadToDataMap(item.payload),
+            filenameHint: `${String(idx + 1).padStart(3, '0')}-${this.safeFilename(item.payload.order.clientName)}-B${item.payload.package.number}`
+        }));
+
+        return this.exportBatchStreaming(
+            {
+                design,
+                assetUrls,
+                items,
+                copies: job.copies,
+                title: `Etiquetas-${items.length}-bolsas`
+            },
+            action,
+            onProgress,
+            settings
+        );
+    }
+
+    async exportInventoryPrintStreaming(
+        print: InventoryLabelPrintDto,
+        title: string,
+        action: UniversalOutputAction,
+        onProgress?: (p: RenderProgress) => void,
+        settings: PrinterCalibrationSettings = this.settings()
+    ): Promise<StreamingBatchResult> {
+        const design = this.parseDesign(print.templateVersion.designJson);
+        const assetUrls = new Map(print.assets.map(a => [a.id, a.url]));
+        return this.exportBatchStreaming(
+            {
+                design,
+                assetUrls,
+                items: [{ data: print.data, filenameHint: this.safeFilename(title) }],
+                copies: print.copies,
+                title
+            },
+            action,
+            onProgress,
+            settings
+        );
+    }
+
+    async exportBatchStreaming(
+        batch: {
+            design: LabelDesignDefinition;
+            assetUrls: ReadonlyMap<string, string>;
+            items: readonly StreamingBatchItem[];
+            copies: number;
+            title: string;
+        },
+        action: UniversalOutputAction,
+        onProgress?: (p: RenderProgress) => void,
+        settings: PrinterCalibrationSettings = this.settings()
+    ): Promise<StreamingBatchResult> {
+        const copies = Math.max(1, Math.min(100, Math.round(batch.copies) || 1));
+        const totalLabels = batch.items.length * copies;
+        if (!totalLabels) throw new Error('No hay etiquetas para generar.');
+
+        const emit = (current: number, stage: string) => {
+            onProgress?.({
+                current,
+                total: totalLabels,
+                percent: Math.min(100, Math.round((current / totalLabels) * 100)),
+                stage
+            });
+        };
+
+        const reuseLabelCanvas = document.createElement('canvas');
+        const reuseTransformCanvas = document.createElement('canvas');
+        const isMonochrome = settings.colorMode === 'thermal';
+
+        // ── 1. Comandos crudos térmicos (TSPL / ZPL / ESC-POS) ──
+        if (action === 'tspl' || action === 'zpl' || action === 'escpos') {
+            const chunks: Uint8Array[] = [];
+            for (let i = 0; i < batch.items.length; i++) {
+                emit(i * copies + 1, `Codificando etiqueta ${i + 1} de ${batch.items.length}…`);
+                await this.yieldUi();
+                const canvas = await this.renderDesign(
+                    batch.design,
+                    { data: batch.items[i].data, assetUrls: batch.assetUrls, dpi: settings.dpi, colorMode: 'thermal' },
+                    reuseLabelCanvas
+                );
+                const transformed = this.applyCalibrationTransform(
+                    canvas,
+                    batch.design.canvas.widthMm,
+                    batch.design.canvas.heightMm,
+                    settings,
+                    reuseTransformCanvas
+                );
+                chunks.push(
+                    encodeThermalJob([transformed.canvas], action, {
+                        widthMm: transformed.widthMm,
+                        heightMm: transformed.heightMm,
+                        gapMm: settings.thermalGapMm,
+                        density: settings.thermalDensity,
+                        copies
+                    })
+                );
+            }
+            const merged = this.concatUint8(chunks);
+            const ext = action === 'zpl' ? 'zpl' : action === 'tspl' ? 'tspl' : 'bin';
+            this.triggerBlobDownload(new Blob([merged.buffer as ArrayBuffer], { type: 'application/octet-stream' }), `${this.safeFilename(batch.title)}.${ext}`);
+            emit(totalLabels, 'Listo');
+            return { deliveredVia: 'raw-download', pageCount: totalLabels, labelCount: totalLabels };
+        }
+
+        // ── 2. Imágenes PNG (1 archivo directo o .ZIP único para 2..100+ etiquetas) ──
+        if (action === 'png' || action === 'share-png') {
+            const pngEntries: { name: string; bytes: Uint8Array }[] = [];
+            const pageCount = await this.streamPages(
+                batch,
+                copies,
+                settings,
+                reuseLabelCanvas,
+                reuseTransformCanvas,
+                emit,
+                async (pageCanvas, _w, _h, pageIdx, hint) => {
+                    const blob = await this.canvasToPngBlob(pageCanvas);
+                    const bytes = new Uint8Array(await blob.arrayBuffer());
+                    const name =
+                        settings.paperMode === 'roll'
+                            ? `${hint}.png`
+                            : `Hoja-${String(pageIdx + 1).padStart(2, '0')}-${settings.paperMode}.png`;
+                    pngEntries.push({ name, bytes });
+                }
+            );
+
+            emit(totalLabels, 'Empaquetando imágenes…');
+            if (pngEntries.length === 1) {
+                const fileBlob = new Blob([pngEntries[0].bytes.buffer as ArrayBuffer], { type: 'image/png' });
+                if (action === 'share-png') {
+                    const shared = await this.tryShareFiles([new File([fileBlob], pngEntries[0].name, { type: 'image/png' })], batch.title);
+                    if (shared) return { deliveredVia: 'shared', pageCount: 1, labelCount: totalLabels };
+                }
+                this.triggerBlobDownload(fileBlob, pngEntries[0].name);
+                return { deliveredVia: 'png-download', pageCount: 1, labelCount: totalLabels };
+            }
+
+            // En share-png con <= 10 imágenes podemos compartirlas juntas en iOS/Android
+            if (action === 'share-png' && pngEntries.length <= 10) {
+                const files = pngEntries.map(e => new File([e.bytes.buffer as ArrayBuffer], e.name, { type: 'image/png' }));
+                const shared = await this.tryShareFiles(files, batch.title);
+                if (shared) return { deliveredVia: 'shared', pageCount, labelCount: totalLabels };
+            }
+
+            // Más de 1 PNG en descarga (o >10 en compartir): empaquetado único .ZIP para evitar bloqueos del navegador
+            const zip = new StreamingZipBuilder();
+            const usedNames = new Map<string, number>();
+            for (const entry of pngEntries) {
+                const seen = usedNames.get(entry.name) ?? 0;
+                usedNames.set(entry.name, seen + 1);
+                const uniqueName = seen === 0 ? entry.name : entry.name.replace(/\.png$/, `-${seen + 1}.png`);
+                zip.addFile(uniqueName, entry.bytes);
+            }
+            const zipBlob = zip.finishBlob();
+            const zipFilename = `${this.safeFilename(batch.title)}.zip`;
+            if (action === 'share-png') {
+                const sharedZip = await this.tryShareFiles([new File([zipBlob], zipFilename, { type: 'application/zip' })], batch.title);
+                if (sharedZip) return { deliveredVia: 'shared', pageCount, labelCount: totalLabels };
+            }
+            this.triggerBlobDownload(zipBlob, zipFilename);
+            return { deliveredVia: 'zip-download', pageCount, labelCount: totalLabels };
+        }
+
+        // ── 3. Salida PDF / Share PDF / RawBT / Print en STREAMING ──
+        // Para impresión desktop pequeña (<= 24 páginas), mantenemos iframe HTML directo (diálogo instantáneo)
+        const useDesktopDirectPrint =
+            action === 'print' &&
+            this.platform === 'desktop' &&
+            !Capacitor.isNativePlatform() &&
+            this.estimatePageCount(batch.design, totalLabels, settings) <= 24;
+
+        if (useDesktopDirectPrint) {
+            const dataUrls: { url: string; widthMm: number; heightMm: number }[] = [];
+            const pageCount = await this.streamPages(
+                batch,
+                copies,
+                settings,
+                reuseLabelCanvas,
+                reuseTransformCanvas,
+                emit,
+                async (pageCanvas, widthMm, heightMm) => {
+                    dataUrls.push({ url: pageCanvas.toDataURL('image/png'), widthMm, heightMm });
+                }
+            );
+            emit(totalLabels, 'Abriendo diálogo de impresión…');
+            await this.printDataUrlsInIframe(dataUrls, batch.title);
+            return { deliveredVia: 'print', pageCount, labelCount: totalLabels };
+        }
+
+        // Para PDF, Share PDF, RawBT, iOS AirPrint y lotes grandes (25–100+):
+        // streaming 1-bit FlateDecode PDF → consumo mínimo de RAM y máxima nitidez
+        const pdfBuilder = new StreamingPdfBuilder();
+        const pageCount = await this.streamPages(
+            batch,
+            copies,
+            settings,
+            reuseLabelCanvas,
+            reuseTransformCanvas,
+            emit,
+            async (pageCanvas, widthMm, heightMm) => {
+                pdfBuilder.addCanvasPage(pageCanvas, widthMm, heightMm, isMonochrome, 0.94);
+            }
+        );
+
+        emit(totalLabels, 'Armando documento PDF final…');
+        const pdfBytes = pdfBuilder.finish();
+        const pdfBlob = new Blob([pdfBytes.buffer as ArrayBuffer], { type: 'application/pdf' });
+        const pdfFilename = `${this.safeFilename(batch.title)}.pdf`;
+
+        if (action === 'pdf') {
+            this.triggerBlobDownload(pdfBlob, pdfFilename);
+            return { deliveredVia: 'pdf-download', pageCount, labelCount: totalLabels };
+        }
+
+        if (action === 'rawbt') {
+            // RawBT en Android imprime PDFs multipágina en 1 toque vía `rawbt:base64,...`
+            if (pdfBytes.length <= MAX_RAWBT_URI_BYTES) {
+                const b64 = this.uint8ToBase64(pdfBytes);
+                window.location.href = `rawbt:base64,${b64}`;
+                return { deliveredVia: 'rawbt', pageCount, labelCount: totalLabels };
+            }
+            // Lotes muy grandes (>1.1 MB): usamos la hoja nativa para entregar el PDF intacto a RawBT
+            const shared = await this.tryShareFiles([new File([pdfBlob], pdfFilename, { type: 'application/pdf' })], batch.title);
+            if (shared) return { deliveredVia: 'shared', pageCount, labelCount: totalLabels };
+            this.triggerBlobDownload(pdfBlob, pdfFilename);
+            return { deliveredVia: 'pdf-download', pageCount, labelCount: totalLabels };
+        }
+
+        if (action === 'share-pdf') {
+            const shared = await this.tryShareFiles([new File([pdfBlob], pdfFilename, { type: 'application/pdf' })], batch.title);
+            if (shared) return { deliveredVia: 'shared', pageCount, labelCount: totalLabels };
+            this.triggerBlobDownload(pdfBlob, pdfFilename);
+            return { deliveredVia: 'pdf-download', pageCount, labelCount: totalLabels };
+        }
+
+        // action === 'print' en iOS, Android o lotes > 24 páginas en desktop
+        if (Capacitor.isNativePlatform()) {
+            // Capacitor plugin imprime HTML ligero o comparte PDF nativo
+            const shared = await this.tryShareFiles([new File([pdfBlob], pdfFilename, { type: 'application/pdf' })], batch.title);
+            if (shared) return { deliveredVia: 'shared', pageCount, labelCount: totalLabels };
+        }
+
+        const pdfUrl = URL.createObjectURL(pdfBlob);
+        const popup = window.open(pdfUrl, '_blank');
+        if (popup) {
+            window.setTimeout(() => URL.revokeObjectURL(pdfUrl), 120_000);
+            return { deliveredVia: 'pdf-viewer', pageCount, labelCount: totalLabels };
+        }
+
+        // En PWA standalone iOS cuando el SO bloquea window.open: compartimos o descargamos el PDF para AirPrint inmediato
+        URL.revokeObjectURL(pdfUrl);
+        const sharedFallback = await this.tryShareFiles([new File([pdfBlob], pdfFilename, { type: 'application/pdf' })], batch.title);
+        if (sharedFallback) return { deliveredVia: 'shared', pageCount, labelCount: totalLabels };
+        this.triggerBlobDownload(pdfBlob, pdfFilename);
+        return { deliveredVia: 'pdf-download', pageCount, labelCount: totalLabels };
+    }
+
+    /**
+     * Genera páginas en streaming reutilizando un único canvas de etiqueta y un único canvas de hoja.
+     */
+    private async streamPages(
+        batch: {
+            design: LabelDesignDefinition;
+            assetUrls: ReadonlyMap<string, string>;
+            items: readonly StreamingBatchItem[];
+        },
+        copies: number,
+        settings: PrinterCalibrationSettings,
+        reuseLabelCanvas: HTMLCanvasElement,
+        reuseTransformCanvas: HTMLCanvasElement,
+        emit: (current: number, stage: string) => void,
+        onPageReady: (canvas: HTMLCanvasElement, widthMm: number, heightMm: number, pageIndex: number, hint: string) => Promise<void>
+    ): Promise<number> {
+        const wMm = batch.design.canvas.widthMm;
+        const hMm = batch.design.canvas.heightMm;
+
+        if (settings.paperMode === 'roll') {
+            let pageIndex = 0;
+            let processed = 0;
+            for (let i = 0; i < batch.items.length; i++) {
+                const item = batch.items[i];
+                emit(processed + 1, `Generando etiqueta ${processed + 1} de ${batch.items.length * copies}…`);
+                await this.yieldUi();
+
+                const rendered = await this.renderDesign(
+                    batch.design,
+                    { data: item.data, assetUrls: batch.assetUrls, dpi: settings.dpi, colorMode: settings.colorMode },
+                    reuseLabelCanvas
+                );
+                const page = this.applyCalibrationTransform(rendered, wMm, hMm, settings, reuseTransformCanvas);
+
+                for (let c = 0; c < copies; c++) {
+                    const hint = copies > 1 ? `${item.filenameHint}-c${c + 1}` : item.filenameHint;
+                    await onPageReady(page.canvas, page.widthMm, page.heightMm, pageIndex++, hint);
+                    processed++;
+                    if (copies > 1) {
+                        emit(processed, `Generando etiqueta ${processed} de ${batch.items.length * copies}…`);
+                    }
+                }
+            }
+            return pageIndex;
+        }
+
+        // Modo hoja Carta / A4 en streaming (reutiliza un único sheetCanvas)
+        const grid = computeSheetGrid(
+            wMm,
+            hMm,
+            settings.paperMode,
+            settings.sheetMarginMm,
+            settings.sheetGapMm,
+            settings.autoRotateOnSheet
+        );
+        const sheetDpi = Math.min(settings.dpi, 220);
+        const pxPerMm = sheetDpi / 25.4;
+        const sheetW = Math.round(grid.sheetWidthMm * pxPerMm);
+        const sheetH = Math.round(grid.sheetHeightMm * pxPerMm);
+
+        const sheetCanvas = document.createElement('canvas');
+        sheetCanvas.width = sheetW;
+        sheetCanvas.height = sheetH;
+        const sheetCtx = sheetCanvas.getContext('2d', { alpha: false });
+        if (!sheetCtx) throw new Error('No se pudo preparar el lienzo de la hoja.');
+
+        const clearSheet = () => {
+            sheetCtx.fillStyle = '#FFFFFF';
+            sheetCtx.fillRect(0, 0, sheetW, sheetH);
+        };
+
+        clearSheet();
+        let slotIndex = 0;
+        let pageIndex = 0;
+        let processed = 0;
+        const offsetX = settings.offsetXMm * pxPerMm;
+        const offsetY = settings.offsetYMm * pxPerMm;
+
+        for (let i = 0; i < batch.items.length; i++) {
+            const item = batch.items[i];
+            emit(processed + 1, `Acomodando etiqueta ${processed + 1} de ${batch.items.length * copies}…`);
+            await this.yieldUi();
+
+            const rendered = await this.renderDesign(
+                batch.design,
+                { data: item.data, assetUrls: batch.assetUrls, dpi: settings.dpi, colorMode: settings.colorMode },
+                reuseLabelCanvas
+            );
+
+            for (let c = 0; c < copies; c++) {
+                const col = slotIndex % grid.cols;
+                const row = Math.floor(slotIndex / grid.cols);
+                const xPx = (grid.startXMm + col * (grid.cellWidthMm + grid.gapMm)) * pxPerMm + offsetX;
+                const yPx = (grid.startYMm + row * (grid.cellHeightMm + grid.gapMm)) * pxPerMm + offsetY;
+                const cellWPx = grid.cellWidthMm * pxPerMm;
+                const cellHPx = grid.cellHeightMm * pxPerMm;
+
+                sheetCtx.save();
+                if (grid.rotated) {
+                    sheetCtx.translate(xPx + cellWPx / 2, yPx + cellHPx / 2);
+                    sheetCtx.rotate(Math.PI / 2);
+                    sheetCtx.drawImage(rendered, -cellHPx / 2, -cellWPx / 2, cellHPx, cellWPx);
+                } else {
+                    sheetCtx.drawImage(rendered, xPx, yPx, cellWPx, cellHPx);
+                }
+                sheetCtx.restore();
+
+                if (settings.showCutGuides) {
+                    sheetCtx.save();
+                    sheetCtx.strokeStyle = '#C7C7CC';
+                    sheetCtx.lineWidth = Math.max(1, pxPerMm * 0.2);
+                    sheetCtx.setLineDash([pxPerMm * 1.6, pxPerMm * 1.6]);
+                    sheetCtx.strokeRect(xPx, yPx, cellWPx, cellHPx);
+                    sheetCtx.restore();
+                }
+
+                slotIndex++;
+                processed++;
+                if (slotIndex >= grid.perPage) {
+                    await onPageReady(sheetCanvas, grid.sheetWidthMm, grid.sheetHeightMm, pageIndex++, `hoja-${pageIndex}`);
+                    clearSheet();
+                    slotIndex = 0;
+                    await this.yieldUi();
+                }
+            }
+        }
+
+        if (slotIndex > 0) {
+            await onPageReady(sheetCanvas, grid.sheetWidthMm, grid.sheetHeightMm, pageIndex++, `hoja-${pageIndex}`);
+        }
+        return pageIndex;
+    }
+
+    /** Mantiene compatibilidad directa para vistas previas rápidas (1–4 etiquetas) y pruebas de calibración. */
     buildPrintablePages(
         labelCanvases: readonly HTMLCanvasElement[],
         labelWidthMm: number,
@@ -190,16 +705,12 @@ export class UniversalLabelPrinterService {
         const expanded: HTMLCanvasElement[] = [];
         const safeCopies = Math.max(1, Math.min(100, Math.round(copies) || 1));
         for (const canvas of labelCanvases) {
-            for (let c = 0; c < safeCopies; c++) {
-                expanded.push(canvas);
-            }
+            for (let c = 0; c < safeCopies; c++) expanded.push(canvas);
         }
         if (!expanded.length) return [];
 
         if (settings.paperMode === 'roll') {
-            return expanded.map(canvas =>
-                this.applyCalibrationTransform(canvas, labelWidthMm, labelHeightMm, settings)
-            );
+            return expanded.map(canvas => this.applyCalibrationTransform(canvas, labelWidthMm, labelHeightMm, settings));
         }
 
         const grid = computeSheetGrid(
@@ -210,8 +721,6 @@ export class UniversalLabelPrinterService {
             settings.sheetGapMm,
             settings.autoRotateOnSheet
         );
-
-        // Usamos 203 o 300 DPI para hojas Carta/A4 (tope razonable de memoria para móviles iOS: ~2480x3508 px)
         const sheetDpi = Math.min(settings.dpi, 220);
         const pxPerMm = sheetDpi / 25.4;
         const sheetW = Math.round(grid.sheetWidthMm * pxPerMm);
@@ -225,7 +734,6 @@ export class UniversalLabelPrinterService {
             sheetCanvas.height = sheetH;
             const ctx = sheetCanvas.getContext('2d', { alpha: false });
             if (!ctx) throw new Error('No se pudo armar la hoja de impresión.');
-
             ctx.fillStyle = '#FFFFFF';
             ctx.fillRect(0, 0, sheetW, sheetH);
 
@@ -235,10 +743,8 @@ export class UniversalLabelPrinterService {
             slice.forEach((labelCanvas, index) => {
                 const col = index % grid.cols;
                 const row = Math.floor(index / grid.cols);
-                const xMm = grid.startXMm + col * (grid.cellWidthMm + grid.gapMm);
-                const yMm = grid.startYMm + row * (grid.cellHeightMm + grid.gapMm);
-                const xPx = xMm * pxPerMm + offsetX;
-                const yPx = yMm * pxPerMm + offsetY;
+                const xPx = (grid.startXMm + col * (grid.cellWidthMm + grid.gapMm)) * pxPerMm + offsetX;
+                const yPx = (grid.startYMm + row * (grid.cellHeightMm + grid.gapMm)) * pxPerMm + offsetY;
                 const cellWPx = grid.cellWidthMm * pxPerMm;
                 const cellHPx = grid.cellHeightMm * pxPerMm;
 
@@ -262,47 +768,33 @@ export class UniversalLabelPrinterService {
                 }
             });
 
-            pages.push({
-                canvas: sheetCanvas,
-                widthMm: grid.sheetWidthMm,
-                heightMm: grid.sheetHeightMm
-            });
+            pages.push({ canvas: sheetCanvas, widthMm: grid.sheetWidthMm, heightMm: grid.sheetHeightMm });
         }
-
         return pages;
     }
 
-    /** Renderiza un trabajo completo de bolsas de pedido devuelto por el backend. */
     async renderOrderPrintJob(
         job: LabelPrintJobDto,
         settings: PrinterCalibrationSettings = this.settings()
     ): Promise<{ labelCanvases: HTMLCanvasElement[]; pages: PrintablePage[]; design: LabelDesignDefinition }> {
         const design = this.parseDesign(job.templateVersion.designJson);
         const assetUrls = new Map(job.assets.map(a => [a.id, a.url]));
+        const first = job.items[0];
         const labelCanvases: HTMLCanvasElement[] = [];
-
-        for (const item of job.items) {
-            const canvas = await this.renderDesign(design, {
-                data: this.payloadToDataMap(item.payload),
-                assetUrls,
-                dpi: settings.dpi,
-                colorMode: settings.colorMode
-            });
-            labelCanvases.push(canvas);
+        if (first) {
+            labelCanvases.push(
+                await this.renderDesign(design, {
+                    data: this.payloadToDataMap(first.payload),
+                    assetUrls,
+                    dpi: settings.dpi,
+                    colorMode: settings.colorMode
+                })
+            );
         }
-
-        const pages = this.buildPrintablePages(
-            labelCanvases,
-            design.canvas.widthMm,
-            design.canvas.heightMm,
-            job.copies,
-            settings
-        );
-
+        const pages = this.buildPrintablePages(labelCanvases, design.canvas.widthMm, design.canvas.heightMm, 1, settings);
         return { labelCanvases, pages, design };
     }
 
-    /** Renderiza una etiqueta de bodega (caja o artículo) devuelta por el backend. */
     async renderInventoryPrintJob(
         print: InventoryLabelPrintDto,
         settings: PrinterCalibrationSettings = this.settings()
@@ -316,43 +808,253 @@ export class UniversalLabelPrinterService {
             colorMode: settings.colorMode
         });
         const labelCanvases = [canvas];
-        const pages = this.buildPrintablePages(
-            labelCanvases,
-            design.canvas.widthMm,
-            design.canvas.heightMm,
-            print.copies,
-            settings
-        );
+        const pages = this.buildPrintablePages(labelCanvases, design.canvas.widthMm, design.canvas.heightMm, 1, settings);
         return { labelCanvases, pages, design };
     }
 
-    /**
-     * Impresión universal por sistema operativo (AirPrint iOS, Android Print Service, Windows, macOS).
-     * Evita iframes ocultos en iOS Safari/PWA donde Apple recorta o ignora `@page`.
-     */
     async printPages(pages: readonly PrintablePage[], title: string): Promise<void> {
         if (!pages.length) throw new Error('No hay páginas para imprimir.');
-
-        const html = this.buildExactPrintHtml(pages, title);
         if (Capacitor.isNativePlatform()) {
+            const html = this.buildExactPrintHtml(
+                pages.map(p => ({ url: p.canvas.toDataURL('image/png'), widthMm: p.widthMm, heightMm: p.heightMm })),
+                title
+            );
             await Printer.printHtml({ html });
             return;
         }
-
-        // En iOS Safari/Chrome iOS/PWA: imprimir vía ventana nueva o PDF evita el bug de iframe 1x1 vacío
-        if (this.isIosDevice()) {
-            const popup = window.open('', '_blank');
-            if (popup && popup.document) {
-                popup.document.open();
-                popup.document.write(html + '<script>window.onload=function(){setTimeout(function(){window.focus();window.print();},250);};</script>');
-                popup.document.close();
+        if (this.platform === 'ios') {
+            const blob = buildMultiPagePdfBlob(
+                pages.map(p => ({ ...p, monochrome: this.settings().colorMode === 'thermal' })),
+                0.94
+            );
+            const url = URL.createObjectURL(blob);
+            const popup = window.open(url, '_blank');
+            if (popup) {
+                window.setTimeout(() => URL.revokeObjectURL(url), 120_000);
                 return;
             }
-            // Si el navegador bloqueó el popup en modo PWA standalone, abrimos el PDF real que iOS imprime perfecto por AirPrint
-            await this.openOrSharePdfFallback(pages, title);
+            URL.revokeObjectURL(url);
+            await this.sharePages(pages, title, 'pdf');
             return;
         }
+        await this.printDataUrlsInIframe(
+            pages.map(p => ({ url: p.canvas.toDataURL('image/png'), widthMm: p.widthMm, heightMm: p.heightMm })),
+            title
+        );
+    }
 
+    downloadPdf(pages: readonly PrintablePage[], filename: string): void {
+        const monochrome = this.settings().colorMode === 'thermal';
+        const pdfInputs: PdfPageInput[] = pages.map(p => ({
+            canvas: p.canvas,
+            widthMm: p.widthMm,
+            heightMm: p.heightMm,
+            monochrome
+        }));
+        const blob = buildMultiPagePdfBlob(pdfInputs, 0.94);
+        this.triggerBlobDownload(blob, `${this.safeFilename(filename)}.pdf`);
+    }
+
+    async sharePages(pages: readonly PrintablePage[], filename: string, format: 'pdf' | 'png' = 'pdf'): Promise<'shared' | 'downloaded'> {
+        if (!pages.length) throw new Error('No hay etiquetas para compartir.');
+        const baseName = this.safeFilename(filename);
+
+        if (format === 'pdf') {
+            const blob = buildMultiPagePdfBlob(
+                pages.map(p => ({ ...p, monochrome: this.settings().colorMode === 'thermal' })),
+                0.94
+            );
+            const shared = await this.tryShareFiles([new File([blob], `${baseName}.pdf`, { type: 'application/pdf' })], filename);
+            if (shared) return 'shared';
+            this.triggerBlobDownload(blob, `${baseName}.pdf`);
+            return 'downloaded';
+        }
+
+        const files = await Promise.all(
+            pages.slice(0, 10).map(async (p, idx) => {
+                const blob = await this.canvasToPngBlob(p.canvas);
+                return new File([blob], `${baseName}${pages.length > 1 ? `-${idx + 1}` : ''}.png`, { type: 'image/png' });
+            })
+        );
+        const shared = await this.tryShareFiles(files, filename);
+        if (shared) return 'shared';
+        await this.downloadPngPages(pages, filename);
+        return 'downloaded';
+    }
+
+    async downloadPngPages(pages: readonly PrintablePage[], filename: string): Promise<void> {
+        const baseName = this.safeFilename(filename);
+        if (pages.length === 1) {
+            const blob = await this.canvasToPngBlob(pages[0].canvas);
+            this.triggerBlobDownload(blob, `${baseName}.png`);
+            return;
+        }
+        const zip = new StreamingZipBuilder();
+        for (let i = 0; i < pages.length; i++) {
+            const blob = await this.canvasToPngBlob(pages[i].canvas);
+            zip.addFile(`${baseName}-${String(i + 1).padStart(3, '0')}.png`, new Uint8Array(await blob.arrayBuffer()));
+        }
+        this.triggerBlobDownload(zip.finishBlob(), `${baseName}.zip`);
+    }
+
+    supportsWebBluetooth(): boolean {
+        return typeof navigator !== 'undefined' && 'bluetooth' in navigator;
+    }
+
+    async sendOrderJobViaWebBluetooth(
+        job: LabelPrintJobDto,
+        protocol: ThermalProtocol = 'tspl',
+        onProgress?: (p: RenderProgress) => void
+    ): Promise<void> {
+        if (!this.supportsWebBluetooth()) {
+            throw new Error('Tu navegador no soporta Web Bluetooth (usa Chrome en Android/PC o comparte el PDF a tu app térmica).');
+        }
+        const settings = this.settings();
+        const design = this.parseDesign(job.templateVersion.designJson);
+        const assetUrls = new Map(job.assets.map(a => [a.id, a.url]));
+        const reuseLabel = document.createElement('canvas');
+        const reuseTrans = document.createElement('canvas');
+        const chunks: Uint8Array[] = [];
+
+        for (let i = 0; i < job.items.length; i++) {
+            onProgress?.({
+                current: i + 1,
+                total: job.items.length,
+                percent: Math.round(((i + 1) / job.items.length) * 100),
+                stage: `Preparando etiqueta Bluetooth ${i + 1} de ${job.items.length}…`
+            });
+            await this.yieldUi();
+            const canvas = await this.renderDesign(
+                design,
+                { data: this.payloadToDataMap(job.items[i].payload), assetUrls, dpi: settings.dpi, colorMode: 'thermal' },
+                reuseLabel
+            );
+            const transformed = this.applyCalibrationTransform(canvas, design.canvas.widthMm, design.canvas.heightMm, settings, reuseTrans);
+            chunks.push(
+                encodeThermalJob([transformed.canvas], protocol, {
+                    widthMm: transformed.widthMm,
+                    heightMm: transformed.heightMm,
+                    gapMm: settings.thermalGapMm,
+                    density: settings.thermalDensity,
+                    copies: job.copies
+                })
+            );
+        }
+
+        const payload = this.concatUint8(chunks);
+        await this.writeBlePayload(payload);
+    }
+
+    private async writeBlePayload(payload: Uint8Array): Promise<void> {
+        const commonServices = [
+            0x18f0,
+            0xfff0,
+            0xff00,
+            0xae30,
+            '000018f0-0000-1000-8000-00805f9b34fb',
+            '0000fff0-0000-1000-8000-00805f9b34fb',
+            '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+            'e7810a71-73ae-499d-8c15-faa9aef0c3f2'
+        ];
+
+        const bt = (navigator as unknown as {
+            bluetooth: {
+                requestDevice(opts: unknown): Promise<{
+                    gatt?: {
+                        connect(): Promise<{
+                            getPrimaryServices(): Promise<Array<{
+                                getCharacteristics(): Promise<Array<{
+                                    properties: { write?: boolean; writeWithoutResponse?: boolean };
+                                    writeValueWithoutResponse?(value: BufferSource): Promise<void>;
+                                    writeValue?(value: BufferSource): Promise<void>;
+                                }>>;
+                            }>>;
+                            disconnect(): void;
+                        }>;
+                    };
+                }>;
+            };
+        }).bluetooth;
+
+        const device = await bt.requestDevice({ acceptAllDevices: true, optionalServices: commonServices });
+        const server = await device.gatt?.connect();
+        if (!server) throw new Error('No se pudo conectar por Bluetooth con la impresora.');
+
+        try {
+            const services = await server.getPrimaryServices();
+            let writableChar: {
+                properties: { write?: boolean; writeWithoutResponse?: boolean };
+                writeValueWithoutResponse?(value: BufferSource): Promise<void>;
+                writeValue?(value: BufferSource): Promise<void>;
+            } | null = null;
+
+            for (const service of services) {
+                const chars = await service.getCharacteristics().catch(() => []);
+                const found = chars.find(c => c.properties.writeWithoutResponse || c.properties.write);
+                if (found) {
+                    writableChar = found;
+                    break;
+                }
+            }
+
+            if (!writableChar) {
+                throw new Error('La impresora no expuso un canal BLE compatible. Prueba compartir el PDF a su app oficial.');
+            }
+
+            const chunkSize = 180;
+            for (let offset = 0; offset < payload.length; offset += chunkSize) {
+                const chunk = payload.slice(offset, Math.min(offset + chunkSize, payload.length));
+                if (writableChar.properties.writeWithoutResponse && writableChar.writeValueWithoutResponse) {
+                    await writableChar.writeValueWithoutResponse(chunk);
+                } else if (writableChar.writeValue) {
+                    await writableChar.writeValue(chunk);
+                }
+                await new Promise(res => setTimeout(res, 12));
+            }
+        } finally {
+            try {
+                server.disconnect();
+            } catch {
+                // ignore
+            }
+        }
+    }
+
+    private estimatePageCount(
+        design: LabelDesignDefinition,
+        totalLabels: number,
+        settings: PrinterCalibrationSettings
+    ): number {
+        if (settings.paperMode === 'roll') return totalLabels;
+        const g = computeSheetGrid(
+            design.canvas.widthMm,
+            design.canvas.heightMm,
+            settings.paperMode,
+            settings.sheetMarginMm,
+            settings.sheetGapMm,
+            settings.autoRotateOnSheet
+        );
+        return Math.ceil(totalLabels / g.perPage);
+    }
+
+    private async tryShareFiles(files: File[], title: string): Promise<boolean> {
+        const shareData: ShareData = { files, title };
+        if (typeof navigator === 'undefined' || !navigator.share) return false;
+        if (navigator.canShare && !navigator.canShare(shareData)) return false;
+        try {
+            await navigator.share(shareData);
+            return true;
+        } catch (err) {
+            if ((err as DOMException)?.name === 'AbortError') return true;
+            return false;
+        }
+    }
+
+    private async printDataUrlsInIframe(
+        pages: readonly { url: string; widthMm: number; heightMm: number }[],
+        title: string
+    ): Promise<void> {
+        const html = this.buildExactPrintHtml(pages, title);
         await new Promise<void>((resolve, reject) => {
             const iframe = document.createElement('iframe');
             iframe.setAttribute('aria-hidden', 'true');
@@ -371,7 +1073,6 @@ export class UniversalLabelPrinterService {
                 reject(new Error('El navegador no permitió preparar el documento de impresión.'));
                 return;
             }
-
             doc.open();
             doc.write(html);
             doc.close();
@@ -404,212 +1105,17 @@ export class UniversalLabelPrinterService {
         });
     }
 
-    /** Descarga un archivo PDF multipágina real a medidas físicas exactas. */
-    downloadPdf(pages: readonly PrintablePage[], filename: string): void {
-        const pdfInputs: PdfPageInput[] = pages.map(p => ({
-            canvas: p.canvas,
-            widthMm: p.widthMm,
-            heightMm: p.heightMm
-        }));
-        const blob = buildMultiPagePdfBlob(pdfInputs, 0.96);
-        this.triggerBlobDownload(blob, `${this.safeFilename(filename)}.pdf`);
-    }
-
-    /** Comparte PDF o PNG usando la hoja nativa del móvil (NIIMBOT, Phomemo, Munbyn, Labelife, AirPrint, WhatsApp). */
-    async sharePages(pages: readonly PrintablePage[], filename: string, format: 'pdf' | 'png' = 'pdf'): Promise<'shared' | 'downloaded'> {
-        if (!pages.length) throw new Error('No hay etiquetas para compartir.');
-        const baseName = this.safeFilename(filename);
-
-        let files: File[];
-        if (format === 'pdf') {
-            const blob = buildMultiPagePdfBlob(pages, 0.96);
-            files = [new File([blob], `${baseName}.pdf`, { type: 'application/pdf' })];
-        } else {
-            const subset = pages.slice(0, 10);
-            files = await Promise.all(
-                subset.map(async (p, idx) => {
-                    const blob = await this.canvasToPngBlob(p.canvas);
-                    const suffix = subset.length > 1 ? `-${idx + 1}` : '';
-                    return new File([blob], `${baseName}${suffix}.png`, { type: 'image/png' });
-                })
-            );
-        }
-
-        const shareData: ShareData = { files, title: filename };
-        if (typeof navigator !== 'undefined' && navigator.share && (!navigator.canShare || navigator.canShare(shareData))) {
-            try {
-                await navigator.share(shareData);
-                return 'shared';
-            } catch (err) {
-                if ((err as DOMException)?.name === 'AbortError') return 'shared';
-            }
-        }
-
-        // Fallback automático a descarga directa
-        if (format === 'pdf') {
-            this.downloadPdf(pages, filename);
-        } else {
-            await this.downloadPngPages(pages, filename);
-        }
-        return 'downloaded';
-    }
-
-    /** Descarga cada página/etiqueta como PNG nítido. */
-    async downloadPngPages(pages: readonly PrintablePage[], filename: string): Promise<void> {
-        const baseName = this.safeFilename(filename);
-        for (let i = 0; i < pages.length; i++) {
-            const blob = await this.canvasToPngBlob(pages[i].canvas);
-            const suffix = pages.length > 1 ? `-${i + 1}` : '';
-            this.triggerBlobDownload(blob, `${baseName}${suffix}.png`);
-            if (pages.length > 1) {
-                await new Promise(res => setTimeout(res, 180));
-            }
-        }
-    }
-
-    /** Descarga comandos crudos TSPL, ZPL o ESC/POS para impresoras térmicas USB/Red/RawBT. */
-    downloadThermalRaw(
-        labelCanvases: readonly HTMLCanvasElement[],
-        widthMm: number,
-        heightMm: number,
-        protocol: ThermalProtocol,
-        filename: string,
-        copies = 1
-    ): void {
-        const s = this.settings();
-        const bytes = encodeThermalJob(labelCanvases, protocol, {
-            widthMm,
-            heightMm,
-            gapMm: s.thermalGapMm,
-            density: s.thermalDensity,
-            copies
-        });
-        const ext = protocol === 'zpl' ? 'zpl' : protocol === 'tspl' ? 'tspl' : 'bin';
-        const blob = new Blob([bytes.buffer as ArrayBuffer], { type: 'application/octet-stream' });
-        this.triggerBlobDownload(blob, `${this.safeFilename(filename)}.${ext}`);
-    }
-
-    /** Envía comandos TSPL / ZPL / ESC-POS directo por Web Bluetooth (Chrome Android / Windows / macOS). */
-    supportsWebBluetooth(): boolean {
-        return typeof navigator !== 'undefined' && 'bluetooth' in navigator;
-    }
-
-    async sendViaWebBluetooth(
-        labelCanvases: readonly HTMLCanvasElement[],
-        widthMm: number,
-        heightMm: number,
-        protocol: ThermalProtocol = 'tspl',
-        copies = 1
-    ): Promise<void> {
-        if (!this.supportsWebBluetooth()) {
-            throw new Error('Tu navegador no soporta Web Bluetooth (usa Chrome en Android/PC o comparte el PDF a la app de tu impresora).');
-        }
-
-        const s = this.settings();
-        const payload = encodeThermalJob(labelCanvases, protocol, {
-            widthMm,
-            heightMm,
-            gapMm: s.thermalGapMm,
-            density: s.thermalDensity,
-            copies
-        });
-
-        const commonServices = [
-            0x18f0,
-            0xfff0,
-            0xff00,
-            0xae30,
-            '000018f0-0000-1000-8000-00805f9b34fb',
-            '0000fff0-0000-1000-8000-00805f9b34fb',
-            '49535343-fe7d-4ae5-8fa9-9fafd205e455',
-            'e7810a71-73ae-499d-8c15-faa9aef0c3f2'
-        ];
-
-        const bt = (navigator as unknown as {
-            bluetooth: {
-                requestDevice(opts: unknown): Promise<{
-                    gatt?: {
-                        connect(): Promise<{
-                            getPrimaryServices(): Promise<Array<{
-                                getCharacteristics(): Promise<Array<{
-                                    properties: { write?: boolean; writeWithoutResponse?: boolean };
-                                    writeValueWithoutResponse?(value: BufferSource): Promise<void>;
-                                    writeValue?(value: BufferSource): Promise<void>;
-                                }>>;
-                            }>>;
-                            disconnect(): void;
-                        }>;
-                    };
-                }>;
-            };
-        }).bluetooth;
-
-        const device = await bt.requestDevice({
-            acceptAllDevices: true,
-            optionalServices: commonServices
-        });
-
-        const server = await device.gatt?.connect();
-        if (!server) throw new Error('No se pudo conectar por Bluetooth con la impresora.');
-
-        try {
-            const services = await server.getPrimaryServices();
-            let writableChar: {
-                properties: { write?: boolean; writeWithoutResponse?: boolean };
-                writeValueWithoutResponse?(value: BufferSource): Promise<void>;
-                writeValue?(value: BufferSource): Promise<void>;
-            } | null = null;
-
-            for (const service of services) {
-                const chars = await service.getCharacteristics().catch(() => []);
-                const found = chars.find(c => c.properties.writeWithoutResponse || c.properties.write);
-                if (found) {
-                    writableChar = found;
-                    break;
-                }
-            }
-
-            if (!writableChar) {
-                throw new Error('La impresora no expuso un canal de escritura BLE compatible. Prueba compartir el PDF a su app oficial.');
-            }
-
-            const chunkSize = 180;
-            for (let offset = 0; offset < payload.length; offset += chunkSize) {
-                const chunk = payload.slice(offset, Math.min(offset + chunkSize, payload.length));
-                if (writableChar.properties.writeWithoutResponse && writableChar.writeValueWithoutResponse) {
-                    await writableChar.writeValueWithoutResponse(chunk);
-                } else if (writableChar.writeValue) {
-                    await writableChar.writeValue(chunk);
-                }
-                await new Promise(res => setTimeout(res, 12));
-            }
-        } finally {
-            try {
-                server.disconnect();
-            } catch {
-                // ignore
-            }
-        }
-    }
-
-    private async openOrSharePdfFallback(pages: readonly PrintablePage[], title: string): Promise<void> {
-        const result = await this.sharePages(pages, title, 'pdf');
-        if (result === 'downloaded') {
-            const blob = buildMultiPagePdfBlob(pages, 0.96);
-            const url = URL.createObjectURL(blob);
-            window.open(url, '_blank');
-            window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-        }
-    }
-
-    private buildExactPrintHtml(pages: readonly PrintablePage[], title: string): string {
+    private buildExactPrintHtml(
+        pages: readonly { url: string; widthMm: number; heightMm: number }[],
+        title: string
+    ): string {
         const first = pages[0];
         const escapedTitle = this.escapeHtml(title);
         const sections = pages
             .map(
                 (p, idx) =>
                     `<section class="lbl-page${idx < pages.length - 1 ? ' page-break' : ''}" style="width:${p.widthMm}mm;height:${p.heightMm}mm;">` +
-                    `<img src="${p.canvas.toDataURL('image/png')}" alt="${escapedTitle}" style="width:${p.widthMm}mm;height:${p.heightMm}mm;">` +
+                    `<img src="${p.url}" alt="${escapedTitle}" style="width:${p.widthMm}mm;height:${p.heightMm}mm;">` +
                     `</section>`
             )
             .join('');
@@ -776,7 +1282,7 @@ export class UniversalLabelPrinterService {
             }
             ctx.drawImage(img, drawX, drawY, drawW, drawH);
         } catch {
-            // Si la imagen falló al cargar no bloqueamos la etiqueta entera
+            // Imagen no bloquea la etiqueta
         }
     }
 
@@ -814,11 +1320,8 @@ export class UniversalLabelPrinterService {
         const p = element.properties;
         ctx.strokeStyle = colorMode === 'color' && (p.stroke || p.color) ? (p.stroke || p.color!) : '#000000';
         ctx.lineWidth = Math.max(0.25, p.strokeWidth ?? 0.4) * pixelsPerMm;
-        if (p.style === 'dotted') {
-            ctx.setLineDash([pixelsPerMm * 0.8, pixelsPerMm * 1.2]);
-        } else if (p.style === 'dashed') {
-            ctx.setLineDash([pixelsPerMm * 2.2, pixelsPerMm * 1.4]);
-        }
+        if (p.style === 'dotted') ctx.setLineDash([pixelsPerMm * 0.8, pixelsPerMm * 1.2]);
+        else if (p.style === 'dashed') ctx.setLineDash([pixelsPerMm * 2.2, pixelsPerMm * 1.4]);
         ctx.beginPath();
         ctx.moveTo(0, height / 2);
         ctx.lineTo(width, height / 2);
@@ -976,10 +1479,38 @@ export class UniversalLabelPrinterService {
         window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
     }
 
-    private isIosDevice(): boolean {
-        if (typeof navigator === 'undefined') return false;
-        return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-            (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    private detectPlatform(): DevicePlatform {
+        if (typeof navigator === 'undefined') return 'desktop';
+        const ua = navigator.userAgent || '';
+        if (/iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+            return 'ios';
+        }
+        if (/Android/i.test(ua)) return 'android';
+        return 'desktop';
+    }
+
+    private concatUint8(parts: readonly Uint8Array[]): Uint8Array {
+        const total = parts.reduce((s, p) => s + p.length, 0);
+        const out = new Uint8Array(total);
+        let pos = 0;
+        for (const p of parts) {
+            out.set(p, pos);
+            pos += p.length;
+        }
+        return out;
+    }
+
+    private uint8ToBase64(bytes: Uint8Array): string {
+        const chunk = 0x8000;
+        const parts: string[] = [];
+        for (let i = 0; i < bytes.length; i += chunk) {
+            parts.push(String.fromCharCode(...bytes.subarray(i, Math.min(i + chunk, bytes.length))));
+        }
+        return btoa(parts.join(''));
+    }
+
+    private yieldUi(): Promise<void> {
+        return new Promise(resolve => setTimeout(resolve, 0));
     }
 
     private loadSettings(): PrinterCalibrationSettings {

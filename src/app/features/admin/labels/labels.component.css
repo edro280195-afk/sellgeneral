@@ -66,6 +66,32 @@ h1, h2, h3, h4, p { margin: 0; }
 
 /* Panel salida */
 .print-panel { position: sticky; top: 16px; display: grid; gap: 14px; }
+.panel-top-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+
+.wizard-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-radius: 18px; background: linear-gradient(135deg, #fff0f7, #fdf2ff); border: 1.5px solid #f5bed9; }
+.wb-text { display: grid; gap: 2px; max-width: 780px; }
+.wb-text strong { font-size: 14px; color: #541438; }
+.wb-text span { font-size: 12px; color: #7e4b66; line-height: 1.4; }
+
+.progress-box { padding: 10px 12px; border-radius: 14px; background: #fff0f7; border: 1px solid #f7c3dc; display: grid; gap: 6px; }
+.progress-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #7c1849; font-weight: 700; }
+.progress-track { height: 8px; border-radius: 999px; background: #f8d4e6; overflow: hidden; }
+.progress-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #ff0072, #ff66a8); transition: width 0.15s ease; }
+.rec-hint { font-size: 11px; color: #7e526b; line-height: 1.4; text-align: center; }
+
+.wiz-mask { position: fixed; inset: 0; z-index: 90; background: rgba(52, 10, 34, 0.58); backdrop-filter: blur(4px); display: grid; place-items: center; padding: 14px; }
+.wiz-card { width: min(640px, 100%); max-height: 90dvh; overflow-y: auto; border-radius: 24px; background: #fff; border: 2px solid #f6d5e6; box-shadow: 0 24px 60px rgba(58, 10, 36, 0.36); }
+.wiz-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; background: #fff7fb; border-bottom: 1px solid #f4dae8; }
+.wiz-head h3 { margin: 2px 0 0; font-size: 18px; font-weight: 800; color: #471232; }
+.wiz-close { width: 36px; height: 36px; border: 0; border-radius: 10px; background: #fff; color: #9c1153; font-weight: 800; }
+.wiz-grid { padding: 16px 20px; display: grid; gap: 10px; }
+.wiz-option { display: flex; align-items: flex-start; gap: 12px; width: 100%; text-align: left; padding: 14px; border-radius: 16px; border: 1.5px solid #f2d3e3; background: #fffafd; transition: border-color 0.15s, background 0.15s; }
+.wiz-option:hover, .wiz-option.active { border-color: #ff0072; background: #fff0f7; }
+.wiz-ico { font-size: 26px; line-height: 1; flex: none; margin-top: 2px; }
+.wiz-info { display: grid; gap: 3px; }
+.wiz-info strong { font-size: 14px; color: #471232; }
+.wiz-brands { font-size: 12px; color: #8c5c75; }
+.wiz-tip { font-size: 11px; color: #9c1153; font-weight: 700; line-height: 1.4; margin-top: 2px; }
 .count-strip { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 16px; background: #fff2f8; border: 1px solid #f7cde0; }
 .count-strip strong { font-size: 32px; line-height: 1; color: #ff0072; font-weight: 900; }
 .count-strip span, .count-strip small { display: block; }

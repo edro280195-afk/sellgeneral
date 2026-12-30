@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+    DEFAULT_PRINTER_SETTINGS,
+    GUIDED_PRINTER_PROFILES,
     LABEL_SIZE_PRESETS,
     alignSelection,
     computeSheetGrid,
@@ -7,14 +9,15 @@ import {
     resizeDesignCanvas,
     validateLabelDesign
 } from './label-presets.util';
-import { buildMultiPagePdf } from './label-pdf-builder';
+import { StreamingPdfBuilder, buildMultiPagePdf } from './label-pdf-builder';
+import { StreamingZipBuilder, computeCrc32 } from './label-zip-builder';
 import { buildEscPosCommand, buildTsplCommand, buildZplCommand } from './label-thermal-encoder';
+import { UniversalLabelPrinterService } from './universal-label-printer.service';
 import { LabelDesignDefinition } from '../../models';
 
 function fakeCanvas(width: number, height: number): HTMLCanvasElement {
     const pixels = new Uint8ClampedArray(width * height * 4);
     pixels.fill(255);
-    // Primera fila en negro para verificar bitmap
     for (let x = 0; x < Math.min(8, width); x++) {
         pixels[x * 4] = 0;
         pixels[x * 4 + 1] = 0;
@@ -26,7 +29,8 @@ function fakeCanvas(width: number, height: number): HTMLCanvasElement {
         getContext: () => ({
             getImageData: () => ({ data: pixels })
         }),
-        toDataURL: () => 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AVN//2Q=='
+        toDataURL: () =>
+            'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AVN//2Q=='
     } as unknown as HTMLCanvasElement;
 }
 
@@ -38,7 +42,6 @@ describe('Motor Universal de Etiquetas', () => {
         expect(grid50.perPage).toBe(12);
 
         const grid80x50 = computeSheetGrid(80, 50, 'letter', 8, 4, true);
-        // 80×50 rotado a 50×80 cabe 3×3 = 9 vs normal 2×4 = 8 -> elige 9!
         expect(grid80x50.perPage).toBeGreaterThanOrEqual(8);
         expect(grid80x50.startXMm).toBeGreaterThanOrEqual(8);
 
@@ -70,8 +73,9 @@ describe('Motor Universal de Etiquetas', () => {
         expect(issues.filter(i => i.severity === 'error')).toEqual([]);
     });
 
-    it('ofrece al menos 10 tamaños preset y alinea/distribuye selecciones múltiples', () => {
+    it('ofrece 10 tamaños preset, 5 perfiles guiados y alinea/distribuye selecciones múltiples', () => {
         expect(LABEL_SIZE_PRESETS.length).toBeGreaterThanOrEqual(10);
+        expect(GUIDED_PRINTER_PROFILES.length).toBe(5);
 
         const items = [
             { id: 'a', type: 'text' as const, x: 5, y: 10, width: 10, height: 6, rotation: 0, visible: true, zIndex: 1, properties: {} },
@@ -87,18 +91,62 @@ describe('Motor Universal de Etiquetas', () => {
         expect(distributed.get('b')?.x).toBe(35);
     });
 
-    it('construye un PDF 1.4 multipágina válido con MediaBox en puntos exactos', () => {
-        const pdfBytes = buildMultiPagePdf([
-            { canvas: fakeCanvas(16, 16), widthMm: 50, heightMm: 50 },
-            { canvas: fakeCanvas(16, 16), widthMm: 101.6, heightMm: 152.4 }
-        ]);
+    it('construye un PDF 1-bit FlateDecode sin pérdida para 100 etiquetas en streaming reutilizando un canvas', () => {
+        const builder = new StreamingPdfBuilder();
+        const sharedCanvas = fakeCanvas(32, 16);
+        for (let i = 0; i < 100; i++) {
+            builder.addCanvasPage(sharedCanvas, 101.6, 152.4, true);
+        }
+        const pdfBytes = builder.finish();
         const text = new TextDecoder('latin1').decode(pdfBytes);
 
         expect(text.startsWith('%PDF-1.4')).toBe(true);
-        expect(text).toContain('/Count 2');
-        expect(text).toContain('/MediaBox [0 0 141.73 141.73]');
+        expect(text).toContain('/Count 100');
         expect(text).toContain('/MediaBox [0 0 288 432]');
+        expect(text).toContain('/ColorSpace /DeviceGray /BitsPerComponent 1 /Filter /FlateDecode');
         expect(text).toContain('%%EOF');
+    });
+
+    it('construye PDF a color (DCTDecode JPEG) cuando monochrome es falso', () => {
+        const pdfBytes = buildMultiPagePdf([
+            { canvas: fakeCanvas(16, 16), widthMm: 50, heightMm: 50, monochrome: false }
+        ]);
+        const text = new TextDecoder('latin1').decode(pdfBytes);
+        expect(text).toContain('/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode');
+        expect(text).toContain('/MediaBox [0 0 141.73 141.73]');
+    });
+
+    it('empaqueta múltiples PNGs en un archivo ZIP estándar con CRC-32 válido', () => {
+        expect(computeCrc32(new TextEncoder().encode('123456789'))).toBe(0xcbf43926);
+
+        const zip = new StreamingZipBuilder();
+        zip.addFile('001-Mariana-B1.png', new Uint8Array([137, 80, 78, 71]));
+        zip.addFile('002-Sofía-B2.png', new Uint8Array([137, 80, 78, 71, 13, 10]));
+        const bytes = zip.finish();
+        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+
+        // Local file header PK\x03\x04
+        expect(view.getUint32(0, true)).toBe(0x04034b50);
+        // End of central directory PK\x05\x06 at the end (22 bytes)
+        expect(view.getUint32(bytes.length - 22, true)).toBe(0x06054b50);
+        // Entry count = 2
+        expect(view.getUint16(bytes.length - 12, true)).toBe(2);
+    });
+
+    it('recomienda la acción principal óptima según iOS, Android o PC y tipo de impresora', () => {
+        const svc = new UniversalLabelPrinterService();
+
+        const iosRoll = svc.getRecommendedAction({ ...DEFAULT_PRINTER_SETTINGS, paperMode: 'roll', printerProfileId: 'thermal-4x6' }, 'ios');
+        expect(iosRoll.action).toBe('share-pdf');
+
+        const iosSheet = svc.getRecommendedAction({ ...DEFAULT_PRINTER_SETTINGS, paperMode: 'letter', printerProfileId: 'home-sheet' }, 'ios');
+        expect(iosSheet.action).toBe('print');
+
+        const androidRawbt = svc.getRecommendedAction({ ...DEFAULT_PRINTER_SETTINGS, paperMode: 'roll', printerProfileId: 'generic-58-80' }, 'android');
+        expect(androidRawbt.action).toBe('rawbt');
+
+        const desktopPrint = svc.getRecommendedAction({ ...DEFAULT_PRINTER_SETTINGS, paperMode: 'roll', printerProfileId: 'thermal-4x6' }, 'desktop');
+        expect(desktopPrint.action).toBe('print');
     });
 
     it('codifica comandos térmicos TSPL, ZPL y ESC/POS válidos para cualquier impresora', () => {
@@ -117,7 +165,6 @@ describe('Motor Universal de Etiquetas', () => {
         expect(zpl).toContain('^XZ');
 
         const escpos = buildEscPosCommand(canvas);
-        // ESC @ (0x1b 0x40) ... GS v 0 (0x1d 0x76 0x30)
         expect(escpos[0]).toBe(0x1b);
         expect(escpos[1]).toBe(0x40);
         expect(escpos).toContain(0x1d);

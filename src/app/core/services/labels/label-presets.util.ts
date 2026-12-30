@@ -129,6 +129,84 @@ export const LABEL_SIZE_PRESETS: readonly LabelSizePreset[] = [
 export type PaperMode = 'roll' | 'letter' | 'a4';
 export type LabelColorMode = 'thermal' | 'color';
 export type OutputRotation = 0 | 90 | 180 | 270;
+export type PrinterProfileId = 'thermal-4x6' | 'mini-50' | 'generic-58-80' | 'home-sheet' | 'custom-any';
+export type DevicePlatform = 'ios' | 'android' | 'desktop';
+
+export interface GuidedPrinterProfile {
+    id: PrinterProfileId;
+    icon: string;
+    title: string;
+    brands: string;
+    defaultPresetId: string;
+    recommendedPaperMode: PaperMode;
+    recommendedColorMode: LabelColorMode;
+    tipIos: string;
+    tipAndroid: string;
+    tipDesktop: string;
+}
+
+export const GUIDED_PRINTER_PROFILES: readonly GuidedPrinterProfile[] = [
+    {
+        id: 'thermal-4x6',
+        icon: '📦',
+        title: 'Térmica de envíos 4×6"',
+        brands: 'Munbyn, Rollo, AIYIN E40, Jadens, Nelko, Phomemo PM-246S, Zebra',
+        defaultPresetId: 'shipping-4x6',
+        recommendedPaperMode: 'roll',
+        recommendedColorMode: 'thermal',
+        tipIos: 'Te generamos 1 solo PDF exacto con todas tus etiquetas (1 o 100). Toca “Abrir en tu app” y elige FlashLabel, Labelife, Munbyn o AirPrint.',
+        tipAndroid: 'Abre el PDF directo en tu app de impresora o imprímelo por RawBT / Mopria de un solo jalón.',
+        tipDesktop: 'Imprime directo por USB/WiFi/Bluetooth al tamaño 4×6" (escala 100%, sin márgenes).'
+    },
+    {
+        id: 'mini-50',
+        icon: '🎀',
+        title: 'Mini térmica portátil (50 mm)',
+        brands: 'NIIMBOT B1 / B21 / B3S, Phomemo M110 / M220, etiquetas 50×50 o 50×30',
+        defaultPresetId: 'square-50x50',
+        recommendedPaperMode: 'roll',
+        recommendedColorMode: 'thermal',
+        tipIos: 'Mandamos PDF nítido o paquete PNG listo para abrir en la app de NIIMBOT o Print Master.',
+        tipAndroid: 'Envía el PDF directo a NIIMBOT / Print Master o descarga el paquete ZIP de imágenes.',
+        tipDesktop: 'Imprime directo por USB/Bluetooth en 50×50 o 50×30 mm, o descarga el PDF exacto.'
+    },
+    {
+        id: 'generic-58-80',
+        icon: '⚡',
+        title: 'Térmica económica 58 / 80 mm',
+        brands: 'Xprinter, Gprinter, térmicas Bluetooth/USB genéricas con RawBT',
+        defaultPresetId: 'thermal-80x50',
+        recommendedPaperMode: 'roll',
+        recommendedColorMode: 'thermal',
+        tipIos: 'Genera 1 solo PDF exacto listo para abrir en tu app térmica o imprimir desde compu.',
+        tipAndroid: 'Con RawBT instalado puedes imprimir 1 o 100 etiquetas por Bluetooth en 1 solo toque.',
+        tipDesktop: 'Imprime directo por sistema o descarga comandos TSPL / ESC-POS listos.'
+    },
+    {
+        id: 'home-sheet',
+        icon: '🖨️',
+        title: 'Impresora normal de casa (Carta / A4)',
+        brands: 'HP, Epson, Canon, Brother láser o tinta (papel adhesivo o normal)',
+        defaultPresetId: 'medium-100x75',
+        recommendedPaperMode: 'letter',
+        recommendedColorMode: 'color',
+        tipIos: 'Acomodamos varias etiquetas por hoja Carta con líneas punteadas de corte listas para AirPrint.',
+        tipAndroid: 'Acomodamos varias etiquetas por hoja Carta con guías de corte listas para Android Print o PDF.',
+        tipDesktop: 'Imprime varias etiquetas por hoja Carta/A4 a color y con guías suaves para recortar.'
+    },
+    {
+        id: 'custom-any',
+        icon: '📐',
+        title: 'Otra impresora o medida personalizada',
+        brands: 'Cualquier tamaño de 20×15 mm hasta hoja completa',
+        defaultPresetId: 'compact-100x50',
+        recommendedPaperMode: 'roll',
+        recommendedColorMode: 'thermal',
+        tipIos: 'Crea tu medida exacta en milímetros y exporta 1 PDF sin pérdida listo para cualquier app.',
+        tipAndroid: 'Crea tu medida exacta y envía por PDF, RawBT, impresión Android o Bluetooth.',
+        tipDesktop: 'Usa cualquier medida en mm en rollo o acomodada automáticamente en Carta/A4.'
+    }
+];
 
 export interface SheetFormatSpec {
     id: 'letter' | 'a4';
@@ -143,6 +221,7 @@ export const SHEET_FORMATS: Record<'letter' | 'a4', SheetFormatSpec> = {
 };
 
 export interface PrinterCalibrationSettings {
+    printerProfileId: PrinterProfileId | null;
     paperMode: PaperMode;
     colorMode: LabelColorMode;
     dpi: 203 | 300;
@@ -158,6 +237,7 @@ export interface PrinterCalibrationSettings {
 }
 
 export const DEFAULT_PRINTER_SETTINGS: PrinterCalibrationSettings = {
+    printerProfileId: null,
     paperMode: 'roll',
     colorMode: 'thermal',
     dpi: 203,

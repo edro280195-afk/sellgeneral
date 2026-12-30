@@ -1,0 +1,317 @@
+<div class="show"
+     [class.abierto]="abierto()"
+     [class.portada]="vista() === 'portada'"
+     [attr.data-tema]="temaEscenario()">
+  <div class="sala" aria-hidden="true">
+    <div class="luz"></div>
+    <div class="luz"></div>
+    <div class="piso"></div>
+    @for (d of destellos; track $index) {
+      <svg class="destello" viewBox="0 0 24 24"
+           [style.left.%]="d.left"
+           [style.top.%]="d.top"
+           [style.width.px]="d.lado"
+           [style.animation-delay.s]="d.retraso">
+        <path d="M12 0c1 8 4 11 12 12-8 1-11 4-12 12-1-8-4-11-12-12C8 11 11 8 12 0Z" />
+      </svg>
+    }
+  </div>
+
+  <div class="telon izq" aria-hidden="true"></div>
+  <div class="telon der" aria-hidden="true"></div>
+
+  <nav class="barra" aria-label="Navegación de la gala">
+    <button type="button" class="marca-btn" (click)="irALista()" [disabled]="ocupado()" [attr.aria-label]="'Ver lista de ' + nombreTienda()">
+      @if (theme.logoUrl(); as logo) {
+        <img [src]="logo" [alt]="nombreTienda()" class="logo-nav" />
+      } @else {
+        <span class="logo-fallback"><app-ruleta-motivo [tema]="temaEscenario()" /></span>
+      }
+    </button>
+
+    <div class="pestanas">
+      @for (r of ruletas(); track r.id; let i = $index) {
+        <button type="button"
+                (click)="irARuleta(i)"
+                [disabled]="ocupado()"
+                [attr.aria-current]="vista() === 'ruleta' && indiceSeguro() === i"
+                [attr.aria-label]="'Ruleta ' + r.nombre">
+          <span class="tab-motivo"><app-ruleta-motivo [tema]="r.tema" /></span>
+          <i>{{ r.nombre }}</i>
+          <span>{{ rangoCorto(r.id) || r.nombre }}</span>
+        </button>
+      }
+    </div>
+
+    <div class="nav-acciones">
+      @if (totalGanadorasActuales() > 0 && vista() !== 'final') {
+        <button type="button" class="redondo" (click)="irAlFinal()" [disabled]="ocupado()" aria-label="Ver cuadro de ganadoras" title="Ver ganadoras">
+          <svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4ZM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3" /></svg>
+        </button>
+      }
+      <button type="button" class="redondo" (click)="alternarSonido()" aria-label="Sonido" [attr.aria-pressed]="estado().sonido">
+        <svg viewBox="0 0 24 24">
+          <path d="M4 9v6h4l5 4V5L8 9z" />
+          @if (estado().sonido) {
+            <path d="M16.5 9a4.5 4.5 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11" />
+          } @else {
+            <path d="m17 9.5 5 5M22 9.5l-5 5" />
+          }
+        </svg>
+      </button>
+      <button type="button" class="redondo" (click)="pedirSalida()" aria-label="Salir del show">
+        <svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19" /></svg>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ══ PORTADA ══ -->
+  <div class="frente" [class.oculto]="vista() !== 'portada'">
+    @if (theme.logoUrl(); as logo) {
+      <img [src]="logo" [alt]="nombreTienda()" class="logo-portada" />
+    } @else {
+      <div class="emblema-portada">
+        <app-ruleta-motivo [tema]="temaEscenario()" />
+      </div>
+    }
+    <span class="tienda-pill">{{ nombreTienda() }}</span>
+    <h1>{{ estado().tituloShow || 'La gran rifa de las consentidas' }}</h1>
+    <p>
+      {{ totalClientas() }} {{ totalClientas() === 1 ? 'clienta' : 'clientas' }},
+      {{ ruletas().length }} {{ ruletas().length === 1 ? 'ruleta' : 'ruletas' }} y
+      {{ porGanar() }} {{ porGanar() === 1 ? 'ganadora' : 'ganadoras' }}.
+    </p>
+    <button type="button" class="ir oro" (click)="abrirTelon()">Abrir el telón</button>
+    <button type="button" class="volver" (click)="salir.emit()">Volver a preparar</button>
+  </div>
+
+  <!-- ══ TELÓN INTERMEDIO ENTRE RULETAS ══ -->
+  <div class="frente" [class.oculto]="!intermedio()" aria-live="polite">
+    @if (intermedio()) {
+      <span class="motivo"><app-ruleta-motivo [tema]="juego().tema" /></span>
+      <div class="cursiva">Ruleta {{ juego().nombre }}</div>
+      <h1>{{ rangoDe(juego().id) ? 'Clientas ' + rangoDe(juego().id) : clientasActuales().length + ' participantes' }}</h1>
+    }
+  </div>
+
+  <main>
+    <!-- ══ VISTA 1: LISTA DE PARTICIPANTES ══ -->
+    @if (vista() === 'lista') {
+      <div class="lista">
+        <h1>Las {{ totalClientas() }} clientas consentidas</h1>
+        <div class="cuadricula" [class]="gridColsClass()">
+          @for (r of ruletas(); track r.id) {
+            <section class="grupo">
+              <h2>
+                <span class="grupo-motivo"><app-ruleta-motivo [tema]="r.tema" /></span>
+                <span class="grupo-titulo">{{ r.nombre }}</span>
+                @if (rangoDe(r.id); as rango) {
+                  <span class="grupo-rango">{{ rango }}</span>
+                }
+              </h2>
+              <ol>
+                @for (c of clientasDe(r.id); track c.id) {
+                  <li [class.gano]="resultado(r, c.id)">
+                    <b>{{ estado().numeros ? c.numero : '♥' }}</b>
+                    <span>{{ nombre(c) }}</span>
+                    @if (resultado(r, c.id); as l) {
+                      <em>{{ nombreLugar(l) }}</em>
+                    }
+                  </li>
+                }
+              </ol>
+            </section>
+          }
+        </div>
+        <div class="pie">
+          <button type="button" class="ir" (click)="irARuleta(indiceSeguro())" [disabled]="ocupado()">
+            Ir a la ruleta {{ juego().nombre }}
+          </button>
+        </div>
+      </div>
+    }
+
+    <!-- ══ VISTA 2: ESCENARIO DE LA RULETA ACTIVA ══ -->
+    @if (vista() === 'ruleta') {
+      <div class="juego" [class.cerca]="cerca()">
+        <h1>Ruleta {{ juego().nombre }}</h1>
+
+        <ol class="nomina">
+          @for (c of clientasActuales(); track c.id) {
+            <li [class.gano]="resultado(juego(), c.id)"
+                [class.salio]="resultado(juego(), c.id) === 0"
+                [class.aqui]="flecha()?.id === c.id">
+              <b>{{ estado().numeros ? c.numero : '♥' }}</b>
+              <span>{{ nombre(c) }}</span>
+              @if (resultado(juego(), c.id); as l) {
+                <em>{{ l }}º</em>
+              }
+            </li>
+          }
+        </ol>
+
+        <app-ruleta-rueda class="rueda"
+                          [class.girando]="girando()"
+                          [tema]="juego().tema"
+                          [entradas]="entradas()"
+                          [numeros]="estado().numeros"
+                          (click)="girar()" />
+
+        <div class="placa" [class.sale]="fuera()">
+          @if (flecha(); as c) {
+            @if (estado().numeros) {
+              <span class="num">{{ numeroEnRuletaActual(c) }}</span>
+            }
+            <b>{{ nombre(c) }}</b>
+          } @else if (fuera(); as c) {
+            <div>
+              <small>Queda fuera</small>
+              <b>{{ nombre(c) }}</b>
+            </div>
+          } @else if (!turno()) {
+            <b>Ruleta completa ✨</b>
+          } @else if (!salidas().length) {
+            <button type="button" class="paso"
+                    (click)="cambiarGiros(-1)"
+                    [disabled]="juego().giros <= juego().ganadoras"
+                    aria-label="Un giro menos">−</button>
+            <div aria-live="polite">
+              <b>{{ juego().giros }} {{ juego().giros === 1 ? 'giro' : 'giros' }}</b>
+              <small>{{ resumen(juego()) }}</small>
+            </div>
+            <button type="button" class="paso"
+                    (click)="cambiarGiros(1)"
+                    [disabled]="juego().giros >= clientasActuales().length"
+                    aria-label="Un giro más">+</button>
+          } @else {
+            <div>
+              {{ quedan() === 1 ? 'Queda 1 clienta' : 'Quedan ' + quedan() + ', todas con la misma oportunidad' }}
+            </div>
+          }
+        </div>
+
+        <ol class="podio" #podio [class.tira]="juego().ganadoras > 3" [style.--n]="juego().ganadoras">
+          @for (l of lugaresPorRuleta()[indiceSeguro()]; track l) {
+            <li [class.listo]="ganadora(juego(), l)" [class.sigue]="turno()?.lugar === l">
+              <h3>{{ nombreLugar(l) }}</h3>
+              @if (juego().premios[l - 1]; as premio) {
+                <small>{{ premio }}</small>
+              }
+              @if (ganadora(juego(), l); as g) {
+                <p>{{ nombre(g) }}</p>
+              } @else if (!juego().premios[l - 1]) {
+                <p>Por salir</p>
+              }
+            </li>
+          }
+        </ol>
+
+        <div class="accion">
+          @if (turno(); as t) {
+            <p>
+              Giro {{ t.numero }} de {{ juego().giros }}:
+              {{ t.lugar ? 'la que salga gana' : 'la que salga queda fuera' }}
+            </p>
+            <button type="button" class="ir" [class.oro]="t.lugar" (click)="girar()" [disabled]="ocupado()">
+              {{ girando() ? 'Girando…' : t.lugar ? 'Girar por el ' + nombreLugar(t.lugar).toLowerCase() : 'Girar' }}
+            </button>
+          } @else if (siguienteRuleta(); as sig) {
+            <button type="button" class="ir" (click)="irARuleta(indiceSeguro() + 1)" [disabled]="ocupado()">
+              Pasar a la ruleta {{ sig.nombre }}
+            </button>
+          } @else {
+            <button type="button" class="ir oro" (click)="irAlFinal()" [disabled]="ocupado()">
+              Ver a las ganadoras 🏆
+            </button>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- ══ VISTA 3: CUADRO FINAL DE GANADORAS ══ -->
+    @if (vista() === 'final') {
+      <div class="final" [class.muchas]="porGanar() > 12">
+        <h1>
+          {{ totalGanadorasActuales() === porGanar()
+            ? 'Nuestras ' + totalGanadorasActuales() + (totalGanadorasActuales() === 1 ? ' ganadora' : ' ganadoras')
+            : 'Ganadoras hasta ahora' }}
+        </h1>
+
+        <div class="cuadricula" [class]="gridColsClass()">
+          @for (r of ruletas(); track r.id; let i = $index) {
+            <section class="grupo">
+              <h2>
+                <span class="grupo-motivo"><app-ruleta-motivo [tema]="r.tema" /></span>
+                <span class="grupo-titulo">{{ r.nombre }}</span>
+                @if (rangoDe(r.id); as rango) {
+                  <span class="grupo-rango">{{ rango }}</span>
+                }
+              </h2>
+              <ol>
+                @for (l of lugaresPorRuleta()[i]; track l) {
+                  <li>
+                    <b>{{ l }}</b>
+                    <span>
+                      @if (ganadora(r, l); as g) {
+                        {{ nombre(g) }}
+                      } @else {
+                        Por salir
+                      }
+                      @if (r.premios[l - 1]; as premio) {
+                        <small>{{ premio }}</small>
+                      }
+                    </span>
+                  </li>
+                }
+              </ol>
+            </section>
+          }
+        </div>
+
+        <div class="final-acciones">
+          <button type="button" class="copiar" (click)="copiarGanadoras()">
+            📋 {{ copiado() || 'Copiar lista de ganadoras' }}
+          </button>
+          <button type="button" class="copiar wa" (click)="compartirWhatsapp()">
+            💬 Compartir por WhatsApp
+          </button>
+        </div>
+      </div>
+    }
+  </main>
+
+  <!-- ══ REVELACIÓN CINEMATOGRÁFICA DE GANADORA ══ -->
+  @if (revelada(); as g) {
+    <div class="revela" role="dialog" aria-modal="true" aria-label="Ganadora">
+      <div class="rayos"></div>
+      <span class="motivo"><app-ruleta-motivo [tema]="juego().tema" /></span>
+      <div class="cursiva">{{ palabraLugar(g.lugar) }}</div>
+      <h2 [style.font-size]="g.tamano" [attr.aria-label]="g.nombre">
+        @for (p of g.palabras; track $index) {
+          <span>@for (l of p; track $index) {<i [style.animation-delay]="l.retraso">{{ l.letra }}</i>}</span>{{ ' ' }}
+        }
+      </h2>
+      @if (g.premio) {
+        <p class="premio">{{ g.premio }}</p>
+      }
+      @if (estado().numeros) {
+        <p>Clienta #{{ g.numero }} · Ruleta {{ g.ruletaNombre }}</p>
+      }
+      <button type="button" class="ir oro" (click)="continuar()">Continuar</button>
+    </div>
+  }
+
+  <!-- ══ MODAL DE SALIDA COMPATIBLE 100% CON iOS SAFARI / PWA ══ -->
+  @if (mostrandoSalida()) {
+    <div class="modal-backdrop" (click)="cerrarSalida()" role="dialog" aria-modal="true" aria-labelledby="salirTitulo">
+      <div class="modal-card" (click)="$event.stopPropagation()">
+        <h2 id="salirTitulo">¿Salir del show?</h2>
+        <p>Vas a pasar a la pantalla privada, donde se ven los montos de compra. Si estás en vivo, deja de compartir primero. Todos los resultados quedan guardados.</p>
+        <div class="modal-btns">
+          <button type="button" class="ir" (click)="cerrarSalida()">Seguir en el show</button>
+          <button type="button" class="copiar" (click)="confirmarSalida()">Salir a preparación</button>
+        </div>
+      </div>
+    </div>
+  }
+</div>

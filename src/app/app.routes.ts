@@ -140,6 +140,11 @@ export const routes: Routes = [
                 loadComponent: () => import('./features/admin/raffles/raffle-detail/raffle-detail.component').then(m => m.RaffleDetailComponent)
             },
             {
+                path: 'ruletas',
+                canActivate: [subscriptionGuard],
+                loadComponent: () => import('./features/admin/ruletas/ruletas.component').then(m => m.RuletasComponent)
+            },
+            {
                 path: 'subscription',
                 loadComponent: () => import('./features/admin/subscription/subscription.component').then(m => m.SubscriptionComponent)
             },

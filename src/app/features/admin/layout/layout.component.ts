@@ -97,7 +97,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
       { label: 'Inventario', iconPath: 'm3 9 2 11h14l2-11ZM8 9a4 4 0 0 1 8 0M12 3v6M7 13v3M12 13v3M17 13v3', route: '/admin/inventory', featureKey: 'LabelPrinting', showLocked: true },
       { label: 'Etiquetas', iconPath: 'M20.59 13.41 13.42 20.6a2 2 0 0 1-2.83 0L3.4 13.4a2 2 0 0 1-.59-1.41V5a2 2 0 0 1 2-2h7a2 2 0 0 1 1.41.59l7.18 7.18a2 2 0 0 1 0 2.83ZM7.5 7.5h.01', route: '/admin/labels', featureKey: 'LabelPrinting', showLocked: true },
       { label: 'Tandas', iconPath: 'm17 1 4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3', route: '/admin/tandas', featureKey: 'TandasRaffles', showLocked: true },
-      { label: 'Sorteos', iconPath: 'm13 19 8-8-4-4-8 8M2 22l4-1 14-14-3-3L3 18ZM14 4 13 2M18 3l1-2M20 7l2-1', route: '/admin/raffles', featureKey: 'TandasRaffles', showLocked: true },
+      { label: 'Ruletas', iconPath: 'M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20ZM12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6ZM12 2v7M12 15v7M2 12h7M15 12h7', route: '/admin/raffles', featureKey: 'TandasRaffles', showLocked: true },
       { label: 'Proveedores', iconPath: 'M2 20h20M4 20V9l6 3V9l6 3V5h4v15M8 16h1M12 16h1M16 16h1', route: '/admin/suppliers' },
       { label: 'Reportes', iconPath: 'M4 19V5M4 19h17M8 16v-4M12 16V8M16 16v-6M20 16v-9', route: '/admin/reports', featureKey: 'Exports', showLocked: true },
       { label: 'Notificaciones', iconPath: 'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4', route: '/admin/notifications' },

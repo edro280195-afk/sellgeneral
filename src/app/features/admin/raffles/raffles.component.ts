@@ -5,12 +5,13 @@ import { Router, RouterLink } from '@angular/router';
 import { RaffleService } from '../../../core/services/raffle.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { RaffleSummaryDto } from '../../../core/models';
+import { RuletasComponent } from '../ruletas/ruletas.component';
 import { gsap } from 'gsap';
 
 @Component({
     selector: 'app-raffles',
     standalone: true,
-    imports: [CommonModule, FormsModule, RouterLink],
+    imports: [CommonModule, FormsModule, RouterLink, RuletasComponent],
     template: `
         <div class="relative min-w-0 overflow-hidden -m-4 lg:-m-8 p-4 lg:p-8">
             <div class="absolute inset-0 pointer-events-none z-[-1] overflow-hidden">
@@ -22,20 +23,54 @@ import { gsap } from 'gsap';
             </div>
 
             <div class="space-y-6 relative z-10 max-w-7xl mx-auto">
+                <!-- Selector de modo: Ruletas de Gala vs Sorteos con Boletos -->
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                    <div class="inline-flex flex-wrap p-1.5 rounded-full bg-white/80 backdrop-blur-md border border-pink-200 shadow-sm gap-1">
+                        <button type="button"
+                                (click)="setMode('gala')"
+                                class="px-4 sm:px-5 py-2.5 rounded-full text-sm font-black transition-all cursor-pointer touch-manipulation"
+                                [class]="activeMode() === 'gala'
+                                  ? 'bg-gradient-to-r from-pink-600 to-rose-500 text-white shadow-md shadow-pink-200'
+                                  : 'text-pink-800 hover:bg-pink-50'">
+                            🎡 Ruletas en Vivo (Consentidas)
+                        </button>
+                        <button type="button"
+                                (click)="setMode('boletos')"
+                                class="px-4 sm:px-5 py-2.5 rounded-full text-sm font-black transition-all cursor-pointer touch-manipulation"
+                                [class]="activeMode() === 'boletos'
+                                  ? 'bg-gradient-to-r from-pink-600 to-rose-500 text-white shadow-md shadow-pink-200'
+                                  : 'text-pink-800 hover:bg-pink-50'">
+                            🎟️ Sorteos con Boletos
+                            @if (raffles().length > 0) {
+                                <span class="ml-1.5 px-2 py-0.5 rounded-full text-[11px]"
+                                      [class]="activeMode() === 'boletos' ? 'bg-white/25 text-white' : 'bg-pink-100 text-pink-700'">
+                                    {{ raffles().length }}
+                                </span>
+                            }
+                        </button>
+                    </div>
+
+                    @if (activeMode() === 'boletos') {
+                        <button routerLink="/admin/raffles/new" class="btn-coquette bg-gradient-to-r from-pink-500 to-rose-500 text-white px-7 py-2.5 rounded-full shadow-pink-200/50 shadow-xl hover:scale-105 transition-all duration-300 font-black">
+                            <span>💖</span> Crear Nuevo Sorteo
+                        </button>
+                    }
+                </div>
+
+                @if (activeMode() === 'gala') {
+                    <app-ruletas />
+                } @else {
                 <div class="flex flex-wrap items-center justify-between gap-6 animate-slide-down">
                     <div class="min-w-0">
                         <h1 class="min-w-0 text-2xl sm:text-4xl font-black text-pink-900 font-display flex flex-wrap items-center gap-2 sm:gap-4">
                             <span class="animate-wiggle inline-block drop-shadow-xl">✨</span>
-                            Centro de Sorteos
+                            Sorteos con Boletos
                         </h1>
                         <p class="text-pink-500 font-medium ml-1 mt-2 flex items-center gap-2">
                             <span class="w-8 h-px bg-pink-200"></span>
-                            Gestiona y premia a tu comunidad con estilo
+                            Gestiona sorteos por boletos y premia a tu comunidad con estilo
                         </p>
                     </div>
-                    <button routerLink="/admin/raffles/new" class="btn-coquette bg-gradient-to-r from-pink-500 to-rose-500 text-white px-8 py-3 rounded-full shadow-pink-200/50 shadow-2xl hover:scale-105 transition-all duration-300 font-black">
-                        <span>💖</span> Crear Nuevo Sorteo
-                    </button>
                 </div>
 
                 <!-- Quick Stats -->
@@ -170,15 +205,17 @@ import { gsap } from 'gsap';
                         </div>
                     }
                 }
+                }
             </div>
         </div>
     `
 })
-export class RafflesComponent implements OnInit {
+export class RafflesComponent implements OnInit, AfterViewInit {
     private readonly raffleService = inject(RaffleService);
     private readonly toast = inject(ToastService);
     private readonly router = inject(Router);
 
+    activeMode = signal<'gala' | 'boletos'>('gala');
     raffles = signal<RaffleSummaryDto[]>([]);
     loading = signal(true);
     searchQuery = signal('');
@@ -195,11 +232,23 @@ export class RafflesComponent implements OnInit {
     }
 
     ngAfterViewInit() {
-        this.animateCards();
+        if (this.activeMode() === 'boletos') {
+            this.animateCards();
+        }
+    }
+
+    setMode(mode: 'gala' | 'boletos') {
+        this.activeMode.set(mode);
+        if (mode === 'boletos') {
+            this.animateCards();
+        }
     }
 
     animateCards() {
         setTimeout(() => {
+            if (typeof document === 'undefined' || document.querySelectorAll('.raffle-card').length === 0) {
+                return;
+            }
             gsap.from('.raffle-card', {
                 y: 60,
                 opacity: 0,

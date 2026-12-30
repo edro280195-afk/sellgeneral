@@ -1,15 +1,21 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import {
   CreatePayoutAccountRequest,
+  MercadoPagoPaymentSettingsDto,
   PayoutAccountDto,
   PayoutAccountKind,
   UpdatePayoutAccountRequest,
 } from '../../../core/models';
+import { AuthService } from '../../../core/services/auth.service';
+import { BrandService } from '../../../core/services/brand.service';
+import { BusinessBootstrapService } from '../../../core/services/business-bootstrap.service';
 import { PayoutAccountsService } from '../../../core/services/payout-accounts.service';
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import { AppIconName } from '../../../shared/components/app-icon/app-icon.registry';
+import { Subscription } from 'rxjs';
 
 interface PayoutAccountKindOption {
   value: PayoutAccountKind;
@@ -27,6 +33,18 @@ interface PayoutAccountForm {
   isDefault: boolean;
 }
 
+interface BusinessBrandForm {
+  name: string;
+  primaryColor: string;
+  accentColor: string;
+}
+
+interface MercadoPagoForm {
+  publicKey: string;
+  accessToken: string;
+  clearAccessToken: boolean;
+}
+
 @Component({
   selector: 'app-settings',
   standalone: true,
@@ -40,9 +58,58 @@ interface PayoutAccountForm {
         <div>
           <p class="settings-eyebrow">Tu tienda, a tu manera</p>
           <h1>Configuración</h1>
-          <p class="settings-intro">Administra cómo te pagan tus clientas. Los cambios aparecen en tus enlaces de pedidos y tandas.</p>
+          <p class="settings-intro">Administra la identidad, los cobros y el acceso de {{ bootstrap.me()?.name || 'tu negocio' }}. Los cambios de tienda se guardan solo para el negocio activo.</p>
         </div>
       </header>
+
+      <section class="settings-section card-coquette" aria-labelledby="business-settings-title">
+        <div class="section-heading">
+          <div>
+            <p class="section-eyebrow">Negocio activo</p>
+            <h2 id="business-settings-title">Identidad de la tienda</h2>
+            <p>Personaliza el nombre y los colores que aparecen en el panel y en los enlaces de tus clientas.</p>
+          </div>
+        </div>
+
+        @if (brandNotice()) {
+          <div class="settings-notice" role="status" aria-live="polite">
+            <app-icon name="check-circle" [size]="16" /><span>{{ brandNotice() }}</span>
+          </div>
+        }
+        @if (brandError()) {
+          <div class="settings-error" role="alert">
+            <app-icon name="alert-circle" [size]="16" /><span>{{ brandError() }}</span>
+          </div>
+        }
+
+        @if (brandLoading()) {
+          <div class="empty-state" role="status">Cargando la identidad de tu tienda…</div>
+        } @else {
+          <form class="account-form" (ngSubmit)="saveBrand()">
+            <div class="form-grid">
+              <label class="field field-wide">
+                <span>Nombre del negocio <b aria-hidden="true">*</b></span>
+                <input name="businessName" [(ngModel)]="brandForm.name" maxlength="150" autocomplete="organization" required />
+              </label>
+              <label class="field">
+                <span>Color principal</span>
+                <input name="primaryColor" type="color" [(ngModel)]="brandForm.primaryColor" aria-label="Color principal de la tienda" />
+              </label>
+              <label class="field">
+                <span>Color de acento</span>
+                <input name="accentColor" type="color" [(ngModel)]="brandForm.accentColor" aria-label="Color de acento de la tienda" />
+                <small>Elige un segundo color para detalles de la marca.</small>
+              </label>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="save-button" [disabled]="brandSaving() || brandLoading()">
+                <app-icon name="save" [size]="15" />
+                {{ brandSaving() ? 'Guardando…' : 'Guardar identidad' }}
+              </button>
+            </div>
+          </form>
+        }
+      </section>
 
       <section class="settings-section card-coquette" aria-labelledby="payment-settings-title">
         <div class="section-heading">
@@ -206,6 +273,97 @@ interface PayoutAccountForm {
         }
       </section>
 
+      <section class="settings-section card-coquette settings-spaced" aria-labelledby="mercadopago-settings-title">
+        <div class="section-heading">
+          <div>
+            <p class="section-eyebrow">Cobros digitales</p>
+            <h2 id="mercadopago-settings-title">Mercado Pago</h2>
+            <p>Conecta las credenciales de este negocio para recibir pagos con tarjeta. Las credenciales pertenecen a la tienda activa.</p>
+          </div>
+          @if (paymentSettings(); as payment) {
+            <span class="connection-badge" [class.connection-badge--ready]="payment.isConfigured">
+              {{ payment.isConfigured ? 'Conectado' : 'Sin conectar' }}
+            </span>
+          }
+        </div>
+
+        @if (paymentNotice()) {
+          <div class="settings-notice" role="status" aria-live="polite">
+            <app-icon name="check-circle" [size]="16" /><span>{{ paymentNotice() }}</span>
+          </div>
+        }
+        @if (paymentError()) {
+          <div class="settings-error" role="alert">
+            <app-icon name="alert-circle" [size]="16" /><span>{{ paymentError() }}</span>
+          </div>
+        }
+
+        @if (paymentLoading()) {
+          <div class="empty-state" role="status">Cargando la conexión de cobro…</div>
+        } @else {
+          <form class="account-form" (ngSubmit)="savePaymentSettings()">
+            <div class="form-grid">
+              <label class="field field-wide">
+                <span>Public Key</span>
+                <input name="mpPublicKey" [(ngModel)]="paymentForm.publicKey" maxlength="200" autocomplete="off" placeholder="APP_USR-…" />
+              </label>
+              <label class="field field-wide">
+                <span>Access Token</span>
+                <input name="mpAccessToken" [(ngModel)]="paymentForm.accessToken" maxlength="500" autocomplete="new-password" type="password" [disabled]="paymentForm.clearAccessToken" placeholder="{{ paymentSettings()?.hasAccessToken ? 'Ya hay un token guardado; escribe otro solo para reemplazarlo' : 'APP_USR-…' }}" />
+                <small>El token guardado no se vuelve a mostrar. Déjalo vacío para conservarlo.</small>
+              </label>
+            </div>
+            @if (paymentSettings()?.hasAccessToken) {
+              <label class="default-option">
+                <input type="checkbox" name="clearAccessToken" [(ngModel)]="paymentForm.clearAccessToken" />
+                <span><strong>Desconectar el token actual</strong><small>Se quitará el token privado de Mercado Pago de esta tienda.</small></span>
+              </label>
+            }
+            <div class="form-actions">
+              <button type="submit" class="save-button" [disabled]="paymentSaving() || paymentLoading()">
+                <app-icon name="save" [size]="15" />
+                {{ paymentSaving() ? 'Guardando…' : 'Guardar cobros digitales' }}
+              </button>
+            </div>
+          </form>
+        }
+      </section>
+
+      <section class="settings-section card-coquette settings-spaced settings-danger" aria-labelledby="account-security-title">
+        <div class="section-heading">
+          <div>
+            <p class="section-eyebrow">Acceso y seguridad</p>
+            <h2 id="account-security-title">Eliminar mi cuenta</h2>
+            <p>Esto cierra tus sesiones y revoca tu acceso a todos los negocios vinculados. Tus datos personales se eliminan; los registros operativos necesarios quedan anonimizados.</p>
+          </div>
+        </div>
+
+        @if (deleteAccountError()) {
+          <div class="settings-error" role="alert">
+            <app-icon name="alert-circle" [size]="16" /><span>{{ deleteAccountError() }}</span>
+          </div>
+        }
+        @if (!confirmAccountDeletion()) {
+          <button type="button" class="remove-account-button account-delete-trigger" (click)="beginAccountDeletion()">
+            <app-icon name="trash" [size]="15" /> Eliminar cuenta
+          </button>
+        } @else {
+          <div class="delete-confirmation account-delete-confirmation" role="group" aria-label="Confirmar eliminación de la cuenta">
+            <span>Para confirmar, escribe ELIMINAR. Esta acción quitará tu acceso a todas tus tiendas y no se puede deshacer.</span>
+            <label class="field field-wide">
+              <span>Confirmación</span>
+              <input name="deleteAccountPhrase" [(ngModel)]="deletePhrase" autocomplete="off" placeholder="Escribe ELIMINAR" />
+            </label>
+            <div class="form-actions">
+              <button type="button" class="secondary-button" (click)="cancelAccountDeletion()" [disabled]="deletingAccount()">Cancelar</button>
+              <button type="button" class="delete-button" (click)="deleteMyAccount()" [disabled]="deletingAccount() || deletePhrase !== 'ELIMINAR'">
+                {{ deletingAccount() ? 'Eliminando…' : 'Confirmar eliminación' }}
+              </button>
+            </div>
+          </div>
+        }
+      </section>
+
       <p class="settings-footnote">
         <app-icon name="shield-check" [size]="14" />
         <span>Tus datos bancarios se guardan cifrados. Solo los enlaces individuales de pedidos y tandas muestran las cuentas activas de esta tienda.</span>
@@ -214,8 +372,30 @@ interface PayoutAccountForm {
   `,
   styleUrl: './settings.component.css',
 })
-export class SettingsComponent implements OnInit {
+export class SettingsComponent {
   private readonly payoutAccountsService = inject(PayoutAccountsService);
+  private readonly brandService = inject(BrandService);
+  protected readonly bootstrap = inject(BusinessBootstrapService);
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+
+  readonly brandLoading = signal(true);
+  readonly brandSaving = signal(false);
+  readonly brandError = signal('');
+  readonly brandNotice = signal('');
+  brandForm: BusinessBrandForm = { name: '', primaryColor: '#FF0072', accentColor: '#6D28D9' };
+
+  readonly paymentLoading = signal(true);
+  readonly paymentSaving = signal(false);
+  readonly paymentError = signal('');
+  readonly paymentNotice = signal('');
+  readonly paymentSettings = signal<MercadoPagoPaymentSettingsDto | null>(null);
+  paymentForm: MercadoPagoForm = { publicKey: '', accessToken: '', clearAccessToken: false };
+
+  readonly confirmAccountDeletion = signal(false);
+  readonly deletingAccount = signal(false);
+  readonly deleteAccountError = signal('');
+  deletePhrase = '';
 
   readonly accountKinds: PayoutAccountKindOption[] = [
     { value: 'clabe', label: 'CLABE interbancaria', hint: '18 dígitos; sirve para transferencias desde cualquier banco.' },
@@ -234,8 +414,147 @@ export class SettingsComponent implements OnInit {
   readonly notice = signal('');
   form = this.emptyForm();
 
-  ngOnInit(): void {
-    this.loadAccounts();
+  private readonly businessSettingsEffect = effect(onCleanup => {
+    const businessId = this.auth.activeBusinessId();
+    this.accounts.set([]);
+    this.brandForm = { name: '', primaryColor: '#FF0072', accentColor: '#6D28D9' };
+    this.paymentSettings.set(null);
+    this.paymentForm = { publicKey: '', accessToken: '', clearAccessToken: false };
+    this.brandError.set('');
+    this.brandNotice.set('');
+    this.paymentError.set('');
+    this.paymentNotice.set('');
+    this.error.set('');
+    this.notice.set('');
+    this.showForm.set(false);
+    this.editingId.set(null);
+
+    if (businessId === null) {
+      this.loading.set(false);
+      this.brandLoading.set(false);
+      this.paymentLoading.set(false);
+      return;
+    }
+
+    const subscriptions = new Subscription();
+    subscriptions.add(this.loadAccounts());
+    subscriptions.add(this.loadBusinessSettings());
+    onCleanup(() => subscriptions.unsubscribe());
+  });
+
+  saveBrand(): void {
+    this.brandError.set('');
+    this.brandNotice.set('');
+    const name = this.brandForm.name.trim();
+    if (!name) {
+      this.brandError.set('Escribe el nombre de tu negocio.');
+      return;
+    }
+    if (!/^#[0-9a-fA-F]{6}$/.test(this.brandForm.primaryColor) ||
+        !/^#[0-9a-fA-F]{6}$/.test(this.brandForm.accentColor)) {
+      this.brandError.set('Selecciona colores válidos para tu tienda.');
+      return;
+    }
+
+    this.brandSaving.set(true);
+    this.brandService.updateBrand({
+      name,
+      brandPrimaryColor: this.brandForm.primaryColor,
+      brandAccentColor: this.brandForm.accentColor,
+    }).subscribe({
+      next: () => {
+        this.brandSaving.set(false);
+        this.brandNotice.set('Se actualizó la identidad de esta tienda.');
+        this.bootstrap.refresh();
+      },
+      error: error => {
+        this.brandSaving.set(false);
+        this.brandError.set(this.errorMessage(error, 'No pudimos guardar la identidad de tu tienda.'));
+      },
+    });
+  }
+
+  savePaymentSettings(): void {
+    this.paymentError.set('');
+    this.paymentNotice.set('');
+    const publicKey = this.paymentForm.publicKey.trim();
+    const accessToken = this.paymentForm.accessToken.trim();
+    this.paymentSaving.set(true);
+    this.brandService.updatePaymentSettings({
+      publicKey,
+      ...(accessToken ? { accessToken } : {}),
+      clearAccessToken: this.paymentForm.clearAccessToken,
+    }).subscribe({
+      next: settings => {
+        this.paymentSaving.set(false);
+        this.paymentSettings.set(settings);
+        this.paymentForm = { publicKey: settings.publicKey ?? '', accessToken: '', clearAccessToken: false };
+        this.paymentNotice.set('Se actualizaron los cobros digitales de esta tienda.');
+      },
+      error: error => {
+        this.paymentSaving.set(false);
+        this.paymentError.set(this.errorMessage(error, 'No pudimos guardar la conexión de Mercado Pago.'));
+      },
+    });
+  }
+
+  beginAccountDeletion(): void {
+    this.deleteAccountError.set('');
+    this.deletePhrase = '';
+    this.confirmAccountDeletion.set(true);
+  }
+
+  cancelAccountDeletion(): void {
+    if (this.deletingAccount()) return;
+    this.confirmAccountDeletion.set(false);
+    this.deletePhrase = '';
+    this.deleteAccountError.set('');
+  }
+
+  deleteMyAccount(): void {
+    if (this.deletePhrase.trim() !== 'ELIMINAR' || this.deletingAccount()) return;
+    this.deletingAccount.set(true);
+    this.deleteAccountError.set('');
+    this.auth.deleteAccount().subscribe({
+      next: () => this.router.navigate(['/login']),
+      error: error => {
+        this.deletingAccount.set(false);
+        this.deleteAccountError.set(this.errorMessage(error, 'No pudimos eliminar tu cuenta. Intenta nuevamente.'));
+      },
+    });
+  }
+
+  private loadBusinessSettings(): Subscription {
+    this.brandLoading.set(true);
+    const subscriptions = new Subscription();
+    subscriptions.add(this.brandService.getMe().subscribe({
+      next: business => {
+        this.brandForm = {
+          name: business.name,
+          primaryColor: business.brand.brandPrimaryColor || '#FF0072',
+          accentColor: business.brand.brandAccentColor || '#6D28D9',
+        };
+        this.brandLoading.set(false);
+      },
+      error: error => {
+        this.brandLoading.set(false);
+        this.brandError.set(this.errorMessage(error, 'No pudimos cargar la identidad de tu tienda.'));
+      },
+    }));
+
+    this.paymentLoading.set(true);
+    subscriptions.add(this.brandService.getPaymentSettings().subscribe({
+      next: settings => {
+        this.paymentSettings.set(settings);
+        this.paymentForm.publicKey = settings.publicKey ?? '';
+        this.paymentLoading.set(false);
+      },
+      error: error => {
+        this.paymentLoading.set(false);
+        this.paymentError.set(this.errorMessage(error, 'No pudimos cargar la configuración de Mercado Pago.'));
+      },
+    }));
+    return subscriptions;
   }
 
   selectedKindHint(): string {
@@ -377,9 +696,9 @@ export class SettingsComponent implements OnInit {
     });
   }
 
-  private loadAccounts(): void {
+  private loadAccounts(): Subscription {
     this.loading.set(true);
-    this.payoutAccountsService.getAccounts().subscribe({
+    return this.payoutAccountsService.getAccounts().subscribe({
       next: accounts => {
         this.accounts.set(accounts);
         this.loading.set(false);

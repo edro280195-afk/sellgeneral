@@ -922,7 +922,7 @@ export class BuyerPortalComponent implements OnInit {
 
     openNotification(n: BuyerNotificationDto): void {
         if (!n.readAt) {
-            this.api.markNotificationRead(n.id).subscribe({
+            this.api.markNotificationRead(n.id, 'buyer', n.businessId).subscribe({
                 next: () => {
                     this.notifications.update(list =>
                         list.map(item => item.id === n.id ? { ...item, readAt: new Date().toISOString() } : item)

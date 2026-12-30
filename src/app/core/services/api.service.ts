@@ -852,19 +852,27 @@ export class ApiService {
     }
 
     // ── Notificaciones de la cuenta ──
-    getNotifications(audience: 'buyer' | 'seller' = 'seller'): Observable<BuyerNotificationDto[]> {
-        return this.http.get<BuyerNotificationDto[]>(`${this.base}/me/notifications`, { params: { audience } });
+    getNotifications(audience: 'buyer' | 'seller' = 'seller', businessId?: number | null): Observable<BuyerNotificationDto[]> {
+        return this.http.get<BuyerNotificationDto[]>(`${this.base}/me/notifications`, {
+            params: { audience, ...(businessId !== null && businessId !== undefined ? { businessId } : {}) },
+        });
     }
 
-    markNotificationRead(id: string): Observable<void> {
-        return this.http.post<void>(`${this.base}/me/notifications/${id}/read`, {});
+    markNotificationRead(id: string, audience: 'buyer' | 'seller' = 'seller', businessId?: number | null): Observable<void> {
+        return this.http.post<void>(`${this.base}/me/notifications/${id}/read`, {}, {
+            params: { audience, ...(businessId !== null && businessId !== undefined ? { businessId } : {}) },
+        });
     }
 
-    markAllNotificationsRead(audience: 'buyer' | 'seller' = 'seller'): Observable<{ updated: number }> {
-        return this.http.post<{ updated: number }>(`${this.base}/me/notifications/read-all`, {}, { params: { audience } });
+    markAllNotificationsRead(audience: 'buyer' | 'seller' = 'seller', businessId?: number | null): Observable<{ updated: number }> {
+        return this.http.post<{ updated: number }>(`${this.base}/me/notifications/read-all`, {}, {
+            params: { audience, ...(businessId !== null && businessId !== undefined ? { businessId } : {}) },
+        });
     }
 
-    getUnreadNotificationsCount(audience: 'buyer' | 'seller' = 'seller'): Observable<number> {
-        return this.http.get<number>(`${this.base}/me/notifications/unread-count`, { params: { audience } });
+    getUnreadNotificationsCount(audience: 'buyer' | 'seller' = 'seller', businessId?: number | null): Observable<number> {
+        return this.http.get<number>(`${this.base}/me/notifications/unread-count`, {
+            params: { audience, ...(businessId !== null && businessId !== undefined ? { businessId } : {}) },
+        });
     }
 }

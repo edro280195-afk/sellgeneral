@@ -82,12 +82,6 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M21 19V5a2 2 0 0 0-2-2h-6"/></svg>
         <span>Cerrar sesión</span>
       </button>
-      @if (!isSubscriptionAccessRestricted()) {
-        <button type="button" class="rb-logout-button is-delete" (click)="deleteAccount()">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 15H6L5 6m4 4v7m6-7v7"/></svg>
-          <span>Eliminar cuenta</span>
-        </button>
-      }
     </div>
   </aside>
 
@@ -210,12 +204,6 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M21 19V5a2 2 0 0 0-2-2h-6"/></svg>
           <span>Cerrar sesión</span>
         </button>
-        @if (!isSubscriptionAccessRestricted()) {
-          <button type="button" class="rb-sheet-account-btn is-danger" (click)="deleteAccount()">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 15H6L5 6m4 4v7m6-7v7"/></svg>
-            <span>Eliminar cuenta</span>
-          </button>
-        }
       </div>
     </section>
   }

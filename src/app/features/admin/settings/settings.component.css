@@ -51,6 +51,29 @@
   padding: clamp(16px, 3vw, 26px);
 }
 
+.settings-spaced { margin-top: 18px; }
+.settings-danger { border-color: #fecdd3; background: linear-gradient(145deg, #fff, #fff8f8); }
+.connection-badge {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  padding: 0 12px;
+  border: 1px solid #fbcfe8;
+  border-radius: 999px;
+  color: #9d174d;
+  background: #fdf2f8;
+  font-size: .72rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.connection-badge--ready { border-color: #a7f3d0; color: #065f46; background: #ecfdf5; }
+.account-delete-trigger { min-height: 44px; padding-inline: 16px; }
+.account-delete-confirmation { display: grid; gap: 10px; margin-top: 0; padding: 14px; border: 1px solid #fecdd3; border-radius: 16px; background: #fff1f2; }
+.account-delete-confirmation .field { width: 100%; }
+.account-delete-confirmation .form-actions { margin-top: 2px; }
+.settings-danger .section-heading { margin-bottom: 14px; }
+.settings-section input[type="color"] { min-height: 48px; padding: 5px; cursor: pointer; }
+
 .section-heading {
   display: flex;
   min-width: 0;

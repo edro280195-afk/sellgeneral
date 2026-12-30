@@ -1,8 +1,9 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, effect, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../../core/services/api.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { BuyerNotificationDto } from '../../../core/models';
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import { AppIconName } from '../../../shared/components/app-icon/app-icon.registry';
@@ -253,15 +254,25 @@ import { AppIconName } from '../../../shared/components/app-icon/app-icon.regist
         }
     `]
 })
-export class NotificationsComponent implements OnInit {
+export class NotificationsComponent {
     private readonly api = inject(ApiService);
     private readonly toast = inject(ToastService);
+    private readonly auth = inject(AuthService);
     readonly notifications = signal<BuyerNotificationDto[]>([]);
     readonly unreadCount = signal(0);
     readonly loading = signal(true);
 
-    ngOnInit(): void {
-        this.api.getNotifications('seller').subscribe({
+    private readonly businessNotificationsEffect = effect(onCleanup => {
+        const businessId = this.auth.activeBusinessId();
+        if (businessId === null) {
+            this.notifications.set([]);
+            this.unreadCount.set(0);
+            this.loading.set(false);
+            return;
+        }
+
+        this.loading.set(true);
+        const subscription = this.api.getNotifications('seller', businessId).subscribe({
             next: items => {
                 this.notifications.set(items);
                 this.unreadCount.set(items.filter(item => !item.readAt).length);
@@ -272,11 +283,14 @@ export class NotificationsComponent implements OnInit {
                 this.toast.error('No pudimos cargar tus notificaciones.');
             }
         });
-    }
+        onCleanup(() => subscription.unsubscribe());
+    });
 
     markRead(notification: BuyerNotificationDto): void {
         if (notification.readAt) return;
-        this.api.markNotificationRead(notification.id).subscribe({
+        const businessId = this.auth.getActiveBusinessId();
+        if (businessId === null) return;
+        this.api.markNotificationRead(notification.id, 'seller', businessId).subscribe({
             next: () => {
                 this.notifications.update(items => items.map(item => item.id === notification.id ? { ...item, readAt: new Date().toISOString() } : item));
                 this.unreadCount.update(count => Math.max(0, count - 1));
@@ -285,7 +299,9 @@ export class NotificationsComponent implements OnInit {
     }
 
     markAllRead(): void {
-        this.api.markAllNotificationsRead('seller').subscribe({
+        const businessId = this.auth.getActiveBusinessId();
+        if (businessId === null) return;
+        this.api.markAllNotificationsRead('seller', businessId).subscribe({
             next: () => {
                 const now = new Date().toISOString();
                 this.notifications.update(items => items.map(item => ({ ...item, readAt: item.readAt || now })));

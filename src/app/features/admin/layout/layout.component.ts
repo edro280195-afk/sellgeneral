@@ -7,6 +7,7 @@ import {
   OnInit,
   ViewChild,
   computed,
+  effect,
   inject,
   signal,
 } from '@angular/core';
@@ -70,6 +71,12 @@ export class LayoutComponent implements OnInit, OnDestroy {
   private viewportResizeHandler?: () => void;
   private focusBlurTimer?: ReturnType<typeof setTimeout>;
   private baselineViewportHeight = 0;
+
+  private readonly businessNotificationEffect = effect(onCleanup => {
+    this.auth.activeBusinessId();
+    const subscription = this.loadUnreadNotifications();
+    if (subscription) onCleanup(() => subscription.unsubscribe());
+  });
 
   protected readonly isSubscriptionAccessRestricted = computed(() =>
     (this.auth.currentRole() === 'Owner' || this.auth.currentRole() === 'Admin') && (
@@ -140,7 +147,6 @@ export class LayoutComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.bootstrap.load();
-    this.loadUnreadNotifications();
     this.syncAdminPushSilent();
 
     // Cierra el sheet automáticamente al navegar (incluyendo swipe-back en iOS Safari).
@@ -226,16 +232,23 @@ export class LayoutComponent implements OnInit, OnDestroy {
     return target.isContentEditable;
   }
 
-  private loadUnreadNotifications(): void {
+  private loadUnreadNotifications(): Subscription | undefined {
+    const businessId = this.auth.activeBusinessId();
+    if (businessId === null) {
+      this.unreadNotifications.set(0);
+      return undefined;
+    }
     if (
       this.auth.currentRole() !== 'Driver' &&
       !this.isSubscriptionAccessRestricted()
     ) {
-      this.api.getUnreadNotificationsCount('seller').subscribe({
+      return this.api.getUnreadNotificationsCount('seller', businessId).subscribe({
         next: count => this.unreadNotifications.set(count),
         error: () => { /* Navegación resiliente aunque la API no responda. */ },
       });
     }
+    this.unreadNotifications.set(0);
+    return undefined;
   }
 
   private syncAdminPushSilent(): void {
@@ -347,21 +360,4 @@ export class LayoutComponent implements OnInit, OnDestroy {
     this.auth.logout();
   }
 
-  protected deleteAccount(): void {
-    this.closeMore();
-    const confirmed = window.confirm(
-      'Esta acción elimina tu cuenta, cierra tus sesiones y borra tus datos personales. Los historiales operativos necesarios pueden conservarse anonimizados. ¿Deseas continuar?'
-    );
-    if (!confirmed) return;
-
-    this.auth.deleteAccount().subscribe({
-      error: (error: unknown) => {
-        const response = error as { error?: { message?: unknown } };
-        const message = typeof response.error?.message === 'string'
-          ? response.error.message
-          : 'No pudimos eliminar tu cuenta. Inténtalo nuevamente.';
-        window.alert(message);
-      },
-    });
-  }
 }

@@ -1,0 +1,1286 @@
+<div class="reports-shell space-y-4 sm:space-y-6">
+  <!-- ══ HEADER COMPACTO ══ -->
+  <header class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div class="min-w-0">
+      <h1 class="text-2xl font-black tracking-tight text-pink-950 sm:text-3xl">📊 Reportes</h1>
+      <p class="mt-0.5 text-xs font-semibold text-pink-600 sm:text-sm">
+        {{ headerSubtitle() }}
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <button type="button"
+              class="btn-coquette min-h-11 flex-1 border border-pink-200 bg-white px-3.5 text-xs font-extrabold text-pink-800 shadow-sm active:scale-95 disabled:opacity-50 sm:flex-none sm:px-4"
+              [disabled]="exportingExcel()"
+              (click)="exportToExcel()">
+        @if (exportingExcel()) {
+          <span>⏳ Generando…</span>
+        } @else {
+          <span>📥 Exportar Excel</span>
+        }
+      </button>
+
+      <button type="button"
+              class="btn-coquette min-h-11 flex-1 bg-gradient-to-r from-violet-600 to-indigo-600 px-3.5 text-xs font-black text-white shadow-md active:scale-95 disabled:opacity-50 sm:flex-none sm:px-4"
+              [disabled]="loading() || !data() || loadingInsights()"
+              (click)="openGeminiModal()">
+        @if (loadingInsights()) {
+          <span>✨ Analizando…</span>
+        } @else {
+          <span>🧠 Análisis IA</span>
+        }
+      </button>
+    </div>
+  </header>
+
+  <!-- ══ PESTAÑAS DESLIZABLES EN MÓVIL ══ -->
+  <nav class="report-tabs-rail" aria-label="Secciones de reportes">
+    @for (tab of tabs; track tab.id) {
+      <button type="button"
+              class="report-tab-btn"
+              [class.report-tab-btn--active]="activeTab() === tab.id"
+              [class.report-tab-btn--inactive]="activeTab() !== tab.id"
+              [attr.aria-current]="activeTab() === tab.id ? 'page' : null"
+              (click)="selectTab(tab.id)">
+        <span aria-hidden="true">{{ tab.icon }}</span>
+        <span>{{ tab.label }}</span>
+        @if (tab.id === 'porCobrar' && unpaidOrders().length > 0) {
+          <span class="rounded-full px-1.5 py-0.5 text-[10px] font-black leading-none"
+                [class]="activeTab() === 'porCobrar'
+                  ? 'bg-white/25 text-white'
+                  : (unpaidDeliveredCount() > 0 ? 'bg-rose-500 text-white' : 'bg-amber-400 text-amber-950')">
+            {{ unpaidOrders().length }}
+          </span>
+        }
+      </button>
+    }
+  </nav>
+
+  <!-- ══ BARRA DE FILTROS (Solo en pestañas basadas en fechas) ══ -->
+  @if (usesDateRangeTab()) {
+    <section class="card-coquette space-y-3 border border-pink-100 bg-white/85 p-3.5 sm:p-4" aria-label="Filtro de periodo">
+      <div class="flex items-center justify-between gap-2">
+        <div class="preset-rail flex-1">
+          @for (preset of datePresets; track preset.id) {
+            <button type="button"
+                    class="preset-chip"
+                    [class.preset-chip--active]="activePreset() === preset.id && selectedPeriodId() === null"
+                    (click)="applyPreset(preset.id)">
+              {{ preset.label }}
+            </button>
+          }
+          <button type="button"
+                  class="preset-chip"
+                  [class.preset-chip--active]="showCustomDates() || activePreset() === 'custom'"
+                  (click)="toggleCustomDates()">
+            📅 Fechas
+          </button>
+        </div>
+
+        <button type="button"
+                class="flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-xl border border-pink-100 bg-pink-50/70 text-sm text-pink-700 hover:bg-pink-100 active:scale-95 disabled:opacity-50"
+                [disabled]="loading()"
+                aria-label="Actualizar datos"
+                title="Actualizar datos"
+                (click)="refreshAll()">
+          <span [class.animate-spin]="loading()">↻</span>
+        </button>
+      </div>
+
+      @if (showCustomDates() || salesPeriods().length > 0) {
+        <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+          @if (salesPeriods().length > 0) {
+            <label class="block min-w-0">
+              <span class="label-coquette mb-1 block text-[10px]">✂️ Corte de Venta</span>
+              <select class="input-coquette ios-field min-h-11 w-full bg-white"
+                      [ngModel]="selectedPeriodId()"
+                      (ngModelChange)="onSalesPeriodChange($event)">
+                <option [ngValue]="null">Rango libre (sin corte)</option>
+                @for (period of salesPeriods(); track period.id) {
+                  <option [ngValue]="period.id">
+                    {{ period.name }}{{ period.isActive ? ' (Activo)' : '' }}
+                  </option>
+                }
+              </select>
+            </label>
+          }
+
+          @if (showCustomDates()) {
+            <label class="block min-w-0">
+              <span class="label-coquette mb-1 block text-[10px]">Desde</span>
+              <input type="date"
+                     class="input-coquette ios-field min-h-11 w-full"
+                     [(ngModel)]="startDate"
+                     (change)="onCustomDateChange()" />
+            </label>
+            <label class="block min-w-0">
+              <span class="label-coquette mb-1 block text-[10px]">Hasta</span>
+              <input type="date"
+                     class="input-coquette ios-field min-h-11 w-full"
+                     [(ngModel)]="endDate"
+                     (change)="onCustomDateChange()" />
+            </label>
+          }
+        </div>
+      }
+    </section>
+  }
+
+  <!-- ═══════════════════════════════════════════════════════════
+       TAB: POR COBRAR (Independiente del rango de fechas)
+       ═══════════════════════════════════════════════════════════ -->
+  @if (activeTab() === 'porCobrar') {
+    <section class="tab-panel-enter space-y-4" aria-label="Cuentas por cobrar">
+      <!-- KPIs de cobro (3 tarjetas compactas clicables) -->
+      <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:gap-3">
+        <button type="button"
+                class="kpi-card text-left transition-all active:scale-[0.99]"
+                [class.ring-2]="unpaidStatusFilter() === 'todos'"
+                [class.ring-pink-400]="unpaidStatusFilter() === 'todos'"
+                (click)="unpaidStatusFilter.set('todos')">
+          <div class="kpi-accent bg-pink-500"></div>
+          <p class="text-[10px] font-black uppercase tracking-wider text-pink-600">💸 Total por cobrar</p>
+          <div class="mt-1 flex items-baseline justify-between gap-2">
+            <p class="text-2xl font-black text-pink-950">
+              {{ unpaidTotal() | currency:'MXN':'symbol-narrow':'1.0-0' }}
+            </p>
+            <span class="rounded-full bg-pink-100 px-2 py-0.5 text-[11px] font-extrabold text-pink-700">
+              {{ unpaidOrders().length }} pedidos
+            </span>
+          </div>
+        </button>
+
+        <button type="button"
+                class="kpi-card text-left transition-all active:scale-[0.99]"
+                [class.ring-2]="unpaidStatusFilter() === 'entregados'"
+                [class.ring-rose-500]="unpaidStatusFilter() === 'entregados'"
+                [class.bg-rose-50/80]="unpaidDeliveredCount() > 0"
+                (click)="unpaidStatusFilter.set('entregados')">
+          <div class="kpi-accent bg-rose-500"></div>
+          <p class="text-[10px] font-black uppercase tracking-wider text-rose-600">⚠️ Entregados sin cobrar</p>
+          <div class="mt-1 flex items-baseline justify-between gap-2">
+            <p class="text-2xl font-black text-rose-700">
+              {{ unpaidDeliveredAmount() | currency:'MXN':'symbol-narrow':'1.0-0' }}
+            </p>
+            <span class="rounded-full px-2 py-0.5 text-[11px] font-black"
+                  [class]="unpaidDeliveredCount() > 0 ? 'bg-rose-500 text-white' : 'bg-emerald-100 text-emerald-700'">
+              {{ unpaidDeliveredCount() > 0 ? unpaidDeliveredCount() + ' urgentes' : '0 urgentes' }}
+            </span>
+          </div>
+        </button>
+
+        <button type="button"
+                class="kpi-card text-left transition-all active:scale-[0.99]"
+                [class.ring-2]="unpaidStatusFilter() === 'proceso'"
+                [class.ring-amber-400]="unpaidStatusFilter() === 'proceso'"
+                (click)="unpaidStatusFilter.set('proceso')">
+          <div class="kpi-accent bg-amber-400"></div>
+          <p class="text-[10px] font-black uppercase tracking-wider text-amber-700">⏳ En proceso / por entregar</p>
+          <div class="mt-1 flex items-baseline justify-between gap-2">
+            <p class="text-2xl font-black text-amber-900">
+              {{ unpaidInProgressAmount() | currency:'MXN':'symbol-narrow':'1.0-0' }}
+            </p>
+            <span class="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-extrabold text-amber-800">
+              {{ unpaidInProgressCount() }} pedidos
+            </span>
+          </div>
+        </button>
+      </div>
+
+      <!-- Barra de búsqueda, corte y orden -->
+      <div class="card-coquette space-y-3 border border-pink-100 bg-white/85 p-3.5 sm:p-4">
+        <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto]">
+          <input type="search"
+                 class="input-coquette ios-field min-h-11 w-full"
+                 placeholder="🔍 Buscar clienta, teléfono o #pedido…"
+                 [ngModel]="searchUnpaid()"
+                 (ngModelChange)="searchUnpaid.set($event)" />
+
+          <div class="grid grid-cols-2 gap-2">
+            <select class="input-coquette ios-field min-h-11 w-full bg-white"
+                    aria-label="Ordenar cuentas por cobrar"
+                    [ngModel]="unpaidSort()"
+                    (ngModelChange)="unpaidSort.set($event)">
+              <option value="urgentes">🔥 Urgentes primero</option>
+              <option value="mayor">💰 Mayor saldo</option>
+              <option value="antiguos">🕒 Más antiguos</option>
+            </select>
+
+            @if (salesPeriods().length > 0) {
+              <select class="input-coquette ios-field min-h-11 w-full bg-white"
+                      aria-label="Filtrar por corte de venta"
+                      [ngModel]="unpaidPeriodId()"
+                      (ngModelChange)="onUnpaidPeriodChange($event)">
+                <option [ngValue]="null">✂️ Todos los cortes</option>
+                @for (period of salesPeriods(); track period.id) {
+                  <option [ngValue]="period.id">{{ period.name }}</option>
+                }
+              </select>
+            } @else {
+              <button type="button"
+                      class="btn-coquette min-h-11 border border-pink-200 bg-white px-3 text-xs font-extrabold text-pink-700"
+                      [disabled]="loadingUnpaid()"
+                      (click)="loadUnpaid()">
+                {{ loadingUnpaid() ? '⏳…' : '↻ Actualizar' }}
+              </button>
+            }
+          </div>
+
+          @if (salesPeriods().length > 0) {
+            <button type="button"
+                    class="btn-coquette min-h-11 border border-pink-200 bg-white px-4 text-xs font-extrabold text-pink-700"
+                    [disabled]="loadingUnpaid()"
+                    (click)="loadUnpaid()">
+              {{ loadingUnpaid() ? '⏳…' : '↻ Actualizar' }}
+            </button>
+          }
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-pink-600">
+          <span>
+            Mostrando <strong>{{ filteredUnpaid().length }}</strong> de {{ unpaidOrders().length }} pedidos con saldo ·
+            Toca <strong>✅ Cobrar</strong> para registrar el pago al instante.
+          </span>
+          @if (searchUnpaid() || unpaidStatusFilter() !== 'todos' || unpaidPeriodId() !== null) {
+            <button type="button"
+                    class="font-black text-pink-700 underline underline-offset-2"
+                    (click)="resetUnpaidFilters()">
+              Limpiar filtros
+            </button>
+          }
+        </div>
+      </div>
+
+      <!-- Lista de cuentas por cobrar -->
+      @if (loadingUnpaid()) {
+        <div class="space-y-3">
+          @for (item of [1, 2, 3]; track item) {
+            <div class="shimmer h-36 rounded-3xl"></div>
+          }
+        </div>
+      } @else if (filteredUnpaid().length === 0) {
+        <div class="card-coquette bg-white/85 px-6 py-14 text-center">
+          <div class="text-5xl">🎉</div>
+          <h2 class="mt-3 text-xl font-black text-pink-950">
+            {{ unpaidOrders().length === 0 ? '¡Sin saldos pendientes!' : 'Ningún pedido coincide con tu filtro' }}
+          </h2>
+          <p class="mt-1 text-xs font-medium text-pink-600 sm:text-sm">
+            {{ unpaidOrders().length === 0 ? 'Todas tus clientas están al corriente con sus pagos 💖' : 'Prueba limpiando la búsqueda o cambiando el estado.' }}
+          </p>
+        </div>
+      } @else {
+        <!-- CARDS MÓVIL (< 768px) -->
+        <div class="space-y-3 md:hidden">
+          @for (order of filteredUnpaid(); track order.id) {
+            <article class="rounded-3xl border bg-white p-4 shadow-sm transition-all"
+                     [class]="isDeliveredUnpaid(order) ? 'border-rose-200 ring-1 ring-rose-100' : 'border-pink-100'">
+              <!-- Encabezado -->
+              <div class="flex items-start justify-between gap-2.5">
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    @if (order.clientId) {
+                      <a [routerLink]="['/admin/clients', order.clientId]"
+                         class="truncate text-base font-black text-pink-950 hover:text-pink-600 hover:underline">
+                        {{ order.clientName }}
+                      </a>
+                    } @else {
+                      <h3 class="truncate text-base font-black text-pink-950">{{ order.clientName }}</h3>
+                    }
+                    <span class="rounded-md bg-pink-50 px-1.5 py-0.5 text-[11px] font-black text-pink-600">
+                      {{ getFolio(order) }}
+                    </span>
+                  </div>
+                  <p class="mt-0.5 text-[11px] font-semibold text-pink-500">
+                    {{ order.createdAt | date:'dd MMM yyyy' }}
+                    @if (order.salesPeriodName) {
+                      <span> · ✂️ {{ order.salesPeriodName }}</span>
+                    }
+                    @if (order.clientPhone) {
+                      <span> · 📞 {{ order.clientPhone }}</span>
+                    }
+                  </p>
+                </div>
+
+                <span class="shrink-0 rounded-full px-2.5 py-1 text-[10px] font-black"
+                      [class]="isDeliveredUnpaid(order)
+                        ? 'bg-rose-500 text-white'
+                        : 'bg-amber-100 text-amber-800'">
+                  {{ isDeliveredUnpaid(order) ? '⚠️ Entregado' : getStatusLabel(order.status) }}
+                </span>
+              </div>
+
+              <!-- Resumen de dinero -->
+              <div class="mt-3 grid grid-cols-3 gap-2 rounded-2xl bg-pink-50/70 px-3 py-2.5 text-center">
+                <div>
+                  <span class="block text-[10px] font-bold uppercase text-pink-500">Total</span>
+                  <strong class="text-sm font-black text-pink-950">
+                    {{ order.total | currency:'MXN':'symbol-narrow':'1.0-0' }}
+                  </strong>
+                </div>
+                <div>
+                  <span class="block text-[10px] font-bold uppercase text-emerald-600">Pagado</span>
+                  <strong class="text-sm font-black text-emerald-700">
+                    {{ order.amountPaid | currency:'MXN':'symbol-narrow':'1.0-0' }}
+                  </strong>
+                </div>
+                <div>
+                  <span class="block text-[10px] font-bold uppercase text-rose-600">Por cobrar</span>
+                  <strong class="text-base font-black text-rose-600">
+                    {{ order.balanceDue | currency:'MXN':'symbol-narrow':'1.0-0' }}
+                  </strong>
+                </div>
+              </div>
+
+              <!-- Acción principal: MARCAR COMO COBRADO -->
+              <div class="mt-3 grid grid-cols-1 gap-2">
+                <button type="button"
+                        class="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 text-sm font-black text-white shadow-sm active:scale-[0.98]"
+                        (click)="openQuickCollect(order)">
+                  <span>✅ Cobrar</span>
+                  <span class="rounded-full bg-white/20 px-2 py-0.5 text-xs">
+                    {{ order.balanceDue | currency:'MXN':'symbol-narrow':'1.0-2' }}
+                  </span>
+                </button>
+
+                <!-- Acciones secundarias -->
+                <div class="grid grid-cols-4 gap-1.5">
+                  <button type="button"
+                          class="flex min-h-11 items-center justify-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-2 text-[11px] font-black text-emerald-800 active:scale-95"
+                          (click)="remindPayment(order)">
+                    💬 Avisar
+                  </button>
+                  <button type="button"
+                          class="flex min-h-11 items-center justify-center gap-1 rounded-xl border border-pink-200 bg-white px-2 text-[11px] font-extrabold text-pink-700 active:scale-95"
+                          (click)="copyOrderLink(order)">
+                    🔗 Link
+                  </button>
+                  <button type="button"
+                          class="flex min-h-11 items-center justify-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-2 text-[11px] font-extrabold text-amber-800 active:scale-95"
+                          (click)="requestOrderAction('cancel', order)">
+                    🚫 Canc.
+                  </button>
+                  <button type="button"
+                          class="flex min-h-11 items-center justify-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2 text-[11px] font-extrabold text-rose-700 active:scale-95"
+                          (click)="requestOrderAction('delete', order)">
+                    🗑️ Borrar
+                  </button>
+                </div>
+              </div>
+            </article>
+          }
+        </div>
+
+        <!-- TABLA DESKTOP (>= 768px) -->
+        <div class="card-coquette hidden overflow-hidden border border-pink-100 bg-white/90 md:block">
+          <div class="overflow-x-auto">
+            <table class="w-full min-w-[820px] text-left text-sm">
+              <thead class="bg-pink-50/90 text-[10px] font-black uppercase tracking-wider text-pink-700">
+                <tr>
+                  <th class="px-4 py-3.5">Clienta / Pedido</th>
+                  <th class="px-3 py-3.5">Estado</th>
+                  <th class="px-3 py-3.5 text-right">Total</th>
+                  <th class="px-3 py-3.5 text-right">Pagado</th>
+                  <th class="px-3 py-3.5 text-right">Por cobrar</th>
+                  <th class="px-4 py-3.5 text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-pink-50">
+                @for (order of filteredUnpaid(); track order.id) {
+                  <tr class="transition-colors hover:bg-pink-50/40"
+                      [class.bg-rose-50/35]="isDeliveredUnpaid(order)">
+                    <td class="px-4 py-3">
+                      <div class="flex items-center gap-2">
+                        @if (order.clientId) {
+                          <a [routerLink]="['/admin/clients', order.clientId]"
+                             class="font-black text-pink-950 hover:text-pink-600 hover:underline">
+                            {{ order.clientName }}
+                          </a>
+                        } @else {
+                          <span class="font-black text-pink-950">{{ order.clientName }}</span>
+                        }
+                        <span class="rounded bg-pink-100/80 px-1.5 py-0.5 text-[11px] font-bold text-pink-700">
+                          {{ getFolio(order) }}
+                        </span>
+                      </div>
+                      <p class="mt-0.5 text-[11px] text-pink-500">
+                        {{ order.createdAt | date:'dd MMM yyyy' }}
+                        @if (order.salesPeriodName) {
+                          <span> · ✂️ {{ order.salesPeriodName }}</span>
+                        }
+                        @if (order.clientPhone) {
+                          <span> · 📞 {{ order.clientPhone }}</span>
+                        }
+                      </p>
+                    </td>
+
+                    <td class="px-3 py-3">
+                      <span class="inline-flex rounded-full px-2.5 py-1 text-[11px] font-black"
+                            [class]="isDeliveredUnpaid(order)
+                              ? 'bg-rose-500 text-white'
+                              : 'bg-amber-100 text-amber-800'">
+                        {{ isDeliveredUnpaid(order) ? '⚠️ Entregado sin cobrar' : getStatusLabel(order.status) }}
+                      </span>
+                    </td>
+
+                    <td class="px-3 py-3 text-right font-bold text-pink-900">
+                      {{ order.total | currency:'MXN':'symbol-narrow':'1.0-2' }}
+                    </td>
+                    <td class="px-3 py-3 text-right font-semibold text-emerald-700">
+                      {{ order.amountPaid | currency:'MXN':'symbol-narrow':'1.0-2' }}
+                    </td>
+                    <td class="px-3 py-3 text-right text-base font-black text-rose-600">
+                      {{ order.balanceDue | currency:'MXN':'symbol-narrow':'1.0-2' }}
+                    </td>
+
+                    <td class="px-4 py-3">
+                      <div class="flex items-center justify-end gap-1.5">
+                        <button type="button"
+                                class="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 text-xs font-black text-white shadow-sm hover:bg-emerald-700 active:scale-95"
+                                (click)="openQuickCollect(order)">
+                          ✅ Cobrar
+                        </button>
+                        <button type="button"
+                                class="inline-flex min-h-10 items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
+                                title="Enviar recordatorio de pago"
+                                (click)="remindPayment(order)">
+                          💬
+                        </button>
+                        <button type="button"
+                                class="inline-flex min-h-10 items-center justify-center rounded-xl border border-pink-200 bg-white px-2.5 text-xs font-bold text-pink-700 hover:bg-pink-50"
+                                title="Copiar enlace del pedido"
+                                (click)="copyOrderLink(order)">
+                          🔗
+                        </button>
+                        <button type="button"
+                                class="inline-flex min-h-10 items-center justify-center rounded-xl border border-amber-200 bg-amber-50 px-2.5 text-xs font-bold text-amber-800 hover:bg-amber-100"
+                                title="Cancelar pedido"
+                                (click)="requestOrderAction('cancel', order)">
+                          🚫
+                        </button>
+                        <button type="button"
+                                class="inline-flex min-h-10 items-center justify-center rounded-xl border border-rose-200 bg-rose-50 px-2.5 text-xs font-bold text-rose-700 hover:bg-rose-100"
+                                title="Eliminar pedido"
+                                (click)="requestOrderAction('delete', order)">
+                          🗑️
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      }
+    </section>
+  }
+
+  <!-- ═══════════════════════════════════════════════════════════
+       TAB: PEDIDOS ANTIGUOS
+       ═══════════════════════════════════════════════════════════ -->
+  @if (activeTab() === 'antiguos') {
+    <div class="tab-panel-enter">
+      <app-old-orders-report (ordersChanged)="onOldOrdersChanged()" />
+    </div>
+  }
+
+  <!-- ═══════════════════════════════════════════════════════════
+       PESTAÑAS DE ANALÍTICA (Resumen, Finanzas, Operativo, Clientas)
+       ═══════════════════════════════════════════════════════════ -->
+  @if (usesDateRangeTab()) {
+    @if (loading()) {
+      <div class="space-y-4">
+        <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          @for (item of [1, 2, 3, 4]; track item) {
+            <div class="shimmer h-28 rounded-3xl"></div>
+          }
+        </div>
+        <div class="shimmer h-72 rounded-3xl"></div>
+      </div>
+    } @else if (reportError()) {
+      <div class="card-coquette border border-rose-200 bg-rose-50 p-6 text-center" role="alert">
+        <p class="font-black text-rose-800">No se pudo cargar el reporte</p>
+        <p class="mt-1 text-xs text-rose-700 sm:text-sm">{{ reportError() }}</p>
+        <button type="button"
+                class="btn-coquette mt-4 min-h-11 border border-rose-200 bg-white px-5 text-sm font-bold text-rose-700"
+                (click)="loadReport()">
+          Reintentar
+        </button>
+      </div>
+    } @else if (data(); as r) {
+
+      <!-- ── TAB 1: RESUMEN ── -->
+      @if (activeTab() === 'resumen') {
+        <section class="tab-panel-enter space-y-4 sm:space-y-5" aria-label="Resumen ejecutivo">
+          <!-- Aviso urgente accionable si hay entregados sin cobrar -->
+          @if (unpaidDeliveredCount() > 0) {
+            <button type="button"
+                    class="flex w-full items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50/90 px-4 py-3 text-left transition-colors hover:bg-rose-100/80 active:scale-[0.99]"
+                    (click)="goToUnpaidDelivered()">
+              <div class="min-w-0">
+                <p class="text-xs font-black text-rose-800 sm:text-sm">
+                  ⚠️ Tienes {{ unpaidDeliveredCount() }} pedido{{ unpaidDeliveredCount() === 1 ? '' : 's' }} entregado{{ unpaidDeliveredCount() === 1 ? '' : 's' }} sin cobrar
+                </p>
+                <p class="mt-0.5 text-[11px] font-semibold text-rose-600">
+                  {{ unpaidDeliveredAmount() | currency:'MXN':'symbol-narrow':'1.0-0' }} pendientes — toca aquí para cobrar rápido
+                </p>
+              </div>
+              <span class="shrink-0 rounded-full bg-rose-500 px-3 py-1.5 text-xs font-black text-white">
+                Cobrar →
+              </span>
+            </button>
+          }
+
+          <!-- 4 KPIs claros (2x2 móvil, 4 cols desktop) -->
+          <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <article class="kpi-card">
+              <div class="kpi-accent bg-pink-500"></div>
+              <p class="text-[10px] font-black uppercase tracking-wider text-pink-500">💰 Vendido</p>
+              <p class="mt-1.5 text-xl font-black tracking-tight text-pink-950 sm:text-2xl">
+                {{ r.totalRevenue | currency:'MXN':'symbol-narrow':'1.0-0' }}
+              </p>
+              <div class="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                <span class="text-pink-500">{{ r.deliveredOrders }} entregados</span>
+                @if (revenueGrowth() !== 0) {
+                  <span class="rounded-full px-1.5 py-0.5 text-[10px] font-black"
+                        [class]="revenueGrowth() > 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'">
+                    {{ revenueGrowth() > 0 ? '↑ +' : '↓ ' }}{{ revenueGrowth() | number:'1.0-1' }}%
+                  </span>
+                }
+              </div>
+            </article>
+
+            <article class="kpi-card">
+              <div class="kpi-accent bg-emerald-500"></div>
+              <p class="text-[10px] font-black uppercase tracking-wider text-emerald-600">💸 Cobrado real</p>
+              <p class="mt-1.5 text-xl font-black tracking-tight text-emerald-800 sm:text-2xl">
+                {{ r.totalCollected | currency:'MXN':'symbol-narrow':'1.0-0' }}
+              </p>
+              <div class="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                <span class="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-black text-emerald-700">
+                  {{ collectionRate() }}% cobrado
+                </span>
+                @if (r.totalRevenue > r.totalCollected) {
+                  <span class="text-amber-600">
+                    Falta {{ (r.totalRevenue - r.totalCollected) | currency:'MXN':'symbol-narrow':'1.0-0' }}
+                  </span>
+                }
+              </div>
+            </article>
+
+            <article class="kpi-card">
+              <div class="kpi-accent bg-amber-500"></div>
+              <p class="text-[10px] font-black uppercase tracking-wider text-amber-600">📦 Inversión y gastos</p>
+              <p class="mt-1.5 text-xl font-black tracking-tight text-amber-900 sm:text-2xl">
+                {{ (r.totalInvestment + r.totalExpenses) | currency:'MXN':'symbol-narrow':'1.0-0' }}
+              </p>
+              <p class="mt-1.5 truncate text-[11px] font-semibold text-amber-700">
+                Inv. {{ r.totalInvestment | currency:'MXN':'symbol-narrow':'1.0-0' }} · Rutas {{ r.totalExpenses | currency:'MXN':'symbol-narrow':'1.0-0' }}
+              </p>
+            </article>
+
+            <article class="kpi-card">
+              <div class="kpi-accent" [class]="r.cashBalance >= 0 ? 'bg-indigo-500' : 'bg-rose-500'"></div>
+              <p class="text-[10px] font-black uppercase tracking-wider text-indigo-600">💎 Utilidad en mano</p>
+              <p class="mt-1.5 text-xl font-black tracking-tight sm:text-2xl"
+                 [class]="r.cashBalance >= 0 ? 'text-indigo-900' : 'text-rose-700'">
+                {{ r.cashBalance | currency:'MXN':'symbol-narrow':'1.0-0' }}
+              </p>
+              <p class="mt-1.5 text-[11px] font-semibold text-indigo-600">
+                Ticket prom. {{ r.avgTicket | currency:'MXN':'symbol-narrow':'1.0-0' }}
+              </p>
+            </article>
+          </div>
+
+          <!-- Meta personal opcional (editable en 1 toque, por negocio) -->
+          <div class="card-coquette border border-pink-100 bg-white/85 p-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-xs font-black text-pink-950">🎯 Meta del periodo</p>
+                @if (monthlyGoal() > 0 && !editingGoal()) {
+                  <p class="mt-0.5 text-[11px] font-semibold text-pink-600">
+                    @if (goalProgress().achieved) {
+                      🎉 ¡Meta alcanzada! Cobraste {{ r.totalCollected | currency:'MXN':'symbol-narrow':'1.0-0' }} de {{ monthlyGoal() | currency:'MXN':'symbol-narrow':'1.0-0' }}
+                    } @else {
+                      Te faltan {{ goalProgress().remaining | currency:'MXN':'symbol-narrow':'1.0-0' }} para tu meta de {{ monthlyGoal() | currency:'MXN':'symbol-narrow':'1.0-0' }}
+                    }
+                  </p>
+                } @else if (!editingGoal()) {
+                  <p class="mt-0.5 text-[11px] font-medium text-pink-500">
+                    Define cuánto quieres cobrar en este periodo para ver tu avance.
+                  </p>
+                }
+              </div>
+
+              @if (!editingGoal()) {
+                <button type="button"
+                        class="min-h-9 rounded-full border border-pink-200 bg-pink-50 px-3 text-[11px] font-black text-pink-700 hover:bg-pink-100"
+                        (click)="startEditingGoal()">
+                  {{ monthlyGoal() > 0 ? '✏️ Editar meta' : '+ Poner meta' }}
+                </button>
+              }
+            </div>
+
+            @if (editingGoal()) {
+              <div class="mt-3 flex flex-wrap items-center gap-2">
+                <div class="relative flex-1 min-w-[160px]">
+                  <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-black text-pink-600">$</span>
+                  <input type="number"
+                         inputmode="numeric"
+                         min="0"
+                         step="500"
+                         class="input-coquette ios-field min-h-11 w-full pl-7"
+                         placeholder="Ej. 25000"
+                         [(ngModel)]="goalDraft" />
+                </div>
+                <button type="button"
+                        class="btn-coquette min-h-11 bg-pink-500 px-4 text-xs font-black text-white"
+                        (click)="saveMonthlyGoal()">
+                  Guardar
+                </button>
+                <button type="button"
+                        class="btn-coquette min-h-11 border border-pink-200 bg-white px-3 text-xs font-bold text-pink-700"
+                        (click)="editingGoal.set(false)">
+                  Cancelar
+                </button>
+              </div>
+            } @else if (monthlyGoal() > 0) {
+              <div class="mt-3">
+                <div class="mb-1 flex justify-between text-[11px] font-black text-pink-700">
+                  <span>Avance cobrado</span>
+                  <span>{{ goalProgress().pct | number:'1.0-1' }}%</span>
+                </div>
+                <div class="h-2.5 w-full overflow-hidden rounded-full bg-pink-100">
+                  <div class="h-full rounded-full transition-all duration-500"
+                       [class]="goalProgress().achieved ? 'bg-emerald-500' : 'bg-gradient-to-r from-pink-500 to-rose-500'"
+                       [style.width.%]="goalProgress().pct">
+                  </div>
+                </div>
+              </div>
+            }
+          </div>
+
+          <!-- 2 Gráficas limpias (apiladas en móvil, 2 cols en lg) -->
+          <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div class="card-coquette border border-pink-100 bg-white/90 p-4 sm:p-5">
+              <div class="mb-3 flex items-center justify-between gap-2">
+                <h2 class="text-sm font-black text-pink-950 sm:text-base">📈 Ventas por día</h2>
+                <span class="rounded-full bg-pink-50 px-2.5 py-1 text-[10px] font-black text-pink-600">
+                  {{ r.totalOrders }} pedidos
+                </span>
+              </div>
+              @if (r.ordersByDay.length === 0) {
+                <div class="flex h-52 items-center justify-center text-xs font-semibold text-pink-400">
+                  Sin ventas registradas en este periodo.
+                </div>
+              } @else {
+                <div echarts [options]="ordersTendencyOption" class="report-chart-box"></div>
+              }
+            </div>
+
+            <div class="card-coquette border border-pink-100 bg-white/90 p-4 sm:p-5">
+              <div class="mb-3 flex items-center justify-between gap-2">
+                <h2 class="text-sm font-black text-pink-950 sm:text-base">💳 Métodos de cobro</h2>
+                <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-black text-emerald-700">
+                  {{ r.totalCollected | currency:'MXN':'symbol-narrow':'1.0-0' }}
+                </span>
+              </div>
+              @if (r.totalCollected <= 0) {
+                <div class="flex h-52 items-center justify-center text-xs font-semibold text-pink-400">
+                  Aún no hay pagos registrados en este periodo.
+                </div>
+              } @else {
+                <div echarts [options]="paymentPieOption" class="report-chart-box"></div>
+              }
+            </div>
+          </div>
+        </section>
+      }
+
+      <!-- ── TAB 2: FINANZAS ── -->
+      @if (activeTab() === 'financiero') {
+        <section class="tab-panel-enter space-y-4 sm:space-y-5" aria-label="Detalle financiero">
+          <!-- Alerta de fugas accionable (AHORA SÍ NAVEGA A POR COBRAR → ENTREGADOS) -->
+          @if (r.unassignedPaymentOrders > 0) {
+            <div class="flex flex-col gap-3 rounded-3xl border border-rose-200 bg-rose-50/90 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+              <div class="flex items-start gap-3">
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-rose-500 text-xl text-white">⚠️</span>
+                <div>
+                  <h2 class="text-sm font-black text-rose-900 sm:text-base">
+                    {{ r.unassignedPaymentOrders }} pedidos entregados sin liquidar en este periodo
+                  </h2>
+                  <p class="mt-0.5 text-xs font-semibold text-rose-700 sm:text-sm">
+                    Hay <strong>{{ r.unassignedPaymentAmount | currency:'MXN':'symbol-narrow':'1.0-2' }}</strong> entregados pendientes de cobro.
+                  </p>
+                </div>
+              </div>
+              <button type="button"
+                      class="btn-coquette min-h-11 shrink-0 bg-rose-600 px-4 text-xs font-black text-white shadow-sm active:scale-95"
+                      (click)="goToUnpaidDelivered()">
+                Rastrear y cobrar →
+              </button>
+            </div>
+          }
+
+          <!-- Balance financiero -->
+          <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <!-- Desglose por método -->
+            <div class="card-coquette space-y-3 border border-pink-100 bg-white/90 p-4 sm:p-5">
+              <div class="flex items-center justify-between">
+                <h2 class="text-sm font-black text-pink-950 sm:text-base">💳 Ingresos por método</h2>
+                <span class="text-xs font-black text-emerald-700">
+                  {{ r.totalCollected | currency:'MXN':'symbol-narrow':'1.0-2' }}
+                </span>
+              </div>
+
+              @for (item of paymentBreakdown(); track item.label) {
+                <div class="rounded-2xl border border-pink-100/80 bg-pink-50/35 p-3">
+                  <div class="flex items-center justify-between gap-2 text-xs sm:text-sm">
+                    <span class="font-extrabold text-pink-950">{{ item.icon }} {{ item.label }}</span>
+                    <strong class="font-black text-pink-950">
+                      {{ item.amount | currency:'MXN':'symbol-narrow':'1.0-2' }}
+                    </strong>
+                  </div>
+                  <div class="mt-1.5 flex items-center justify-between text-[11px] font-semibold text-pink-600">
+                    <span>{{ item.count }} pagos</span>
+                    <span>{{ item.pct }}% del total</span>
+                  </div>
+                  <div class="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-pink-100">
+                    <div class="h-full rounded-full" [class]="item.barClass" [style.width.%]="item.pct"></div>
+                  </div>
+                </div>
+              }
+            </div>
+
+            <!-- Facturado vs Cobrado vs Inversión -->
+            <div class="card-coquette border border-pink-100 bg-white/90 p-4 sm:p-5">
+              <h2 class="mb-3 text-sm font-black text-pink-950 sm:text-base">📊 Comparativa financiera</h2>
+              <div echarts [options]="billedVsCollectedOption" class="report-chart-box"></div>
+            </div>
+          </div>
+
+          <!-- Inversiones por proveedor -->
+          <div class="card-coquette border border-pink-100 bg-white/90 p-4 sm:p-5">
+            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-sm font-black text-pink-950 sm:text-base">🛍️ Inversiones a proveedores</h2>
+              <span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-black text-amber-800">
+                Total: {{ r.totalInvestment | currency:'MXN':'symbol-narrow':'1.0-2' }}
+              </span>
+            </div>
+
+            @if (r.supplierSummaries.length === 0) {
+              <p class="py-8 text-center text-xs font-semibold text-pink-400">
+                No se registraron compras a proveedores en este rango.
+              </p>
+            } @else {
+              <div class="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-center">
+                <div class="space-y-2">
+                  @for (sup of r.supplierSummaries; track sup.name) {
+                    <div class="flex items-center justify-between gap-3 rounded-2xl border border-pink-100 bg-pink-50/40 px-3.5 py-2.5">
+                      <div class="min-w-0">
+                        <p class="truncate text-sm font-black text-pink-950">{{ sup.name }}</p>
+                        <p class="text-[11px] font-semibold text-pink-500">
+                          {{ sup.investmentCount }} compra{{ sup.investmentCount === 1 ? '' : 's' }}
+                        </p>
+                      </div>
+                      <strong class="shrink-0 text-sm font-black text-pink-900">
+                        {{ sup.totalInvested | currency:'MXN':'symbol-narrow':'1.0-0' }}
+                      </strong>
+                    </div>
+                  }
+                </div>
+                <div echarts [options]="supplierChartOption" class="report-chart-box"></div>
+              </div>
+            }
+          </div>
+        </section>
+      }
+
+      <!-- ── TAB 3: OPERATIVO ── -->
+      @if (activeTab() === 'operativo') {
+        <section class="tab-panel-enter space-y-4 sm:space-y-5" aria-label="Rendimiento operativo">
+          <!-- Contadores por estatus -->
+          <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+            <div class="kpi-card text-center">
+              <p class="text-[10px] font-black uppercase text-pink-500">📦 Totales</p>
+              <p class="mt-1 text-2xl font-black text-pink-950">{{ r.totalOrders }}</p>
+            </div>
+            <div class="kpi-card text-center">
+              <p class="text-[10px] font-black uppercase text-emerald-600">✅ Entregados</p>
+              <p class="mt-1 text-2xl font-black text-emerald-700">{{ r.deliveredOrders }}</p>
+            </div>
+            <div class="kpi-card text-center">
+              <p class="text-[10px] font-black uppercase text-amber-600">⏳ Pendientes</p>
+              <p class="mt-1 text-2xl font-black text-amber-700">{{ r.pendingOrders }}</p>
+            </div>
+            <div class="kpi-card text-center">
+              <p class="text-[10px] font-black uppercase text-sky-600">🚗 En ruta</p>
+              <p class="mt-1 text-2xl font-black text-sky-700">{{ r.inRouteOrders }}</p>
+            </div>
+            <div class="kpi-card text-center">
+              <p class="text-[10px] font-black uppercase text-rose-600">❌ Fallidos</p>
+              <p class="mt-1 text-2xl font-black text-rose-700">{{ r.notDeliveredOrders }}</p>
+            </div>
+            <div class="kpi-card text-center">
+              <p class="text-[10px] font-black uppercase text-slate-500">🚫 Cancelados</p>
+              <p class="mt-1 text-2xl font-black text-slate-700">{{ r.canceledOrders }}</p>
+            </div>
+          </div>
+
+          <!-- Eficiencia + Velocidad + Tipo de entrega -->
+          <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <!-- Anillo de efectividad (CORREGIDO: color rosa visible) -->
+            <div class="card-coquette flex flex-col items-center justify-center border border-pink-100 bg-white/90 p-5 text-center">
+              <p class="text-[11px] font-black uppercase tracking-wider text-pink-600">🎯 Efectividad de entregas</p>
+              <div class="relative mt-3 flex h-32 w-32 items-center justify-center">
+                <svg class="h-32 w-32 -rotate-90" viewBox="0 0 120 120" aria-hidden="true">
+                  <circle cx="60" cy="60" r="50" fill="none" stroke="#fce7f3" stroke-width="11" />
+                  <circle cx="60" cy="60" r="50" fill="none" stroke="#ec4899" stroke-width="11" stroke-linecap="round"
+                          [attr.stroke-dasharray]="314.16"
+                          [attr.stroke-dashoffset]="successRingDashOffset()" />
+                </svg>
+                <span class="absolute text-2xl font-black text-pink-950">
+                  {{ r.successRate | number:'1.0-0' }}%
+                </span>
+              </div>
+              <p class="mt-2 text-xs font-semibold text-pink-600">
+                {{ r.completedRoutes }} de {{ r.totalRoutes }} rutas completadas
+              </p>
+            </div>
+
+            <!-- Tiempos promedio -->
+            <div class="card-coquette flex flex-col justify-between gap-2.5 border border-pink-100 bg-white/90 p-5">
+              <p class="text-[11px] font-black uppercase tracking-wider text-pink-600">⏱️ Tiempos promedio</p>
+              <div class="flex items-center justify-between rounded-2xl bg-pink-50/70 px-3.5 py-3">
+                <span class="text-xs font-bold text-pink-800">⚡ Tiempo por entrega</span>
+                <strong class="text-sm font-black text-pink-950">{{ formatMinutes(r.avgDeliveryTimeMinutes) }}</strong>
+              </div>
+              <div class="flex items-center justify-between rounded-2xl bg-indigo-50/70 px-3.5 py-3">
+                <span class="text-xs font-bold text-indigo-800">🗺️ Duración de ruta</span>
+                <strong class="text-sm font-black text-indigo-950">{{ formatMinutes(r.avgRouteTimeMinutes) }}</strong>
+              </div>
+              <div class="flex items-center justify-between rounded-2xl bg-emerald-50/70 px-3.5 py-3">
+                <span class="text-xs font-bold text-emerald-800">🚪 Tiempo en puerta</span>
+                <strong class="text-sm font-black text-emerald-950">{{ formatMinutes(r.avgDoorTimeMinutes) }}</strong>
+              </div>
+            </div>
+
+            <!-- Domicilio vs PickUp -->
+            <div class="card-coquette flex flex-col justify-between border border-pink-100 bg-white/90 p-5">
+              <div>
+                <p class="text-[11px] font-black uppercase tracking-wider text-pink-600">🚚 Modalidad de entrega</p>
+                <div class="mt-3 space-y-3">
+                  <div>
+                    <div class="flex justify-between text-xs font-extrabold text-pink-950">
+                      <span>🚗 Envío a domicilio</span>
+                      <span>{{ r.deliveryOrders }} ({{ deliverySharePct() }}%)</span>
+                    </div>
+                    <div class="mt-1 h-2.5 overflow-hidden rounded-full bg-pink-100">
+                      <div class="h-full rounded-full bg-pink-500" [style.width.%]="deliverySharePct()"></div>
+                    </div>
+                  </div>
+                  <div>
+                    <div class="flex justify-between text-xs font-extrabold text-indigo-950">
+                      <span>🏪 Recoger (Pick Up)</span>
+                      <span>{{ r.pickUpOrders }} ({{ pickupSharePct() }}%)</span>
+                    </div>
+                    <div class="mt-1 h-2.5 overflow-hidden rounded-full bg-indigo-100">
+                      <div class="h-full rounded-full bg-indigo-500" [style.width.%]="pickupSharePct()"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="mt-4 rounded-2xl bg-amber-50 px-3.5 py-2.5 text-xs font-bold text-amber-900">
+                ⛽ Gasto en rutas: <strong>{{ r.totalDriverExpenses | currency:'MXN':'symbol-narrow':'1.0-2' }}</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- Gráfica de volumen diario -->
+          <div class="card-coquette border border-pink-100 bg-white/90 p-4 sm:p-5">
+            <h2 class="mb-3 text-sm font-black text-pink-950 sm:text-base">📅 Ritmo diario de pedidos</h2>
+            @if (r.ordersByDay.length === 0) {
+              <p class="py-10 text-center text-xs font-semibold text-pink-400">Sin pedidos en este rango.</p>
+            } @else {
+              <div echarts [options]="operationalLineOption" class="report-chart-box"></div>
+            }
+          </div>
+        </section>
+      }
+
+      <!-- ── TAB 4: CLIENTAS Y PRODUCTOS ── -->
+      @if (activeTab() === 'clientes') {
+        <section class="tab-panel-enter space-y-4 sm:space-y-5" aria-label="Clientas y productos estrella">
+          <!-- KPIs de clientas -->
+          <div class="grid grid-cols-3 gap-2.5 sm:gap-3">
+            <div class="kpi-card text-center">
+              <p class="text-[10px] font-black uppercase text-pink-500">💖 Activas</p>
+              <p class="mt-1 text-2xl font-black text-pink-950">{{ r.activeClients }}</p>
+            </div>
+            <div class="kpi-card text-center">
+              <p class="text-[10px] font-black uppercase text-emerald-600">🌱 Nuevas</p>
+              <p class="mt-1 text-2xl font-black text-emerald-700">{{ r.newClients }}</p>
+            </div>
+            <div class="kpi-card text-center">
+              <p class="text-[10px] font-black uppercase text-violet-600">👑 Frecuentes</p>
+              <p class="mt-1 text-2xl font-black text-violet-700">{{ r.frequentClients }}</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <!-- Top Clientas VIP -->
+            <div class="card-coquette border border-pink-100 bg-white/90 p-4 sm:p-5">
+              <div class="mb-3 flex items-center justify-between">
+                <h2 class="text-sm font-black text-pink-950 sm:text-base">👑 Top Clientas VIP</h2>
+                <span class="text-[11px] font-bold text-pink-500">Por compras entregadas</span>
+              </div>
+
+              @if (r.topClients.length === 0) {
+                <p class="py-8 text-center text-xs font-semibold text-pink-400">
+                  Aún no hay compras entregadas en este periodo.
+                </p>
+              } @else {
+                <div class="space-y-2">
+                  @for (client of r.topClients; track client.name; let i = $index) {
+                    <div class="flex items-center justify-between gap-3 rounded-2xl border border-pink-100 bg-pink-50/35 px-3.5 py-2.5">
+                      <div class="flex min-w-0 items-center gap-2.5">
+                        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-black"
+                              [class]="i === 0 ? 'bg-amber-400 text-amber-950' : i === 1 ? 'bg-slate-200 text-slate-800' : i === 2 ? 'bg-orange-200 text-orange-900' : 'bg-pink-100 text-pink-700'">
+                          {{ i < 3 ? (i === 0 ? '🥇' : i === 1 ? '🥈' : '🥉') : (i + 1) }}
+                        </span>
+                        <div class="min-w-0">
+                          @if (client.clientId) {
+                            <a [routerLink]="['/admin/clients', client.clientId]"
+                               class="block truncate text-sm font-black text-pink-950 hover:text-pink-600 hover:underline">
+                              {{ client.name }}
+                            </a>
+                          } @else {
+                            <p class="truncate text-sm font-black text-pink-950">{{ client.name }}</p>
+                          }
+                          <p class="text-[11px] font-semibold text-pink-500">
+                            {{ client.orders }} pedido{{ client.orders === 1 ? '' : 's' }}
+                          </p>
+                        </div>
+                      </div>
+                      <strong class="shrink-0 text-sm font-black text-pink-900">
+                        {{ client.totalSpent | currency:'MXN':'symbol-narrow':'1.0-0' }}
+                      </strong>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+
+            <!-- Top Productos -->
+            <div class="card-coquette border border-pink-100 bg-white/90 p-4 sm:p-5">
+              <div class="mb-3 flex items-center justify-between">
+                <h2 class="text-sm font-black text-pink-950 sm:text-base">🛍️ Productos más vendidos</h2>
+                <span class="text-[11px] font-bold text-pink-500">Top 10</span>
+              </div>
+
+              @if (r.topProducts.length === 0) {
+                <p class="py-8 text-center text-xs font-semibold text-pink-400">
+                  Sin productos registrados en este periodo.
+                </p>
+              } @else {
+                <!-- Lista limpia en móvil (legible sin recortar nombres largos) -->
+                <div class="space-y-2.5 sm:hidden">
+                  @for (prod of r.topProducts; track prod.name; let i = $index) {
+                    <div class="rounded-2xl border border-pink-100 bg-pink-50/35 p-3">
+                      <div class="flex items-start justify-between gap-2">
+                        <p class="text-xs font-black text-pink-950">
+                          <span class="text-pink-500">{{ i + 1 }}.</span> {{ prod.name }}
+                        </p>
+                        <strong class="shrink-0 text-xs font-black text-pink-900">
+                          {{ prod.revenue | currency:'MXN':'symbol-narrow':'1.0-0' }}
+                        </strong>
+                      </div>
+                      <div class="mt-1.5 flex items-center gap-2">
+                        <div class="h-2 flex-1 overflow-hidden rounded-full bg-pink-100">
+                          <div class="h-full rounded-full bg-gradient-to-r from-pink-500 to-rose-400"
+                               [style.width.%]="getProductBarPct(prod.revenue)">
+                          </div>
+                        </div>
+                        <span class="shrink-0 text-[10px] font-bold text-pink-600">{{ prod.quantity }} pzas</span>
+                      </div>
+                    </div>
+                  }
+                </div>
+
+                <!-- Gráfica horizontal en tablet / desktop -->
+                <div class="hidden sm:block">
+                  <div echarts [options]="topProductsOption" class="report-chart-box--tall"></div>
+                </div>
+              }
+            </div>
+          </div>
+        </section>
+      }
+    }
+  }
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     MODAL / BOTTOM-SHEET: COBRO RÁPIDO DESDE POR COBRAR
+     ═══════════════════════════════════════════════════════════ -->
+@if (collectingOrder(); as order) {
+  <div class="fixed inset-0 z-[5000] flex items-end justify-center bg-pink-950/50 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+       role="presentation"
+       (click)="closeQuickCollect()">
+    <section class="sheet-panel w-full max-w-md overflow-y-auto rounded-t-[2rem] border border-pink-100 bg-white p-5 shadow-2xl sm:rounded-[2rem] sm:p-6"
+             role="dialog"
+             aria-modal="true"
+             aria-labelledby="quick-collect-title"
+             (click)="$event.stopPropagation()">
+      <div class="mx-auto mb-3 h-1.5 w-10 rounded-full bg-pink-200 sm:hidden" aria-hidden="true"></div>
+
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <p class="text-[11px] font-black uppercase tracking-widest text-emerald-600">✅ Registrar cobro rápido</p>
+          <h2 id="quick-collect-title" class="mt-0.5 truncate text-lg font-black text-pink-950">
+            {{ order.clientName }} · {{ getFolio(order) }}
+          </h2>
+          <p class="mt-0.5 text-xs font-semibold text-pink-600">
+            Saldo pendiente: <strong class="text-rose-600">{{ order.balanceDue | currency:'MXN':'symbol-narrow':'1.2-2' }}</strong>
+            @if (order.amountPaid > 0) {
+              <span> · Ya abonó {{ order.amountPaid | currency:'MXN':'symbol-narrow':'1.0-0' }}</span>
+            }
+          </p>
+        </div>
+        <button type="button"
+                class="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full bg-pink-50 text-base font-bold text-pink-700 hover:bg-pink-100"
+                aria-label="Cerrar ventana de cobro"
+                [disabled]="savingPayment()"
+                (click)="closeQuickCollect()">
+          ✕
+        </button>
+      </div>
+
+      <!-- Selector rápido: Liquidar todo vs Abono parcial -->
+      <div class="mt-4 grid grid-cols-2 gap-2 rounded-2xl bg-pink-50/80 p-1">
+        <button type="button"
+                class="min-h-11 rounded-xl text-xs font-black transition-all"
+                [class]="collectMode() === 'full' ? 'bg-white text-emerald-700 shadow-sm' : 'text-pink-700'"
+                (click)="setCollectMode('full')">
+          💚 Liquidar todo
+        </button>
+        <button type="button"
+                class="min-h-11 rounded-xl text-xs font-black transition-all"
+                [class]="collectMode() === 'partial' ? 'bg-white text-pink-900 shadow-sm' : 'text-pink-700'"
+                (click)="setCollectMode('partial')">
+          ✏️ Monto / Fecha
+        </button>
+      </div>
+
+      @if (collectMode() === 'partial') {
+        <div class="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <label class="block">
+            <span class="label-coquette mb-1 block text-[10px]">Monto recibido</span>
+            <div class="relative">
+              <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-black text-pink-700">$</span>
+              <input type="number"
+                     inputmode="decimal"
+                     min="0.5"
+                     [max]="order.balanceDue + 0.5"
+                     step="0.5"
+                     class="input-coquette ios-field min-h-11 w-full pl-7 font-black text-pink-950"
+                     [(ngModel)]="collectAmount" />
+            </div>
+          </label>
+          <label class="block">
+            <span class="label-coquette mb-1 block text-[10px]">Fecha del pago</span>
+            <input type="date"
+                   class="input-coquette ios-field min-h-11 w-full"
+                   [(ngModel)]="collectDate" />
+          </label>
+        </div>
+      }
+
+      <!-- Método de pago (1 toque) -->
+      <div class="mt-4">
+        <span class="label-coquette mb-1.5 block text-[10px]">¿Cómo te pagó?</span>
+        <div class="grid grid-cols-2 gap-2">
+          @for (method of paymentMethods; track method.value) {
+            <button type="button"
+                    class="flex min-h-12 items-center justify-center gap-1.5 rounded-2xl border px-3 text-xs font-black transition-all active:scale-95"
+                    [class]="collectMethod() === method.value
+                      ? 'border-emerald-500 bg-emerald-50 text-emerald-800 ring-2 ring-emerald-200'
+                      : 'border-pink-100 bg-white text-pink-800 hover:bg-pink-50'"
+                    (click)="collectMethod.set(method.value)">
+              <span aria-hidden="true">{{ method.emoji }}</span>
+              <span>{{ method.label }}</span>
+            </button>
+          }
+        </div>
+      </div>
+
+      <!-- Nota opcional -->
+      <label class="mt-3 block">
+        <span class="label-coquette mb-1 block text-[10px]">Nota (opcional)</span>
+        <input type="text"
+               class="input-coquette ios-field min-h-11 w-full"
+               placeholder="Ej. Pagó por transferencia Bancomer"
+               maxlength="120"
+               [(ngModel)]="collectNotes" />
+      </label>
+
+      <p class="mt-3 rounded-xl bg-pink-50/70 px-3 py-2 text-[11px] font-semibold text-pink-700">
+        💡 Se guarda en el historial de pagos del pedido (100% sincronizado con <strong>Pedidos</strong>).
+      </p>
+
+      <div class="mt-4 flex flex-col-reverse gap-2 sm:flex-row">
+        <button type="button"
+                class="btn-coquette min-h-12 flex-1 border border-pink-200 bg-white text-sm font-bold text-pink-700"
+                [disabled]="savingPayment()"
+                (click)="closeQuickCollect()">
+          Cancelar
+        </button>
+        <button type="button"
+                class="btn-coquette min-h-12 flex-[1.6] bg-emerald-600 px-4 text-sm font-black text-white shadow-md active:scale-95 disabled:opacity-50"
+                [disabled]="savingPayment() || !canConfirmQuickCollect()"
+                (click)="confirmQuickCollect()">
+          @if (savingPayment()) {
+            <span>⏳ Guardando…</span>
+          } @else {
+            <span>✅ Confirmar {{ effectiveCollectAmount() | currency:'MXN':'symbol-narrow':'1.0-2' }}</span>
+          }
+        </button>
+      </div>
+    </section>
+  </div>
+}
+
+<!-- ═══════════════════════════════════════════════════════════
+     MODAL DE CONFIRMACIÓN (CANCELAR / ELIMINAR PEDIDO)
+     ═══════════════════════════════════════════════════════════ -->
+@if (pendingOrderAction(); as action) {
+  <div class="fixed inset-0 z-[5000] flex items-end justify-center bg-slate-950/55 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+       role="presentation"
+       (click)="closeOrderAction()">
+    <section class="sheet-panel w-full max-w-md rounded-t-[2rem] border border-rose-100 bg-white p-5 shadow-2xl sm:rounded-[2rem] sm:p-6"
+             role="dialog"
+             aria-modal="true"
+             (click)="$event.stopPropagation()">
+      <p class="text-xs font-black uppercase tracking-widest"
+         [class]="action.type === 'delete' ? 'text-rose-500' : 'text-amber-600'">
+        {{ action.type === 'delete' ? '🗑️ Eliminar pedido' : '🚫 Cancelar pedido' }}
+      </p>
+      <h2 class="mt-1 text-xl font-black text-pink-950">
+        {{ action.type === 'delete' ? '¿Eliminar ' : '¿Cancelar ' }}{{ getFolio(action.order) }} de {{ action.order.clientName }}?
+      </h2>
+      <p class="mt-2 text-xs leading-relaxed text-pink-700 sm:text-sm">
+        @if (action.type === 'delete') {
+          Se eliminará definitivamente junto con su saldo de {{ action.order.balanceDue | currency:'MXN':'symbol-narrow':'1.0-2' }}. Esta acción no se puede deshacer.
+        } @else {
+          El pedido pasará a estado <strong>Cancelado</strong> y dejará de aparecer en cuentas por cobrar.
+        }
+      </p>
+
+      <div class="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <button type="button"
+                class="btn-coquette min-h-11 border border-pink-200 bg-white px-5 text-sm font-bold text-pink-700"
+                [disabled]="executingOrderAction()"
+                (click)="closeOrderAction()">
+          Volver
+        </button>
+        <button type="button"
+                class="btn-coquette min-h-11 px-5 text-sm font-black text-white disabled:opacity-50"
+                [class]="action.type === 'delete' ? 'bg-rose-600' : 'bg-amber-600'"
+                [disabled]="executingOrderAction()"
+                (click)="executeOrderAction()">
+          {{ executingOrderAction() ? 'Procesando…' : (action.type === 'delete' ? 'Sí, eliminar' : 'Sí, cancelar') }}
+        </button>
+      </div>
+    </section>
+  </div>
+}
+
+<!-- ═══════════════════════════════════════════════════════════
+     MODAL: ANÁLISIS ESTRATÉGICO CON GEMINI
+     ═══════════════════════════════════════════════════════════ -->
+@if (showGeminiModal()) {
+  <div class="fixed inset-0 z-[5000] flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+       role="presentation"
+       (click)="showGeminiModal.set(false)">
+    <section class="sheet-panel flex w-full max-w-2xl flex-col overflow-hidden rounded-t-[2rem] border border-violet-100 bg-white shadow-2xl sm:rounded-[2rem]"
+             role="dialog"
+             aria-modal="true"
+             aria-labelledby="gemini-modal-title"
+             (click)="$event.stopPropagation()">
+      <div class="flex items-center justify-between gap-3 border-b border-violet-100 bg-gradient-to-r from-violet-600 to-indigo-600 px-5 py-4 text-white">
+        <div class="min-w-0">
+          <h2 id="gemini-modal-title" class="truncate text-base font-black sm:text-lg">🧠 Consejos de Gemini</h2>
+          <p class="text-[11px] font-semibold text-violet-100">Análisis directo de tus números en este periodo</p>
+        </div>
+        <button type="button"
+                class="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full bg-white/15 text-base font-bold text-white hover:bg-white/25"
+                aria-label="Cerrar análisis IA"
+                (click)="showGeminiModal.set(false)">
+          ✕
+        </button>
+      </div>
+
+      <div class="flex-1 space-y-3 overflow-y-auto p-4 sm:p-5">
+        @if (loadingInsights()) {
+          <div class="space-y-3 py-6 text-center">
+            <div class="text-4xl animate-bounce">🧠</div>
+            <p class="text-sm font-black text-violet-900">Analizando tus ventas y cobranza…</p>
+            <div class="shimmer h-20 rounded-2xl"></div>
+            <div class="shimmer h-20 rounded-2xl"></div>
+          </div>
+        } @else if (insights()?.length) {
+          @for (item of insights()!; track item.title) {
+            <article class="rounded-2xl border border-violet-100 bg-violet-50/40 p-4">
+              <div class="flex items-start gap-3">
+                <span class="text-2xl shrink-0" aria-hidden="true">{{ item.icon || '✨' }}</span>
+                <div class="min-w-0">
+                  <span class="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-black uppercase text-violet-700">
+                    {{ item.category }}
+                  </span>
+                  <h3 class="mt-1 text-sm font-black text-violet-950 sm:text-base">{{ item.title }}</h3>
+                  <p class="mt-1 text-xs leading-relaxed text-slate-700 sm:text-sm">{{ item.description }}</p>
+                  @if (item.actionableAdvice) {
+                    <p class="mt-2 rounded-xl bg-white px-3 py-2 text-xs font-bold text-violet-900 border border-violet-100">
+                      💡 {{ item.actionableAdvice }}
+                    </p>
+                  }
+                </div>
+              </div>
+            </article>
+          }
+        } @else {
+          <p class="py-10 text-center text-sm font-semibold text-slate-500">
+            Sin recomendaciones todavía. Pulsa actualizar para generar un nuevo análisis.
+          </p>
+        }
+      </div>
+
+      <div class="flex flex-wrap justify-end gap-2 border-t border-violet-100 bg-violet-50/40 px-5 py-3">
+        <button type="button"
+                class="btn-coquette min-h-11 border border-violet-200 bg-white px-4 text-xs font-black text-violet-700"
+                [disabled]="loadingInsights()"
+                (click)="askGemini()">
+          🔄 Re-analizar
+        </button>
+        <button type="button"
+                class="btn-coquette min-h-11 bg-violet-600 px-5 text-xs font-black text-white"
+                (click)="showGeminiModal.set(false)">
+          Entendido
+        </button>
+      </div>
+    </section>
+  </div>
+}
+
+<!-- ═══════════════════════════════════════════════════════════
+     DIALOGO COMPARTIR RECORDATORIO DE PAGO
+     ═══════════════════════════════════════════════════════════ -->
+@if (shareRequest(); as req) {
+  <app-message-share-dialog
+    [title]="req.title"
+    [recipientName]="req.recipientName"
+    [message]="req.message"
+    (channelSelected)="sharePaymentReminder($event)"
+    (closed)="shareRequest.set(null)">
+  </app-message-share-dialog>
+}

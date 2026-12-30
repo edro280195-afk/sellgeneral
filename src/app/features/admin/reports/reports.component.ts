@@ -1,14 +1,14 @@
-import { Component, inject, signal, OnInit, computed } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { CommonModule, CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { CurrencyPipe, DecimalPipe, DatePipe, CommonModule } from '@angular/common';
-import { ApiService } from '../../../core/services/api.service';
-import { ToastService } from '../../../core/services/toast.service';
-import { ReportDto, AiInsight, OrderSummaryDto } from '../../../core/models';
-import { NgxEchartsDirective } from 'ngx-echarts';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { EChartsOption } from 'echarts';
-import { gsap } from 'gsap';
-import { buildPaymentReminderMessage } from '../../../core/utils/order-message.util';
+import { NgxEchartsDirective } from 'ngx-echarts';
+import { AiInsight, OrderSummaryDto, ReportDto, SalesPeriodDto } from '../../../core/models';
+import { ApiService } from '../../../core/services/api.service';
+import { AuthService } from '../../../core/services/auth.service';
+import { ToastService } from '../../../core/services/toast.service';
 import {
   copyMessageToClipboard,
   MessageShareChannel,
@@ -16,880 +16,524 @@ import {
   openWhatsAppShare,
   shareMessageToMessenger
 } from '../../../core/utils/message-sharing.util';
+import { buildPaymentReminderMessage } from '../../../core/utils/order-message.util';
 import { MessageShareDialogComponent } from '../../../shared/components/message-share-dialog/message-share-dialog.component';
+import { OldOrdersReportComponent } from './old-orders-report.component';
+import {
+  applyQuickPaymentToOrder,
+  computeCollectionRate,
+  computeDatePresetRange,
+  computeGrowthPct,
+  computeMonthlyGoalProgress,
+  DATE_PRESETS,
+  DatePresetKey,
+  detectActivePreset,
+  filterAndSortUnpaidOrders,
+  formatLocalDate,
+  formatMinutesLabel,
+  formatOrderFolio,
+  formatOrderStatusLabel,
+  isOrderDeliveredUnpaid,
+  normalizeMonthlyGoalInput,
+  QUICK_PAYMENT_METHODS,
+  QuickPaymentMethod,
+  UnpaidFilterKey,
+  UnpaidSortKey
+} from './reports.util';
+
+export type ReportTabId = 'resumen' | 'porCobrar' | 'financiero' | 'operativo' | 'clientes' | 'antiguos';
+
+interface PendingOrderAction {
+  type: 'cancel' | 'delete';
+  order: OrderSummaryDto;
+}
 
 @Component({
   selector: 'app-reports',
   standalone: true,
-  imports: [CommonModule, FormsModule, CurrencyPipe, DecimalPipe, DatePipe, NgxEchartsDirective, MessageShareDialogComponent],
-  template: `
-    <div class="space-y-6 pb-20">
-      <!-- Header -->
-      <div class="flex flex-col md:flex-row md:items-center justify-between gap-6 animate-slide-down">
-        <div>
-          <h1 class="text-4xl font-black text-pink-900 tracking-tighter">📊 Reportes</h1>
-          <p class="text-sm text-pink-400 mt-1 font-semibold flex items-center gap-2">
-            <span class="animate-pulse">✨</span> Análisis de precisión y rendimiento operativo
-          </p>
-        </div>
-        
-        <!-- Premium Pill Tabs -->
-        <div class="report-tabs bg-white/40 backdrop-blur-xl p-1.5 rounded-2xl border border-white/60 shadow-sm">
-          @for (tab of tabs; track tab.id) {
-            <button class="report-tab"
-                    (click)="activeTab.set(tab.id)"
-                    [class.tab-pill-active]="activeTab() === tab.id"
-                    [class.tab-pill-inactive]="activeTab() !== tab.id">
-              <span class="mr-1.5">{{ tab.icon }}</span>
-              {{ tab.label }}
-            </button>
-          }
-        </div>
-      </div>
-
-      <!-- Filters Panel -->
-      <div class="card-coquette p-6 border-pink-100 bg-white/60 backdrop-blur-md shadow-sm animate-slide-up overflow-hidden">
-        <!-- Floating Sparkles Background -->
-        <div class="absolute inset-0 pointer-events-none opacity-20">
-          <div class="sparkle-1">✨</div>
-          <div class="sparkle-2">🌸</div>
-          <div class="sparkle-3">💖</div>
-        </div>
-
-        <div class="flex flex-wrap gap-6 items-end relative z-10">
-          <div class="flex-1 min-w-[200px]">
-            <label class="label-coquette text-pink-800 font-black mb-2 block text-xs tracking-widest uppercase">📅 Rango de Fechas</label>
-            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 group">
-              <input type="date" class="input-coquette flex-1 shadow-inner focus:ring-pink-300 transition-all border-pink-50 calendar-pink" 
-                     [(ngModel)]="startDate" (change)="onDateChange()" />
-              <span class="text-pink-200 font-black">/</span>
-              <input type="date" class="input-coquette flex-1 shadow-inner focus:ring-pink-300 transition-all border-pink-50 calendar-pink" 
-                     [(ngModel)]="endDate" (change)="onDateChange()" />
-            </div>
-          </div>
-          
-          <div class="flex gap-2">
-            <button (click)="exportToExcel()" class="btn-coquette bg-gradient-to-r from-pink-500 to-rose-500 text-white h-[42px] px-6 hover:scale-105 active:scale-95 shadow-md flex items-center gap-2 group border-0">
-              <span class="group-hover:rotate-12 transition-transform block italic font-black text-xs">📥 EXCEL</span>
-            </button>
-            
-            <div *ngIf="loading()" class="h-[42px] px-4 flex items-center bg-pink-50 rounded-2xl border border-pink-100 animate-pulse">
-               <span class="animate-spin text-pink-400 text-xl italic">🦄</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      @if (loading()) {
-        <div class="space-y-6">
-          <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-             @for (i of [1,2,3,4]; track i) { <div class="shimmer h-32 rounded-3xl"></div> }
-          </div>
-          <div class="shimmer h-96 rounded-3xl"></div>
-        </div>
-      } @else if (data()) {
-        
-        <!-- AI BRAIN BUTTON -->
-        <div class="mb-6 flex justify-end animate-slide-in-right relative z-20">
-             <button (click)="openGeminiModal()" [disabled]="loadingInsights()" 
-                     class="btn-coquette bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-2xl px-6 py-3 shadow-xl shadow-purple-200 hover:-translate-y-1 transition-all flex items-center gap-3 relative overflow-hidden group">
-                 <div class="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300"></div>
-                 <span class="text-2xl group-hover:scale-125 transition-transform duration-300">🧠</span>
-                 <span class="font-black italic tracking-widest text-sm relative z-10">CONSULTAR A GEMINI</span>
-                 <div class="absolute top-2 right-2 w-2 h-2 bg-pink-300 rounded-full animate-ping"></div>
-             </button>
-        </div>
-        
-        <!-- CONTENIDO POR PESTAÑAS -->
-        
-        @if (activeTab() === 'resumen') {
-          <div class="space-y-6 animate-fade-in">
-            <!-- Main Metrics -->
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <div class="card-metric report-metric-card overflow-hidden relative group opacity-0 translate-y-6">
-                <div class="bg-pink-500 w-1 h-full absolute left-0 top-0"></div>
-                <div class="absolute -right-2 -bottom-2 text-7xl opacity-5 grayscale group-hover:scale-110 transition-transform">💰</div>
-                <p class="text-[10px] font-black text-pink-400 uppercase tracking-widest mb-1">Total Facturado</p>
-                <div class="flex items-end justify-between">
-                  <h3 class="text-3xl font-black text-pink-900 tracking-tighter flex items-center gap-0.5">
-                    <span class="text-xl">$</span><span class="count-val" [attr.data-value]="data()?.totalRevenue">0</span>
-                  </h3>
-                  <div *ngIf="revenueGrowth() !== 0" class="flex items-center gap-1 text-[11px] font-black px-2.5 py-1 rounded-full shadow-lg mb-1 animate-bounce-in"
-                       [class]="revenueGrowth() > 0 ? 'bg-emerald-500 text-white shadow-emerald-200/50' : 'bg-rose-500 text-white shadow-rose-200/50'">
-                    {{ revenueGrowth() > 0 ? '📈' : '📉' }} {{ (revenueGrowth() > 0 ? '+' : '') + (revenueGrowth().toFixed(1)) }}%
-                  </div>
-                </div>
-                <div class="mt-2 text-[10px] font-bold text-pink-300 flex items-center gap-1">
-                  Pedidos entregados 
-                  <span class="bg-pink-100 text-pink-600 px-1.5 py-0.5 rounded-full">{{ data()!.deliveredOrders }}</span>
-                </div>
-              </div>
-              
-              <div class="card-metric report-metric-card overflow-hidden relative group opacity-0 translate-y-6">
-                <div class="bg-green-500 w-1 h-full absolute left-0 top-0"></div>
-                <div class="absolute -right-2 -bottom-2 text-7xl opacity-5 grayscale group-hover:scale-110 transition-transform">💸</div>
-                <p class="text-[10px] font-black text-green-500 uppercase tracking-widest mb-1">Total Cobrado</p>
-                <div class="flex items-center justify-between">
-                  <h3 class="text-3xl font-black text-green-700 tracking-tighter flex items-center gap-0.5">
-                    <span class="text-xl">$</span><span class="count-val" [attr.data-value]="data()?.totalCollected">0</span>
-                  </h3>
-                  <div class="text-[11px] font-black px-2.5 py-1 rounded-full bg-green-500 text-white shadow-lg shadow-green-200/50 mb-1">
-                    {{ (data()!.totalCollected / (data()!.totalRevenue || 1)) * 100 | number:'1.0-0' }}% 🎯
-                  </div>
-                </div>
-                <div class="mt-2 text-[10px] font-bold text-green-400 flex items-center gap-1">
-                  @if (data()!.totalRevenue > data()!.totalCollected) {
-                    <span class="text-amber-500 flex items-center gap-1 animate-pulse">⚠️ \${{ data()!.totalRevenue - data()!.totalCollected | number:'1.0-0' }} faltante</span>
-                  } @else {
-                    <span class="bg-green-100 text-green-600 px-1.5 py-0.5 rounded-full">✅ 100% Cobrado</span>
-                  }
-                </div>
-              </div>
-
-              <div class="card-metric report-metric-card overflow-hidden relative group opacity-0 translate-y-6">
-                <div class="bg-amber-500 w-1 h-full absolute left-0 top-0"></div>
-                <div class="absolute -right-2 -bottom-2 text-7xl opacity-5 grayscale group-hover:scale-110 transition-transform">⛽</div>
-                <p class="text-[10px] font-black text-amber-500 uppercase tracking-widest mb-1">Gasto & Inversión</p>
-                <div class="flex items-center justify-between">
-                  <h3 class="text-3xl font-black text-amber-900 tracking-tighter flex items-center gap-0.5">
-                    <span class="text-xl">$</span><span class="count-val" [attr.data-value]="data()!.totalInvestment + data()!.totalExpenses">0</span>
-                  </h3>
-                  <div *ngIf="ordersGrowth() !== 0" class="flex items-center gap-1 text-[11px] font-black px-2.5 py-1 rounded-full shadow-lg mb-1"
-                       [class]="ordersGrowth() > 0 ? 'bg-blue-500 text-white shadow-blue-200/50' : 'bg-gray-400 text-white'">
-                    📦 {{ (ordersGrowth() > 0 ? '+' : '') + (ordersGrowth().toFixed(0)) }}%
-                  </div>
-                </div>
-                <div class="mt-2 text-[10px] font-bold text-amber-500">
-                  Operación: <span class="font-black">\${{ data()!.totalExpenses | number:'1.0-0' }}</span>
-                </div>
-              </div>
-
-              <div class="card-metric report-metric-card overflow-hidden relative group shadow-pink-100/50 opacity-0 translate-y-6" 
-                   [class]="data()!.cashBalance >= 0 ? 'border-b-4 border-b-purple-500' : 'border-b-4 border-b-red-500'">
-                <div class="absolute -right-2 -bottom-2 text-7xl opacity-5 grayscale group-hover:scale-110 transition-transform">💎</div>
-                <p class="text-[10px] font-black text-purple-500 uppercase tracking-widest mb-1">Utilidad Real (Mano)</p>
-                <h3 class="text-3xl font-black flex items-center gap-0.5" [class]="data()!.cashBalance >= 0 ? 'text-purple-700' : 'text-red-700'">
-                  <span class="text-xl">$</span><span class="count-val" [attr.data-value]="data()?.cashBalance">0</span>
-                </h3>
-                <div class="mt-2 flex items-center gap-2">
-                   <div class="h-1 flex-1 bg-pink-100 rounded-full overflow-hidden">
-                     <div class="h-full bg-pink-500" [style.width.%]="(data()!.cashBalance / (data()!.totalRevenue || 1)) * 100"></div>
-                   </div>
-                   <span class="text-[10px] font-black text-pink-400">{{ (data()!.cashBalance / (data()!.totalRevenue || 1)) * 100 | number:'1.0-0' }}%</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Charts Row 1 -->
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div class="card-coquette p-6 bg-white/40">
-                <h3 class="text-xs font-black text-pink-900 mb-6 uppercase tracking-widest flex items-center gap-2">
-                  <span class="w-2 h-2 rounded-full bg-pink-500 animate-ping"></span>
-                  Tendencia de Pedidos Diario
-                </h3>
-                <div echarts [options]="ordersTendencyOption" class="h-80"></div>
-              </div>
-              
-              <div class="card-coquette p-6 bg-white/40">
-                <h3 class="text-xs font-black text-pink-900 mb-6 uppercase tracking-widest flex items-center gap-2">
-                  Métodos de Cobro Preferidos
-                </h3>
-                <div echarts [options]="paymentPieOption" class="h-80"></div>
-              </div>
-            </div>
-
-          </div>
-        }
-
-        @if (activeTab() === 'financiero') {
-          <div class="space-y-6 animate-fade-in">
-            <!-- Fugas Alert -->
-            @if (data()!.unassignedPaymentOrders > 0) {
-              <div class="p-8 rounded-3xl bg-red-600 text-white flex flex-col md:flex-row items-center gap-8 relative overflow-hidden shadow-xl shadow-red-200">
-                <div class="absolute -right-10 -bottom-10 text-9xl opacity-10 rotate-12">📉</div>
-                <div class="text-6xl animate-bounce">🚨</div>
-                <div class="flex-1 text-center md:text-left">
-                  <h4 class="text-3xl font-black uppercase italic tracking-tighter mb-2">¡ALERTA DE FUGAS DETECTADA!</h4>
-                  <p class="text-red-100 font-bold">
-                    Hay <b>{{ data()!.unassignedPaymentOrders }}</b> pedidos que se entregaron pero no tienen registrado ningún pago.
-                    Estamos perdiendo <b>{{ data()!.unassignedPaymentAmount | currency:'MXN' }}</b> que ya deberían estar en tu bolsa. 💸
-                  </p>
-                </div>
-                <button class="btn-coquette bg-white text-red-600 px-8 py-3 font-black uppercase text-xs tracking-widest shadow-2xl hover:scale-110 active:scale-95 transition-all">
-                  Rastrear y Cobrar
-                </button>
-              </div>
-            }
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-               <div class="card-coquette p-8 bg-white/40">
-                 <h3 class="text-xs font-black text-pink-900 mb-6 uppercase tracking-widest">💰 Detalle de Ingresos</h3>
-                 <div class="space-y-4 stagger-children">
-                    @for (item of [
-                      { icons: '💵', label: 'Efectivo', amount: data()!.cashAmount, col: 'green', orders: data()!.cashOrders },
-                      { icons: '📱', label: 'Transferencia', amount: data()!.transferAmount, col: 'blue', orders: data()!.transferOrders },
-                      { icons: '💳', label: 'Otros (Tarjeta, etc.)', amount: data()!.depositAmount, col: 'purple', orders: data()!.depositOrders }
-                    ]; track item.label) {
-                      <div class="flex justify-between items-center p-5 rounded-2xl transition-all hover:translate-x-2 border border-transparent hover:border-pink-100"
-                           [class]="'bg-' + item.col + '-50/50'">
-                        <div class="flex items-center gap-4">
-                           <span class="text-3xl filter drop-shadow-sm">{{ item.icons }}</span>
-                           <div>
-                             <span class="font-black text-pink-900 block leading-none">{{ item.label }}</span>
-                             <span class="text-[10px] font-bold text-pink-400 italic">Total de {{ item.orders }} pagos</span>
-                           </div>
-                        </div>
-                        <span class="text-xl font-black" [class]="'text-' + item.col + '-700'">{{ item.amount | currency:'MXN' }}</span>
-                      </div>
-                    }
-                 </div>
-               </div>
-
-               <div class="card-coquette p-8 bg-white/40">
-                  <h3 class="text-xs font-black text-pink-900 mb-6 uppercase tracking-widest">🏭 Inversión en Proveedores</h3>
-                  <div class="max-h-[400px] overflow-y-auto custom-scrollbar pr-4 space-y-3">
-                    @for (s of data()!.supplierSummaries; track s.name) {
-                      <div class="flex justify-between items-center p-4 bg-pink-50/30 rounded-2xl border border-pink-50 hover:bg-pink-100/50 transition-colors group">
-                        <div class="flex items-center gap-3">
-                           <div class="w-2 h-2 rounded-full bg-pink-300 group-hover:bg-pink-500 transition-colors"></div>
-                           <span class="text-sm font-black text-pink-900">{{ s.name }}</span>
-                        </div>
-                        <div class="text-right">
-                           <span class="font-black text-pink-700 block text-lg">{{ s.totalInvested | currency:'MXN' }}</span>
-                           <span class="text-[10px] uppercase font-bold text-pink-300 italic">{{ s.investmentCount }} Cargas</span>
-                        </div>
-                      </div>
-                    }
-                  </div>
-               </div>
-            </div>
-
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div class="card-coquette p-8 bg-white/40">
-                <h3 class="text-xs font-black text-pink-900 mb-6 uppercase tracking-widest flex items-center justify-between">
-                   Relación: Ventas Facturadas vs Ingreso Real Cobrado
-                   <span class="text-[10px] font-bold text-pink-400 italic">Análisis de flujo financiero</span>
-                </h3>
-                <div echarts [options]="billedVsCollectedOption" class="h-96"></div>
-              </div>
-
-              <div class="card-coquette p-8 bg-white/40">
-                <h3 class="text-xs font-black text-pink-900 mb-6 uppercase tracking-widest flex items-center justify-between">
-                   Inversión por Proveedor
-                   <span class="text-[10px] font-bold text-pink-400 italic font-medium">Distribución de capital</span>
-                </h3>
-                <div echarts [options]="supplierChartOption" class="h-96"></div>
-              </div>
-            </div>
-          </div>
-        }
-
-        @if (activeTab() === 'operativo') {
-          <div class="space-y-6 animate-fade-in">
-            <!-- Operativo Headers -->
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 stagger-children">
-              <div class="card-metric p-5 text-center group">
-                 <p class="text-[10px] text-pink-400 font-black uppercase tracking-tighter mb-1">Volumen</p>
-                 <p class="text-2xl font-black text-pink-900">{{ data()!.totalOrders }} <span class="text-xs opacity-50 italic">pkgs</span></p>
-              </div>
-              <div class="card-metric p-5 text-center group">
-                 <p class="text-[10px] text-green-400 font-black uppercase tracking-tighter mb-1">Delivered</p>
-                 <p class="text-2xl font-black text-green-700">{{ data()!.deliveredOrders }}</p>
-              </div>
-              <div class="card-metric p-5 text-center group">
-                 <p class="text-[10px] text-amber-500 font-black uppercase tracking-tighter mb-1">PickUp</p>
-                 <p class="text-2xl font-black text-amber-700">{{ data()!.pickUpOrders }}</p>
-              </div>
-              <div class="card-metric p-5 text-center group border-b-blue-500">
-                 <p class="text-[10px] text-blue-400 font-black uppercase tracking-tighter mb-1">Logística</p>
-                 <p class="text-2xl font-black text-blue-900">{{ data()!.totalRoutes }} <span class="text-xs opacity-50 italic">Rts</span></p>
-              </div>
-              <div class="card-metric p-5 text-center group border-b-purple-500">
-                 <p class="text-[10px] text-purple-400 font-black uppercase tracking-tighter mb-1">Ticket Prom.</p>
-                 <p class="text-2xl font-black text-purple-900">{{ data()!.avgTicket | currency:'MXN':'symbol-narrow':'1.0-0' }}</p>
-              </div>
-              <div class="card-metric p-5 text-center bg-red-50/50 border-b-red-500">
-                 <p class="text-[10px] text-red-400 font-black uppercase tracking-tighter mb-1">No Logrados</p>
-                 <p class="text-2xl font-black text-red-900">{{ data()!.canceledOrders + data()!.notDeliveredOrders }}</p>
-              </div>
-            </div>
-
-            <!-- PERFORMANCE SECTION (NEW) -->
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-               <!-- Speed Metric Cards -->
-               <div class="lg:col-span-1 space-y-4">
-                  <div class="card-coquette p-8 bg-gradient-to-br from-indigo-50 to-blue-50 border-blue-100 flex items-center justify-between">
-                     <div>
-                       <p class="text-[10px] font-black text-blue-400 uppercase tracking-widest mb-1">🚚 Speed de Entrega</p>
-                       <h4 class="text-4xl font-black text-blue-800 tracking-tighter">{{ data()!.avgDeliveryTimeMinutes | number:'1.0-0' }} <span class="text-base">min</span></h4>
-                       <p class="text-[10px] font-bold text-blue-400 mt-2 italic">Desde inicio de ruta por parada</p>
-                     </div>
-                     <div class="text-5xl opacity-40 animate-pulse">⚡</div>
-                  </div>
-                  
-                  <div class="card-coquette p-8 bg-gradient-to-br from-teal-50 to-green-50 border-green-100 flex items-center justify-between">
-                     <div>
-                       <p class="text-[10px] font-black text-green-500 uppercase tracking-widest mb-1">🏁 Duración de Ruta</p>
-                       <h4 class="text-4xl font-black text-green-800 tracking-tighter">{{ data()!.avgRouteTimeMinutes | number:'1.0-0' }} <span class="text-base">min</span></h4>
-                       <p class="text-[10px] font-bold text-green-500 mt-2 italic">Promedio de rutas completadas</p>
-                     </div>
-                     <div class="text-5xl opacity-40">🛣️</div>
-                  </div>
-
-                   <div class="card-coquette p-8 bg-gradient-to-br from-amber-50 to-orange-50 border-amber-100 flex items-center justify-between">
-                      <div>
-                        <p class="text-[10px] font-black text-amber-500 uppercase tracking-widest mb-1">🚪 Tiempo en Puerta</p>
-                        <h4 class="text-4xl font-black text-amber-800 tracking-tighter">{{ (data()!.avgDoorTimeMinutes || 0) | number:'1.0-0' }} <span class="text-base">min</span></h4>
-                        <p class="text-[10px] font-bold text-amber-500 mt-2 italic">Promedio desde llegada a cobro</p>
-                      </div>
-                      <div class="text-5xl opacity-40">🚪</div>
-                   </div>
-                  
-                  <div class="card-coquette p-6 bg-white/50 border-pink-100 text-center">
-                     <p class="text-[10px] font-black text-pink-400 uppercase tracking-widest mb-4">Eficiencia Logística 🌸</p>
-                     <div class="flex justify-center mb-4">
-                        <div class="relative w-24 h-24 flex items-center justify-center">
-                           <svg class="w-full h-full transform -rotate-90">
-                              <circle cx="48" cy="48" r="40" stroke="currentColor" stroke-width="8" fill="transparent" class="text-pink-100"/>
-                              <circle cx="48" cy="48" r="40" stroke="currentColor" stroke-width="8" fill="transparent" 
-                                      class="text-pink-50" [attr.stroke-dasharray]="251" [attr.stroke-dashoffset]="251 - (251 * data()!.successRate / 100)"/>
-                           </svg>
-                           <span class="absolute text-xl font-black text-pink-900">{{ data()!.successRate }}%</span>
-                        </div>
-                     </div>
-                     <p class="text-xs font-bold text-pink-800">Tasa de Entregas Exitosas</p>
-                  </div>
-               </div>
-
-               <!-- Trends Graph -->
-                <div class="lg:col-span-2 card-coquette p-8 bg-white/40">
-                   <h3 class="text-xs font-black text-pink-900 mb-6 uppercase tracking-widest">Actividad Operativa vs Monto de Venta</h3>
-                   <div echarts [options]="operationalLineOption" class="h-80"></div>
-                   
-                   <div class="mt-10 grid grid-cols-1 md:grid-cols-2 gap-6 border-t border-pink-100 pt-10">
-                      <div>
-                        <h4 class="text-[10px] font-black text-pink-900 mb-4 uppercase tracking-widest">Preferencia de Entrega</h4>
-                        <div echarts [options]="deliveryTypePieOption" class="h-60"></div>
-                      </div>
-                      <div class="flex flex-col justify-center gap-4">
-                         <div class="bg-blue-50/50 p-4 rounded-2xl border border-blue-100">
-                            <p class="text-[10px] font-black text-blue-400 uppercase">Delivery</p>
-                            <p class="text-2xl font-black text-blue-800">{{ data()!.deliveryOrders }} <span class="text-xs opacity-50 italic">pedidos</span></p>
-                         </div>
-                         <div class="bg-amber-50/50 p-4 rounded-2xl border border-amber-100">
-                            <p class="text-[10px] font-black text-amber-500 uppercase">PickUp</p>
-                            <p class="text-2xl font-black text-amber-800">{{ data()!.pickUpOrders }} <span class="text-xs opacity-50 italic">pedidos</span></p>
-                         </div>
-                      </div>
-                   </div>
-                </div>
-            </div>
-          </div>
-        }
-
-        @if (activeTab() === 'clientes') {
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-fade-in">
-             <div class="card-coquette p-8 bg-white/40">
-               <h3 class="text-xs font-black text-pink-900 mb-8 uppercase tracking-widest flex items-center gap-2">
-                 <span class="w-2 h-2 rounded-full bg-rose-500"></span>
-                 Demanda de Productos (Unidades)
-               </h3>
-               <div echarts [options]="topProductsOption" class="h-[500px]"></div>
-             </div>
-
-             <div class="card-coquette p-8 bg-white/20 overflow-hidden relative">
-               <div class="absolute -right-4 top-10 text-[10rem] opacity-5 font-black uppercase rotate-90 select-none">LOYALTY</div>
-               <h3 class="text-xs font-black text-pink-900 mb-8 uppercase tracking-widest">Clientas VIP del Periodo 🎀</h3>
-               <div class="space-y-4 max-h-[500px] overflow-y-auto pr-2 custom-scrollbar stagger-children">
-                  @for (c of data()!.topClients; track c.name; let i = $index) {
-                    <div class="p-5 rounded-3xl bg-white/60 border border-white flex items-center justify-between hover:scale-[1.02] hover:bg-pink-50 transition-all group shadow-sm">
-                       <div class="flex items-center gap-5">
-                         <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-pink-400 to-rose-500 flex items-center justify-center text-white text-2xl font-black shadow-pink-200 shadow-lg group-hover:rotate-6 transition-transform">
-                           {{ c.name.charAt(0) }}
-                         </div>
-                         <div>
-                            <p class="font-black text-pink-900 text-lg leading-tight">{{ c.name }}</p>
-                            <div class="flex items-center gap-2 mt-1">
-                               <span class="text-[10px] font-black uppercase text-pink-400 bg-pink-100 px-2 py-0.5 rounded-full">{{ c.orders }} Pedidos</span>
-                               @if(i < 3) { <span class="text-xs animate-bounce">👑</span> }
-                            </div>
-                         </div>
-                       </div>
-                       <div class="text-right">
-                          <p class="font-black text-pink-700 text-xl tracking-tighter">{{ c.totalSpent | currency:'MXN' }}</p>
-                          <p class="text-[10px] uppercase tracking-widest text-pink-400 font-black italic">VIP Rank #{{ i + 1 }}</p>
-                       </div>
-                    </div>
-                  }
-               </div>
-             </div>
-          </div>
-        }
-
-        @if (activeTab() === 'porCobrar') {
-          <div class="space-y-6 animate-fade-in">
-            <!-- Resumen de cobranza -->
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div class="card-coquette p-6 bg-gradient-to-br from-rose-50 to-pink-50 border-rose-100">
-                <p class="text-[10px] font-black text-rose-400 uppercase tracking-widest mb-1">💸 Total por cobrar</p>
-                <h3 class="text-3xl font-black text-rose-700 tracking-tighter">{{ unpaidTotalDue() | currency:'MXN':'symbol-narrow':'1.0-2' }}</h3>
-              </div>
-              <div class="card-coquette p-6 bg-white/50">
-                <p class="text-[10px] font-black text-pink-400 uppercase tracking-widest mb-1">📋 Pedidos pendientes</p>
-                <h3 class="text-3xl font-black text-pink-900 tracking-tighter">{{ filteredUnpaid().length }}</h3>
-              </div>
-              <div class="card-coquette p-6 bg-white/50" [class.border-red-200]="unpaidDeliveredCount() > 0">
-                <p class="text-[10px] font-black text-amber-500 uppercase tracking-widest mb-1">⚠️ Entregados sin cobrar</p>
-                <h3 class="text-3xl font-black text-amber-700 tracking-tighter">{{ unpaidDeliveredCount() }}</h3>
-                <p class="text-[10px] font-bold text-amber-400 mt-1 italic">Ya tienen el producto — urgente</p>
-              </div>
-            </div>
-
-            <!-- Filtros -->
-            <div class="card-coquette p-4 bg-white/60 flex flex-wrap gap-3 items-end">
-              <div class="flex-1 min-w-[200px]">
-                <label class="label-coquette text-[10px]">🔍 Buscar clienta</label>
-                <input class="input-coquette w-full" placeholder="Nombre de clienta..."
-                       [ngModel]="searchUnpaid()" (ngModelChange)="searchUnpaid.set($event)" />
-              </div>
-              <div>
-                <label class="label-coquette text-[10px]">Estado</label>
-                <div class="flex gap-1 bg-pink-50/60 p-1 rounded-xl border border-pink-100">
-                  @for (f of unpaidStatusOptions; track f.id) {
-                    <button class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all"
-                            [class]="unpaidStatusFilter() === f.id ? 'bg-white text-pink-700 shadow-sm' : 'text-pink-400 hover:text-pink-600'"
-                            (click)="unpaidStatusFilter.set(f.id)">{{ f.label }}</button>
-                  }
-                </div>
-              </div>
-              <div>
-                <label class="label-coquette text-[10px]">Ordenar por</label>
-                <select class="input-coquette" [ngModel]="unpaidSort()" (ngModelChange)="unpaidSort.set($event)">
-                  <option value="urgentes">⚠️ Urgentes primero</option>
-                  <option value="saldoDesc">💸 Mayor saldo</option>
-                  <option value="antiguos">📅 Más antiguos</option>
-                </select>
-              </div>
-            </div>
-
-            <p class="text-xs text-pink-400 font-medium px-1">
-              Mostrando {{ filteredUnpaid().length }} de {{ unpaidOrders().length }} pedidos por cobrar
-            </p>
-
-            @if (loadingUnpaid()) {
-              <div class="space-y-3">
-                @for (i of [1,2,3,4,5]; track i) { <div class="shimmer h-16 rounded-2xl"></div> }
-              </div>
-            } @else if (filteredUnpaid().length === 0) {
-              <div class="card-coquette py-20 px-12 text-center bg-white/40">
-                <div class="text-7xl mb-4">🎉</div>
-                <h2 class="text-2xl font-black text-pink-900">¡Todo cobrado!</h2>
-                <p class="text-pink-400 font-bold mt-2">No hay pedidos con saldo pendiente. ✨</p>
-              </div>
-            } @else {
-              <div class="card-coquette p-0 bg-white/60 overflow-hidden">
-                <div class="overflow-x-auto">
-                  <table class="w-full text-sm">
-                    <thead>
-                      <tr class="bg-pink-50/80 text-pink-700 text-left">
-                        <th class="px-4 py-3 font-black text-[11px] uppercase tracking-wider">Clienta</th>
-                        <th class="px-4 py-3 font-black text-[11px] uppercase tracking-wider">Estado</th>
-                        <th class="px-4 py-3 font-black text-[11px] uppercase tracking-wider text-right">Total</th>
-                        <th class="px-4 py-3 font-black text-[11px] uppercase tracking-wider text-right">Pagado</th>
-                        <th class="px-4 py-3 font-black text-[11px] uppercase tracking-wider text-right">Saldo</th>
-                        <th class="px-4 py-3 font-black text-[11px] uppercase tracking-wider">Entrega</th>
-                        <th class="px-4 py-3 font-black text-[11px] uppercase tracking-wider text-center">Acciones</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (o of filteredUnpaid(); track o.id) {
-                        <tr class="border-t border-pink-50 hover:bg-pink-50/40 transition-colors"
-                            [class.bg-rose-50/40]="o.status === 'Delivered'">
-                          <td class="px-4 py-3">
-                            <div class="font-black text-pink-900">{{ o.clientName }}</div>
-                            <div class="text-[10px] text-pink-300 font-bold">Pedido #{{ o.id }}</div>
-                          </td>
-                          <td class="px-4 py-3">
-                            <span class="text-[11px] font-bold whitespace-nowrap">{{ getStatusLabelEs(o.status) }}</span>
-                            @if (o.status === 'Delivered') {
-                              <div class="text-[9px] font-black text-rose-500 uppercase">⚠️ Sin cobrar</div>
-                            }
-                          </td>
-                          <td class="px-4 py-3 text-right font-bold text-pink-700 whitespace-nowrap">{{ o.total | currency:'MXN':'symbol-narrow' }}</td>
-                          <td class="px-4 py-3 text-right font-medium text-green-600 whitespace-nowrap">{{ o.amountPaid | currency:'MXN':'symbol-narrow' }}</td>
-                          <td class="px-4 py-3 text-right font-black text-rose-600 whitespace-nowrap">{{ o.balanceDue | currency:'MXN':'symbol-narrow' }}</td>
-                          <td class="px-4 py-3 text-[11px] text-pink-500 font-medium whitespace-nowrap">
-                            {{ o.scheduledDeliveryDate ? (o.scheduledDeliveryDate | date:"d MMM") : '—' }}
-                          </td>
-                          <td class="px-4 py-3">
-                            <div class="flex items-center justify-center gap-1.5">
-                              <button type="button" class="min-h-11 min-w-11 rounded-xl bg-pink-50 hover:bg-pink-100 active:scale-95 flex items-center justify-center transition-all border border-pink-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-500"
-                                      [attr.aria-label]="'Elegir cómo enviar recordatorio de pago a ' + o.clientName"
-                                      title="Enviar recordatorio por WhatsApp o Messenger" (click)="remindPayment(o)">💬</button>
-                              <button class="w-9 h-9 rounded-xl bg-purple-50 text-purple-500 hover:bg-purple-100 active:scale-95 flex items-center justify-center transition-all border border-purple-100/50"
-                                      title="Copiar enlace del pedido" (click)="copyUnpaidLink(o)">🔗</button>
-                            </div>
-                          </td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-              <p class="text-[11px] text-pink-300 font-medium text-center italic">
-                Los pedidos ya entregados sin cobrar aparecen resaltados — son los más urgentes. 🌸
-              </p>
-            }
-          </div>
-        }
-
-      } @else {
-        <div class="card-coquette py-40 px-12 text-center animate-bounce-in bg-white/40 border-dashed border-2 border-pink-200">
-          <div class="text-9xl mb-10 filter drop-shadow-2xl">📉</div>
-          <h2 class="text-3xl font-black text-pink-900 uppercase tracking-tighter italic">Revela el éxito de tu bazar</h2>
-          <p class="text-pink-400 font-bold max-w-sm mx-auto mt-4 text-lg">
-            Genera un reporte para ver toda la magia operativa y financiera en tiempo real ✨
-          </p>
-          <div class="mt-10 flex justify-center gap-2">
-             <div class="w-2 h-2 rounded-full bg-pink-200 animate-ping"></div>
-             <div class="w-2 h-2 rounded-full bg-pink-300 animate-ping delay-75"></div>
-             <div class="w-2 h-2 rounded-full bg-pink-400 animate-ping delay-150"></div>
-          </div>
-        </div>
-      }
-      
-      <!-- ═══════════════════════════════════════════════════
-           LOADING OVERLAY INMERSIVO (Gemini Pensando)
-           ═══════════════════════════════════════════════════ -->
-      @if (loadingInsights()) {
-        <div class="fixed inset-0 z-[4000] bg-slate-900/90 backdrop-blur-2xl flex flex-col items-center justify-center animate-fade-in">
-           <!-- Glowing AI Core -->
-           <div class="relative w-32 h-32 mb-12 flex items-center justify-center">
-               <!-- Pulse rings -->
-               <div class="absolute inset-0 bg-gradient-to-tr from-fuchsia-600 to-indigo-600 rounded-full blur-[30px] animate-[pulse_3s_ease-in-out_infinite] opacity-60"></div>
-               <!-- Inner ripple -->
-               <div class="absolute w-24 h-24 bg-white/10 border border-white/30 rounded-full animate-[ping_2s_cubic-bezier(0,0,0.2,1)_infinite]"></div>
-               <!-- Sharp Core -->
-               <div class="absolute w-12 h-12 bg-gradient-to-br from-white to-pink-100 rounded-full shadow-[0_0_20px_white] z-10 overflow-hidden">
-                   <div class="w-full h-full bg-gradient-to-tr from-purple-500/30 to-pink-500/30 animate-[spin_2s_linear_infinite]"></div>
-               </div>
-               <!-- Orbiting particle 1 -->
-               <div class="absolute w-28 h-28 animate-[spin_4s_linear_infinite]">
-                   <div class="w-2 h-2 bg-pink-300 rounded-full shadow-[0_0_10px_#f9a8d4] absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2"></div>
-               </div>
-               <!-- Orbiting particle 2 -->
-               <div class="absolute w-32 h-32 animate-[spin_5s_linear_infinite_reverse]">
-                   <div class="w-1.5 h-1.5 bg-indigo-300 rounded-full shadow-[0_0_10px_#a5b4fc] absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2"></div>
-               </div>
-           </div>
-           
-           <h3 class="text-sm font-semibold text-white/80 tracking-[0.4em] uppercase mb-8 font-sans">
-              Analizando Datos
-           </h3>
-           
-           <!-- Textos rotativos smooth -->
-           <div class="h-6 relative w-full max-w-md text-center flex justify-center mt-2">
-              <span class="absolute w-full text-pink-200/90 font-light tracking-wide text-sm animate-cycle-text" style="animation-delay: 0s;">Evaluando rendimiento financiero profundo...</span>
-              <span class="absolute w-full text-purple-200/90 font-light tracking-wide text-sm animate-cycle-text" style="animation-delay: 2.5s;">Identificando patrones en compras de clientas...</span>
-              <span class="absolute w-full text-indigo-200/90 font-light tracking-wide text-sm animate-cycle-text" style="animation-delay: 5s;">Estructurando consejos estratégicos de negocio...</span>
-           </div>
-        </div>
-      }
-
-      <!-- ═══════════════════════════════════════════════════
-           MODAL: RESULTADOS CEREBRO GEMINI
-           ═══════════════════════════════════════════════════ -->
-      @if (showGeminiModal()) {
-        <div class="fixed inset-0 z-[3000] bg-black/60 backdrop-blur-md flex items-center justify-center p-4 sm:p-8" 
-             [class.animate-fade-in]="!closingGeminiModal()"
-             [class.animate-fade-out]="closingGeminiModal()"
-             (click)="closeGeminiModal()">
-             
-          <div class="bg-gradient-to-br from-[#f8f5fc] to-[#fce4ec] w-full max-w-6xl rounded-2xl sm:rounded-[3rem] max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-1rem)] flex flex-col overflow-hidden shadow-[0_0_80px_rgb(236,72,153,0.3)] border border-pink-200"
-               [class.animate-scale-in]="!closingGeminiModal()"
-               [class.animate-scale-out]="closingGeminiModal()"
-               (click)="$event.stopPropagation()">
-            
-            <!-- Modal Header -->
-            <div class="p-4 sm:px-8 sm:py-6 border-b border-pink-100/50 flex justify-between items-center gap-3 bg-white/40 sticky top-0 z-20 backdrop-blur-xl">
-              <div class="flex items-center gap-4">
-                 <div class="hidden sm:flex w-14 h-14 rounded-2xl bg-gradient-to-br from-purple-500 to-pink-500 items-center justify-center text-2xl shadow-lg shadow-pink-200/50">
-                   ✨
-                 </div>
-                 <div>
-                   <h2 class="text-lg sm:text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-purple-900 to-pink-700 tracking-tight">Resultados Estratégicos</h2>
-                   <p class="hidden sm:block text-sm font-bold text-pink-400">Powered by Gemini 1.5 Pro</p>
-                 </div>
-              </div>
-              <button class="w-10 h-10 rounded-full bg-white/80 hover:bg-pink-100 text-pink-500 flex items-center justify-center text-xl shadow-sm transition-colors" (click)="closeGeminiModal()">✕</button>
-            </div>
-
-            <div class="flex-1 overflow-y-auto p-4 sm:p-8 relative">
-              <div class="absolute -right-20 -top-20 text-[20rem] opacity-[0.03] rotate-12 pointer-events-none">✨</div>
-              
-              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 relative z-10">
-                @for (insight of insights(); track insight.title; let i = $index) {
-                   <div class="animate-slide-up-fade bg-white/95 backdrop-blur-xl rounded-[2rem] p-6 shadow-[0_10px_40px_-10px_rgba(0,0,0,0.08)] hover:shadow-[0_20px_40px_-10px_rgba(236,72,153,0.2)] hover:-translate-y-2 transition-all duration-500 group border-b-4"
-                        [class.border-b-rose-500]="insight.category === 'Riesgo'"
-                        [class.border-b-emerald-500]="insight.category === 'Finanzas'"
-                        [class.border-b-blue-500]="insight.category === 'Operación'"
-                        [class.border-b-pink-500]="insight.category === 'Clientas'"
-                        [class.border-b-amber-500]="insight.category === 'Ventas'"
-                        [style.animation-delay]="(i * 150) + 'ms'">
-                        
-                       <div class="flex items-start gap-4 mb-5">
-                          <div class="w-14 h-14 rounded-2xl flex items-center justify-center text-3xl shrink-0 transition-transform duration-500 group-hover:scale-110 group-hover:rotate-6"
-                               [class.bg-rose-50]="insight.category === 'Riesgo'"
-                               [class.bg-emerald-50]="insight.category === 'Finanzas'"
-                               [class.bg-blue-50]="insight.category === 'Operación'"
-                               [class.bg-pink-50]="insight.category === 'Clientas'"
-                               [class.bg-amber-50]="insight.category === 'Ventas'">
-                            {{ insight.icon }}
-                          </div>
-                          <div class="pt-1">
-                             <span class="text-[9px] font-black uppercase tracking-[0.2em] px-2 py-0.5 rounded-full inline-block mb-2"
-                                   [class.bg-rose-100]="insight.category === 'Riesgo'" [class.text-rose-700]="insight.category === 'Riesgo'"
-                                   [class.bg-emerald-100]="insight.category === 'Finanzas'" [class.text-emerald-700]="insight.category === 'Finanzas'"
-                                   [class.bg-blue-100]="insight.category === 'Operación'" [class.text-blue-700]="insight.category === 'Operación'"
-                                   [class.bg-pink-100]="insight.category === 'Clientas'" [class.text-pink-700]="insight.category === 'Clientas'"
-                                   [class.bg-amber-100]="insight.category === 'Ventas'" [class.text-amber-700]="insight.category === 'Ventas'">
-                               {{ insight.category }}
-                             </span>
-                             <h4 class="font-black text-gray-900 leading-tight text-lg">{{ insight.title }}</h4>
-                          </div>
-                       </div>
-                       <p class="text-gray-600 text-sm mb-6 leading-relaxed font-medium">{{ insight.description }}</p>
-                       
-                       <div class="bg-gradient-to-br from-gray-50 to-gray-100/50 p-5 rounded-2xl border border-gray-100 relative overflow-hidden group-hover:border-pink-200 transition-colors">
-                          <div class="absolute top-0 left-0 w-1 h-full bg-gradient-to-b from-purple-400 to-pink-500"></div>
-                          <strong class="text-purple-900 text-[10px] uppercase font-black flex items-center gap-1.5 mb-2">
-                             <span class="text-sm">💡</span> Consejo de Gemini
-                          </strong>
-                          <p class="text-gray-800 text-sm font-bold leading-snug">{{ insight.actionableAdvice }}</p>
-                       </div>
-                   </div>
-                }
-              </div>
-            </div>
-            
-            <div class="p-4 sm:px-8 sm:py-5 border-t border-pink-100 bg-white/40 backdrop-blur-md flex justify-end pb-[calc(1rem+env(safe-area-inset-bottom))]">
-              <button class="px-8 py-3 rounded-2xl bg-white border-2 border-pink-200 text-pink-600 font-bold hover:bg-pink-50 focus:ring-4 focus:ring-pink-100 transition-all" (click)="closeGeminiModal()">
-                 Entendido 👍
-              </button>
-            </div>
-          </div>
-        </div>
-      }
-      @if (shareRequest(); as request) {
-        <app-message-share-dialog
-          [title]="request.title"
-          [recipientName]="request.recipientName"
-          [message]="request.message"
-          (channelSelected)="sharePaymentReminder($event)"
-          (closed)="shareRequest.set(null)" />
-      }
-    </div>
-  `,
-  styles: `
-    .report-tabs {
-      display: grid;
-      width: 100%;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 4px;
-    }
-
-    .report-tab {
-      display: inline-flex;
-      min-width: 0;
-      min-height: 44px;
-      align-items: center;
-      justify-content: center;
-      gap: 4px;
-      padding: 8px 6px;
-      border-radius: 12px;
-      font-size: 0.68rem;
-      line-height: 1.15;
-      text-align: center;
-      white-space: normal;
-    }
-
-    .report-tab:last-child {
-      width: min(100%, calc(50% - 2px));
-      grid-column: 1 / -1;
-      justify-self: center;
-    }
-
-    @media (min-width: 768px) {
-      .report-tabs {
-        display: flex;
-        width: auto;
-        flex-wrap: wrap;
-      }
-
-      .report-tab {
-        min-height: 44px;
-        padding: 0.625rem 1.25rem;
-        font-size: 0.75rem;
-        letter-spacing: 0.1em;
-        white-space: nowrap;
-      }
-
-      .report-tab:last-child {
-        width: auto;
-        grid-column: auto;
-        justify-self: auto;
-      }
-    }
-
-    @keyframes cycleText {
-      0% { opacity: 0; transform: translateY(15px); filter: blur(4px); }
-      5% { opacity: 1; transform: translateY(0); filter: blur(0); }
-      28% { opacity: 1; transform: translateY(0); filter: blur(0); }
-      33% { opacity: 0; transform: translateY(-15px); filter: blur(4px); }
-      100% { opacity: 0; transform: translateY(-15px); filter: blur(4px); }
-    }
-    .animate-cycle-text {
-      animation: cycleText 7.5s infinite;
-      opacity: 0;
-    }
-  `
+  imports: [
+    CommonModule,
+    FormsModule,
+    RouterLink,
+    CurrencyPipe,
+    DecimalPipe,
+    DatePipe,
+    NgxEchartsDirective,
+    MessageShareDialogComponent,
+    OldOrdersReportComponent
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './reports.component.html',
+  styleUrl: './reports.component.css'
 })
 export class ReportsComponent implements OnInit {
-  private api = inject(ApiService);
-  private toast = inject(ToastService);
-  private route = inject(ActivatedRoute);
+  private readonly api = inject(ApiService);
+  private readonly auth = inject(AuthService);
+  private readonly toast = inject(ToastService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
 
-  data = signal<ReportDto | null>(null);
+  readonly tabs: ReadonlyArray<{ id: ReportTabId; label: string; icon: string }> = [
+    { id: 'resumen', label: 'Resumen', icon: '💎' },
+    { id: 'porCobrar', label: 'Por Cobrar', icon: '💸' },
+    { id: 'financiero', label: 'Finanzas', icon: '💰' },
+    { id: 'operativo', label: 'Operativo', icon: '🚚' },
+    { id: 'clientes', label: 'Clientas', icon: '👑' },
+    { id: 'antiguos', label: 'Antiguos', icon: '🧹' }
+  ];
+
+  readonly datePresets = DATE_PRESETS;
+  readonly paymentMethods = QUICK_PAYMENT_METHODS;
+
+  activeTab = signal<ReportTabId>('resumen');
   loading = signal(false);
-  
-  // AI Insights State
+  reportError = signal('');
+  exportingExcel = signal(false);
+  data = signal<ReportDto | null>(null);
+
+  // Fechas y Cortes de venta
+  startDate = '';
+  endDate = '';
+  activePreset = signal<DatePresetKey>('mes');
+  showCustomDates = signal(false);
+  salesPeriods = signal<SalesPeriodDto[]>([]);
+  selectedPeriodId = signal<number | null>(null);
+
+  // Meta opcional del periodo (persistida por negocio)
+  monthlyGoal = signal(0);
+  editingGoal = signal(false);
+  goalDraft: string | number = '';
+
+  // Gemini IA
   insights = signal<AiInsight[] | null>(null);
   loadingInsights = signal(false);
   showGeminiModal = signal(false);
-  closingGeminiModal = signal(false);
 
-  activeTab = signal<'resumen' | 'financiero' | 'operativo' | 'clientes' | 'porCobrar'>('resumen');
-
-  tabs = [
-    { id: 'resumen', label: 'Resumen', icon: '💎' },
-    { id: 'financiero', label: 'Finanzas', icon: '💰' },
-    { id: 'operativo', label: 'Operativo', icon: '🚚' },
-    { id: 'clientes', label: 'Clientes', icon: '👑' },
-    { id: 'porCobrar', label: 'Por Cobrar', icon: '💸' }
-  ] as const;
-
-  // ── Cuentas por cobrar ──
+  // Por Cobrar
   unpaidOrders = signal<OrderSummaryDto[]>([]);
   loadingUnpaid = signal(false);
   searchUnpaid = signal('');
-  unpaidStatusFilter = signal<'todos' | 'entregados' | 'proceso'>('todos');
-  unpaidSort = signal<'urgentes' | 'saldoDesc' | 'antiguos'>('urgentes');
+  unpaidStatusFilter = signal<UnpaidFilterKey>('todos');
+  unpaidSort = signal<UnpaidSortKey>('urgentes');
+  unpaidPeriodId = signal<number | null>(null);
   shareRequest = signal<MessageShareRequest | null>(null);
 
-  unpaidStatusOptions = [
-    { id: 'todos' as const, label: 'Todos' },
-    { id: 'entregados' as const, label: 'Entregados sin cobrar' },
-    { id: 'proceso' as const, label: 'En proceso' }
-  ];
+  // Cobro rápido desde Por Cobrar
+  collectingOrder = signal<OrderSummaryDto | null>(null);
+  collectMode = signal<'full' | 'partial'>('full');
+  collectMethod = signal<QuickPaymentMethod>('Efectivo');
+  collectAmount = 0;
+  collectDate = '';
+  collectNotes = '';
+  savingPayment = signal(false);
 
-  // Tarjetas resumen: siempre sobre el panorama completo
-  unpaidTotalDue = computed(() => this.unpaidOrders().reduce((sum, o) => sum + (o.balanceDue ?? 0), 0));
-  unpaidDeliveredCount = computed(() => this.unpaidOrders().filter(o => o.status === 'Delivered').length);
+  // Confirmación cancelar / eliminar
+  pendingOrderAction = signal<PendingOrderAction | null>(null);
+  executingOrderAction = signal(false);
 
-  // Tabla: aplica búsqueda + filtro de estado + orden
-  filteredUnpaid = computed(() => {
-    const term = this.searchUnpaid().trim().toLowerCase();
-    const statusF = this.unpaidStatusFilter();
-    const sort = this.unpaidSort();
-
-    let list = this.unpaidOrders().filter(o => {
-      if (term && !o.clientName.toLowerCase().includes(term)) return false;
-      if (statusF === 'entregados' && o.status !== 'Delivered') return false;
-      if (statusF === 'proceso' && o.status === 'Delivered') return false;
-      return true;
-    });
-
-    list = [...list].sort((a, b) => {
-      if (sort === 'saldoDesc') return (b.balanceDue ?? 0) - (a.balanceDue ?? 0);
-      if (sort === 'antiguos') return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
-      // 'urgentes': entregados sin cobrar primero, luego más antiguos
-      const aDel = a.status === 'Delivered' ? 1 : 0;
-      const bDel = b.status === 'Delivered' ? 1 : 0;
-      if (aDel !== bDel) return bDel - aDel;
-      return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
-    });
-
-    return list;
-  });
-
-  startDate = '';
-  endDate = '';
-
-  // Indicadores de crecimiento
-  revenueGrowth = computed(() => {
-    const d = this.data() as any;
-    if (!d) return 0;
-    const prev = d.prevPeriodRevenue ?? d.PrevPeriodRevenue ?? 0;
-    if (prev === 0) return 0;
-    return ((d.totalRevenue - prev) / prev) * 100;
-  });
-
-  ordersGrowth = computed(() => {
-    const d = this.data() as any;
-    if (!d) return 0;
-    const prev = d.prevPeriodOrders ?? d.PrevPeriodOrders ?? 0;
-    if (prev === 0) return 0;
-    return ((d.totalOrders - prev) / prev) * 100;
-  });
-
-  // ECharts Options
+  // ECharts options
   ordersTendencyOption: EChartsOption = {};
   paymentPieOption: EChartsOption = {};
   billedVsCollectedOption: EChartsOption = {};
   operationalLineOption: EChartsOption = {};
   topProductsOption: EChartsOption = {};
   supplierChartOption: EChartsOption = {};
-  deliveryTypePieOption: EChartsOption = {};
+
+  // ── Computeds ──
+
+  readonly usesDateRangeTab = computed(() => {
+    const tab = this.activeTab();
+    return tab === 'resumen' || tab === 'financiero' || tab === 'operativo' || tab === 'clientes';
+  });
+
+  readonly headerSubtitle = computed(() => {
+    const tab = this.activeTab();
+    if (tab === 'porCobrar') {
+      const count = this.unpaidOrders().length;
+      return count === 0
+        ? 'Sin saldos pendientes por cobrar'
+        : `${count} pedido${count === 1 ? '' : 's'} con saldo pendiente`;
+    }
+    if (tab === 'antiguos') {
+      return 'Limpieza y respaldo de pedidos con más de 1 mes';
+    }
+    const periodId = this.selectedPeriodId();
+    if (periodId !== null) {
+      const period = this.salesPeriods().find(p => p.id === periodId);
+      if (period) return `Corte activo: ${period.name}`;
+    }
+    if (this.startDate && this.endDate) {
+      return `Del ${this.startDate} al ${this.endDate}`;
+    }
+    return 'Resumen claro de ventas, cobros y entregas';
+  });
+
+  readonly revenueGrowth = computed(() => {
+    const d = this.data();
+    if (!d) return 0;
+    return computeGrowthPct(d.totalRevenue, d.prevPeriodRevenue ?? 0);
+  });
+
+  readonly collectionRate = computed(() => {
+    const d = this.data();
+    if (!d) return 0;
+    return computeCollectionRate(d.totalCollected, d.totalRevenue);
+  });
+
+  readonly goalProgress = computed(() => {
+    const d = this.data();
+    return computeMonthlyGoalProgress(d?.totalCollected ?? 0, this.monthlyGoal());
+  });
+
+  readonly successRingDashOffset = computed(() => {
+    const rate = Math.max(0, Math.min(100, this.data()?.successRate ?? 0));
+    return 314.16 - (314.16 * rate) / 100;
+  });
+
+  readonly deliverySharePct = computed(() => {
+    const d = this.data();
+    if (!d) return 0;
+    const total = d.deliveryOrders + d.pickUpOrders;
+    return total > 0 ? Math.round((d.deliveryOrders / total) * 100) : 0;
+  });
+
+  readonly pickupSharePct = computed(() => {
+    const d = this.data();
+    if (!d) return 0;
+    const total = d.deliveryOrders + d.pickUpOrders;
+    return total > 0 ? Math.max(0, 100 - this.deliverySharePct()) : 0;
+  });
+
+  readonly paymentBreakdown = computed(() => {
+    const d = this.data();
+    if (!d) return [];
+    const total = d.totalCollected > 0 ? d.totalCollected : 1;
+    return [
+      {
+        label: 'Efectivo',
+        icon: '💵',
+        amount: d.cashAmount,
+        count: d.cashOrders,
+        pct: Math.round((d.cashAmount / total) * 100),
+        barClass: 'bg-emerald-500'
+      },
+      {
+        label: 'Transferencia',
+        icon: '🏦',
+        amount: d.transferAmount,
+        count: d.transferOrders,
+        pct: Math.round((d.transferAmount / total) * 100),
+        barClass: 'bg-sky-500'
+      },
+      {
+        label: 'Tarjeta, depósito y otros',
+        icon: '💳',
+        amount: d.depositAmount,
+        count: d.depositOrders,
+        pct: Math.round((d.depositAmount / total) * 100),
+        barClass: 'bg-violet-500'
+      }
+    ];
+  });
+
+  readonly unpaidTotal = computed(() =>
+    this.unpaidOrders().reduce((sum, o) => sum + Math.max(0, o.balanceDue ?? 0), 0)
+  );
+
+  readonly unpaidDeliveredCount = computed(() =>
+    this.unpaidOrders().filter(o => isOrderDeliveredUnpaid(o)).length
+  );
+
+  readonly unpaidDeliveredAmount = computed(() =>
+    this.unpaidOrders()
+      .filter(o => isOrderDeliveredUnpaid(o))
+      .reduce((sum, o) => sum + Math.max(0, o.balanceDue ?? 0), 0)
+  );
+
+  readonly unpaidInProgressCount = computed(() =>
+    this.unpaidOrders().filter(o => !isOrderDeliveredUnpaid(o)).length
+  );
+
+  readonly unpaidInProgressAmount = computed(() =>
+    this.unpaidOrders()
+      .filter(o => !isOrderDeliveredUnpaid(o))
+      .reduce((sum, o) => sum + Math.max(0, o.balanceDue ?? 0), 0)
+  );
+
+  readonly filteredUnpaid = computed(() =>
+    filterAndSortUnpaidOrders(
+      this.unpaidOrders(),
+      this.searchUnpaid(),
+      this.unpaidStatusFilter(),
+      this.unpaidSort()
+    )
+  );
 
   ngOnInit(): void {
-    const now = new Date();
-    const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
-    this.startDate = firstDay.toISOString().split('T')[0];
-    this.endDate = now.toISOString().split('T')[0];
+    const initialRange = computeDatePresetRange('mes');
+    this.startDate = initialRange.start;
+    this.endDate = initialRange.end;
+    this.activePreset.set('mes');
+    this.collectDate = formatLocalDate(new Date());
 
-    // Si llegamos desde el Dashboard (?tab=porCobrar) abrimos esa pestaña directo
-    const tab = this.route.snapshot.queryParamMap.get('tab');
-    if (tab === 'porCobrar' || tab === 'financiero' || tab === 'operativo' || tab === 'clientes' || tab === 'resumen') {
-      this.activeTab.set(tab);
+    this.restoreMonthlyGoal();
+
+    const tabParam = this.route.snapshot.queryParamMap.get('tab');
+    if (this.isValidTab(tabParam)) {
+      this.activeTab.set(tabParam);
     }
 
+    this.loadSalesPeriods();
     this.loadReport();
     this.loadUnpaid();
   }
 
-  loadUnpaid(): void {
-    this.loadingUnpaid.set(true);
-    this.api.getUnpaidOrders().subscribe({
-      next: (orders) => {
-        this.unpaidOrders.set(orders);
-        this.loadingUnpaid.set(false);
-      },
-      error: () => {
-        this.loadingUnpaid.set(false);
-        this.toast.error('Error al cargar cuentas por cobrar');
-      }
-    });
+  // ── Navegación y filtros ──
+
+  selectTab(tab: ReportTabId): void {
+    this.activeTab.set(tab);
   }
 
-  remindPayment(o: OrderSummaryDto): void {
-    if ((o.balanceDue ?? 0) <= 0) return;
-    const link = o.link.replace('/o/', '/pedido/');
-    const msg = buildPaymentReminderMessage(o.clientName, o.balanceDue ?? 0, link);
+  applyPreset(preset: Exclude<DatePresetKey, 'custom'>): void {
+    const range = computeDatePresetRange(preset);
+    this.startDate = range.start;
+    this.endDate = range.end;
+    this.selectedPeriodId.set(null);
+    this.activePreset.set(preset);
+    this.showCustomDates.set(false);
+    this.insights.set(null);
+    this.loadReport();
+  }
+
+  toggleCustomDates(): void {
+    this.showCustomDates.update(v => !v);
+  }
+
+  onCustomDateChange(): void {
+    if (!this.startDate || !this.endDate) return;
+    if (this.startDate > this.endDate) {
+      const swap = this.startDate;
+      this.startDate = this.endDate;
+      this.endDate = swap;
+    }
+    this.selectedPeriodId.set(null);
+    this.activePreset.set(detectActivePreset(this.startDate, this.endDate));
+    this.insights.set(null);
+    this.loadReport();
+  }
+
+  onSalesPeriodChange(periodId: number | null): void {
+    this.selectedPeriodId.set(periodId);
+    this.insights.set(null);
+    if (periodId === null) {
+      this.applyPreset('mes');
+      return;
+    }
+    const period = this.salesPeriods().find(p => p.id === periodId);
+    if (!period) return;
+    this.startDate = period.startDate.slice(0, 10);
+    this.endDate = period.endDate.slice(0, 10);
+    this.activePreset.set('custom');
+    this.loadReport();
+  }
+
+  onUnpaidPeriodChange(periodId: number | null): void {
+    this.unpaidPeriodId.set(periodId);
+    this.loadUnpaid();
+  }
+
+  resetUnpaidFilters(): void {
+    this.searchUnpaid.set('');
+    this.unpaidStatusFilter.set('todos');
+    if (this.unpaidPeriodId() !== null) {
+      this.unpaidPeriodId.set(null);
+      this.loadUnpaid();
+    }
+  }
+
+  goToUnpaidDelivered(): void {
+    this.unpaidStatusFilter.set('entregados');
+    this.unpaidSort.set('urgentes');
+    this.activeTab.set('porCobrar');
+  }
+
+  refreshAll(): void {
+    this.insights.set(null);
+    this.loadReport();
+    this.loadUnpaid();
+  }
+
+  onOldOrdersChanged(): void {
+    this.loadReport(true);
+    this.loadUnpaid(true);
+  }
+
+  // ── Carga de datos ──
+
+  private loadSalesPeriods(): void {
+    this.api.getSalesPeriods()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: periods => this.salesPeriods.set(periods ?? []),
+        error: () => this.salesPeriods.set([])
+      });
+  }
+
+  loadReport(silent = false): void {
+    if (!this.startDate || !this.endDate) return;
+    if (!silent) {
+      this.loading.set(true);
+      this.reportError.set('');
+    }
+
+    this.api.getReports(this.startDate, this.endDate)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: report => {
+          this.data.set(report);
+          this.buildCharts(report);
+          this.loading.set(false);
+        },
+        error: () => {
+          if (!silent) {
+            this.reportError.set('No pudimos cargar los datos del reporte. Revisa tu conexión e intenta de nuevo.');
+            this.loading.set(false);
+          }
+        }
+      });
+  }
+
+  loadUnpaid(silent = false): void {
+    if (!silent) {
+      this.loadingUnpaid.set(true);
+    }
+
+    this.api.getUnpaidOrders(this.unpaidPeriodId())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: orders => {
+          this.unpaidOrders.set(orders ?? []);
+          this.loadingUnpaid.set(false);
+        },
+        error: () => {
+          this.loadingUnpaid.set(false);
+          if (!silent) {
+            this.toast.error('No se pudieron cargar las cuentas por cobrar.');
+          }
+        }
+      });
+  }
+
+  // ── Cobro rápido desde Por Cobrar ──
+
+  openQuickCollect(order: OrderSummaryDto): void {
+    if ((order.balanceDue ?? 0) <= 0) return;
+    this.collectingOrder.set(order);
+    this.collectMode.set('full');
+    this.collectMethod.set('Efectivo');
+    this.collectAmount = Math.round((order.balanceDue ?? 0) * 100) / 100;
+    this.collectDate = formatLocalDate(new Date());
+    this.collectNotes = '';
+  }
+
+  closeQuickCollect(): void {
+    if (this.savingPayment()) return;
+    this.collectingOrder.set(null);
+  }
+
+  setCollectMode(mode: 'full' | 'partial'): void {
+    this.collectMode.set(mode);
+    const order = this.collectingOrder();
+    if (order && mode === 'full') {
+      this.collectAmount = Math.round((order.balanceDue ?? 0) * 100) / 100;
+    }
+  }
+
+  effectiveCollectAmount(): number {
+    const order = this.collectingOrder();
+    if (!order) return 0;
+    if (this.collectMode() === 'full') {
+      return Math.round((order.balanceDue ?? 0) * 100) / 100;
+    }
+    const val = Number(this.collectAmount);
+    return Number.isFinite(val) ? Math.round(val * 100) / 100 : 0;
+  }
+
+  canConfirmQuickCollect(): boolean {
+    const order = this.collectingOrder();
+    if (!order) return false;
+    const amount = this.effectiveCollectAmount();
+    return amount > 0 && amount <= (order.balanceDue ?? 0) + 0.5;
+  }
+
+  confirmQuickCollect(): void {
+    const order = this.collectingOrder();
+    if (!order || this.savingPayment() || !this.canConfirmQuickCollect()) return;
+
+    const amount = this.effectiveCollectAmount();
+    const method = this.collectMethod();
+
+    let paymentDateIso: string | undefined;
+    if (this.collectMode() === 'partial' && this.collectDate) {
+      const [y, m, d] = this.collectDate.split('-').map(Number);
+      if (y && m && d) {
+        paymentDateIso = new Date(y, m - 1, d, 12, 0, 0).toISOString();
+      }
+    }
+
+    const notes = this.collectNotes.trim() || undefined;
+    this.savingPayment.set(true);
+
+    this.api.addPayment(order.id, {
+      amount,
+      method,
+      registeredBy: 'Admin',
+      paymentDate: paymentDateIso,
+      notes
+    })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: savedPayment => {
+          const { updatedOrder, fullyPaid } = applyQuickPaymentToOrder(order, savedPayment);
+
+          if (fullyPaid) {
+            this.unpaidOrders.update(list => list.filter(item => item.id !== order.id));
+            this.toast.success(`✅ ${order.clientName} liquidó ${this.getFolio(order)} (${method})`);
+          } else {
+            this.unpaidOrders.update(list =>
+              list.map(item => (item.id === order.id ? updatedOrder : item))
+            );
+            this.toast.success(
+              `💰 Abono registrado · Restan $${updatedOrder.balanceDue.toLocaleString('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
+            );
+          }
+
+          this.savingPayment.set(false);
+          this.collectingOrder.set(null);
+          // Actualiza KPIs de Reportes en segundo plano para que cuadre todo al instante
+          this.loadReport(true);
+        },
+        error: err => {
+          this.savingPayment.set(false);
+          const msg = typeof err?.error === 'string'
+            ? err.error
+            : err?.error?.message || 'No se pudo registrar el cobro. Intenta de nuevo.';
+          this.toast.error(msg);
+        }
+      });
+  }
+
+  // ── Recordatorios, enlace, cancelar y eliminar en Por Cobrar ──
+
+  remindPayment(order: OrderSummaryDto): void {
+    if ((order.balanceDue ?? 0) <= 0) return;
+    const link = this.getPublicOrderLink(order);
+    const message = buildPaymentReminderMessage(order.clientName, order.balanceDue ?? 0, link);
     this.shareRequest.set({
       title: 'Recordatorio de pago',
-      recipientName: o.clientName,
-      phone: o.clientPhone,
-      message: msg
+      recipientName: order.clientName,
+      phone: order.clientPhone,
+      message
     });
   }
 
@@ -901,249 +545,383 @@ export class ReportsComponent implements OnInit {
     try {
       if (channel === 'whatsapp') {
         openWhatsAppShare(request.phone, request.message);
-        this.toast.info('WhatsApp quedó listo con el recordatorio; revísalo y envíalo.');
+        this.toast.info('WhatsApp listo con el recordatorio 💬');
         return;
       }
 
       if (channel === 'messenger') {
         const result = await shareMessageToMessenger(request.title, request.message);
-        if (result === 'shared') this.toast.success('El mensaje se compartió desde las opciones del teléfono.');
-        if (result === 'copied') this.toast.success('Mensaje copiado; pégalo en Messenger.');
+        if (result === 'shared') {
+          this.toast.success('Mensaje compartido desde las opciones del teléfono.');
+        } else {
+          this.toast.success('Texto copiado para pegar en Messenger 💬');
+        }
         return;
       }
 
       await copyMessageToClipboard(request.message);
-      this.toast.success(`Recordatorio de ${request.recipientName} copiado 💬`);
+      this.toast.success('Recordatorio copiado al portapapeles 📋');
     } catch {
-      this.toast.error('No pudimos preparar el mensaje. Intenta copiarlo de nuevo.');
+      this.toast.error('No se pudo preparar el mensaje.');
     }
   }
 
-  copyUnpaidLink(o: OrderSummaryDto): void {
-    const link = o.link.replace('/o/', '/pedido/');
-    navigator.clipboard.writeText(link).then(() => this.toast.success('Enlace copiado 🔗'));
+  async copyOrderLink(order: OrderSummaryDto): Promise<void> {
+    try {
+      await copyMessageToClipboard(this.getPublicOrderLink(order));
+      this.toast.success(`Enlace de ${this.getFolio(order)} copiado 🔗`);
+    } catch {
+      this.toast.error('No se pudo copiar el enlace.');
+    }
   }
 
-  getStatusLabelEs(status: string): string {
-    const map: Record<string, string> = {
-      Pending: '⏳ Pendiente', Confirmed: '💖 Confirmado', Shipped: '📦 Empacado',
-      InRoute: '🚗 En Ruta', Delivered: '✅ Entregado', NotDelivered: '❌ No Entregado',
-      Postponed: '📅 Pospuesto', Canceled: '🚫 Cancelado'
-    };
-    return map[status] || status;
+  requestOrderAction(type: 'cancel' | 'delete', order: OrderSummaryDto): void {
+    this.pendingOrderAction.set({ type, order });
   }
 
-  onDateChange(): void {
-    this.loadReport();
+  closeOrderAction(): void {
+    if (this.executingOrderAction()) return;
+    this.pendingOrderAction.set(null);
   }
 
-  loadReport(): void {
-    if (!this.startDate || !this.endDate) return;
-    this.loading.set(true);
-    this.api.getReports(this.startDate, this.endDate).subscribe({
-      next: (r) => {
-        this.data.set(r);
-        this.buildCharts(r);
-        this.loading.set(false);
-        this.insights.set(null); // Clear insights when new report loads
-        setTimeout(() => this.initAnimations(), 50);
-      },
-      error: () => {
-        this.loading.set(false);
-        this.toast.error('Error al generar reporte');
-      }
-    });
-  }
+  executeOrderAction(): void {
+    const action = this.pendingOrderAction();
+    if (!action || this.executingOrderAction()) return;
 
-  buildCharts(r: ReportDto): void {
-    // 1. Line Chart: Pedidos vs Tiempo
-    this.ordersTendencyOption = {
-      tooltip: { trigger: 'axis' },
-      grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
-      xAxis: { type: 'category', data: r.ordersByDay.map(d => d.date), axisLabel: { color: '#9d174d' } },
-      yAxis: { type: 'value', axisLabel: { color: '#9d174d' } },
-      series: [{
-        data: r.ordersByDay.map(d => d.count),
-        type: 'line',
-        smooth: true,
-        areaStyle: {
-          color: {
-            type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
-            colorStops: [{ offset: 0, color: '#fbcfe8' }, { offset: 1, color: '#ffffff00' }]
-          }
+    this.executingOrderAction.set(true);
+    const request$ = action.type === 'delete'
+      ? this.api.deleteOrder(action.order.id)
+      : this.api.updateOrderStatus(action.order.id, { status: 'Canceled' });
+
+    request$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.unpaidOrders.update(list => list.filter(o => o.id !== action.order.id));
+          this.toast.success(
+            action.type === 'delete'
+              ? `Pedido ${this.getFolio(action.order)} eliminado 🗑️`
+              : `Pedido ${this.getFolio(action.order)} cancelado 🚫`
+          );
+          this.executingOrderAction.set(false);
+          this.pendingOrderAction.set(null);
+          this.loadReport(true);
         },
-        itemStyle: { color: '#ec4899' },
-        lineStyle: { width: 4 }
-      }]
-    };
-
-    // 2. Pie Chart: Métodos de Pago
-    this.paymentPieOption = {
-      tooltip: { trigger: 'item', formatter: '{b}: <b>$ {c}</b> ({d}%)' },
-      legend: { bottom: '0', icon: 'circle', textStyle: { color: '#831843' } },
-      series: [{
-        type: 'pie',
-        radius: ['40%', '70%'],
-        avoidLabelOverlap: false,
-        itemStyle: { borderRadius: 10, borderColor: '#fff', borderWidth: 2 },
-        label: { show: false },
-        data: [
-          { value: r.cashAmount, name: 'Efectivo', itemStyle: { color: '#34d399' } },
-          { value: r.transferAmount, name: 'Transferencia', itemStyle: { color: '#60a5fa' } },
-          { value: r.depositAmount, name: 'Otros', itemStyle: { color: '#a78bfa' } }
-        ]
-      }]
-    };
-
-    // 3. Bar Chart: Billed vs Collected
-    this.billedVsCollectedOption = {
-      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
-      legend: { data: ['Facturado', 'Cobrado'], textStyle: { color: '#831843' } },
-      grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
-      xAxis: { type: 'value', axisLabel: { color: '#9d174d' } },
-      yAxis: { type: 'category', data: ['Finanzas del Periodo'], axisLabel: { show: false } },
-      series: [
-        { name: 'Facturado', type: 'bar', data: [r.totalRevenue], itemStyle: { color: '#f472b6', borderRadius: [0, 20, 20, 0] } },
-        { name: 'Cobrado', type: 'bar', data: [r.totalCollected], itemStyle: { color: '#10b981', borderRadius: [0, 20, 20, 0] } }
-      ]
-    };
-
-    // 4. Line Chart: Operativo (Rutas y Pedidos)
-    this.operationalLineOption = {
-      tooltip: { trigger: 'axis' },
-      legend: { data: ['Monto Pedidos ($)', 'Cantidad'], textStyle: { color: '#831843' } },
-      xAxis: { type: 'category', data: r.ordersByDay.map(d => d.date) },
-      yAxis: [
-        { type: 'value', name: 'Monto ($)' },
-        { type: 'value', name: 'Cantidad' }
-      ],
-      series: [
-        { name: 'Monto Pedidos ($)', type: 'bar', data: r.ordersByDay.map(d => d.amount), itemStyle: { color: '#fda4af' } },
-        { name: 'Cantidad', type: 'line', yAxisIndex: 1, data: r.ordersByDay.map(d => d.count), itemStyle: { color: '#7c3aed' } }
-      ]
-    };
-
-    // 5. Horiz Bar: Top Products
-    this.topProductsOption = {
-      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
-      grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
-      xAxis: { type: 'value' },
-      yAxis: { type: 'category', data: r.topProducts.map(p => p.name).reverse() },
-      series: [{
-        type: 'bar',
-        data: r.topProducts.map(p => p.quantity).reverse(),
-        encode: { x: 'amount', y: 'product' },
-        itemStyle: {
-          color: {
-            type: 'linear', x: 0, y: 0, x2: 1, y2: 0,
-            colorStops: [{ offset: 0, color: '#fb7185' }, { offset: 1, color: '#f43f5e' }]
-          },
-          borderRadius: 10
+        error: err => {
+          this.executingOrderAction.set(false);
+          const msg = typeof err?.error === 'string'
+            ? err.error
+            : err?.error?.message || 'No se pudo completar la acción.';
+          this.toast.error(msg);
         }
-      }]
-    };
-
-    // 6. Pie Chart: Delivery vs PickUp
-    this.deliveryTypePieOption = {
-      tooltip: { trigger: 'item', formatter: '{b}: <b>{c}</b> ({d}%)' },
-      series: [{
-        type: 'pie',
-        radius: ['50%', '80%'],
-        avoidLabelOverlap: false,
-        itemStyle: { borderRadius: 15, borderColor: '#fff', borderWidth: 4 },
-        label: { show: false },
-        data: [
-          { value: r.deliveryOrders, name: 'Delivery', itemStyle: { color: '#3b82f6' } },
-          { value: r.pickUpOrders, name: 'PickUp', itemStyle: { color: '#f59e0b' } }
-        ]
-      }]
-    };
-
-    // 7. Bar Chart: Supplier Investment
-    this.supplierChartOption = {
-      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
-      grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
-      xAxis: { type: 'category', data: r.supplierSummaries.map(s => s.name), axisLabel: { rotate: 30, color: '#9d174d' } },
-      yAxis: { type: 'value', axisLabel: { color: '#9d174d' } },
-      series: [{
-        type: 'bar',
-        data: r.supplierSummaries.map(s => s.totalInvested),
-        itemStyle: {
-          color: {
-            type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
-            colorStops: [{ offset: 0, color: '#f472b6' }, { offset: 1, color: '#ec4899' }]
-          },
-          borderRadius: [15, 15, 0, 0]
-        }
-      }]
-    };
+      });
   }
+
+  // ── Meta del periodo ──
+
+  startEditingGoal(): void {
+    this.goalDraft = this.monthlyGoal() > 0 ? this.monthlyGoal() : '';
+    this.editingGoal.set(true);
+  }
+
+  saveMonthlyGoal(): void {
+    const clean = normalizeMonthlyGoalInput(this.goalDraft);
+    this.monthlyGoal.set(clean);
+    this.editingGoal.set(false);
+    try {
+      const key = this.getGoalStorageKey();
+      if (clean > 0) localStorage.setItem(key, String(clean));
+      else localStorage.removeItem(key);
+    } catch {
+      // Ignora si el almacenamiento está restringido en modo privado
+    }
+    if (clean > 0) {
+      this.toast.success('Meta actualizada 🎯');
+    }
+  }
+
+  private restoreMonthlyGoal(): void {
+    try {
+      const raw = localStorage.getItem(this.getGoalStorageKey());
+      this.monthlyGoal.set(normalizeMonthlyGoalInput(raw));
+    } catch {
+      this.monthlyGoal.set(0);
+    }
+  }
+
+  private getGoalStorageKey(): string {
+    const businessId = this.auth.activeBusinessId() ?? 'default';
+    return `nenis_reports_goal_${businessId}`;
+  }
+
+  // ── Exportación Excel autenticada (funciona en móvil, iOS y desktop) ──
 
   exportToExcel(): void {
-    this.toast.info('Generando Excel con todos los esteroides... 📁');
-    window.open(`${this.api.getApiUrl()}/orders/export?start=${this.startDate}&end=${this.endDate}`, '_blank');
+    if (this.exportingExcel() || !this.startDate || !this.endDate) return;
+    this.exportingExcel.set(true);
+
+    this.api.exportOrdersExcel(this.startDate, this.endDate)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: blob => {
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = `Reporte_${this.startDate}_${this.endDate}.xlsx`;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+          this.exportingExcel.set(false);
+          this.toast.success('Excel descargado 📥');
+        },
+        error: err => {
+          this.exportingExcel.set(false);
+          if (err?.status === 403) {
+            this.toast.info('La exportación a Excel requiere un plan con la función de Exportar reportes.');
+          } else {
+            this.toast.error('No se pudo generar el archivo Excel.');
+          }
+        }
+      });
   }
+
+  // ── Gemini IA ──
 
   openGeminiModal(): void {
     if (!this.data()) return;
-    // Solo consultar si no hay insights previos o forzar recarga si quisieras
+    this.showGeminiModal.set(true);
     if (!this.insights()) {
-       this.askGemini();
-    } else {
-       this.showGeminiModal.set(true);
+      this.askGemini();
     }
   }
 
-  closeGeminiModal(): void {
-    if (this.closingGeminiModal()) return;
-    this.closingGeminiModal.set(true);
-    setTimeout(() => {
-      this.showGeminiModal.set(false);
-      this.closingGeminiModal.set(false);
-    }, 400); // 400ms matches fade-out duration
-  }
-
   askGemini(): void {
-    const reportData = this.data();
-    if (!reportData) return;
-    
+    const report = this.data();
+    if (!report || this.loadingInsights()) return;
+
     this.loadingInsights.set(true);
-    this.api.getReportInsights(reportData).subscribe({
-      next: (insights) => {
-        this.insights.set(insights);
-        this.loadingInsights.set(false);
-        this.showGeminiModal.set(true);
-        this.toast.success('🧠 Gemini ha terminado su análisis estratégico');
-      },
-      error: () => {
-        this.toast.error('Error al consultar a Gemini 😿');
-        this.loadingInsights.set(false);
-      }
-    });
-  }
-
-  private initAnimations(): void {
-    const tl = gsap.timeline();
-    tl.to('.report-metric-card', {
-      opacity: 1,
-      y: 0,
-      duration: 0.8,
-      stagger: 0.1,
-      ease: 'elastic.out(1, 0.8)'
-    });
-
-    const counters = document.querySelectorAll('.count-val');
-    counters.forEach(counter => {
-      const val = parseFloat(counter.getAttribute('data-value') || '0');
-      const obj = { value: 0 };
-      gsap.to(obj, {
-        value: val,
-        duration: 2,
-        ease: 'power4.out',
-        onUpdate: () => {
-          counter.innerHTML = Math.floor(obj.value).toLocaleString('es-MX');
+    this.api.getReportInsights(report)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: list => {
+          this.insights.set(list ?? []);
+          this.loadingInsights.set(false);
+        },
+        error: () => {
+          this.loadingInsights.set(false);
+          this.toast.error('No se pudo consultar a Gemini en este momento.');
         }
       });
-    });
+  }
+
+  // ── Helpers de presentación ──
+
+  getFolio(order: OrderSummaryDto): string {
+    return formatOrderFolio(order);
+  }
+
+  getStatusLabel(status: string): string {
+    return formatOrderStatusLabel(status);
+  }
+
+  isDeliveredUnpaid(order: OrderSummaryDto): boolean {
+    return isOrderDeliveredUnpaid(order);
+  }
+
+  formatMinutes(minutes: number): string {
+    return formatMinutesLabel(minutes);
+  }
+
+  getProductBarPct(revenue: number): number {
+    const max = this.data()?.topProducts?.[0]?.revenue ?? 0;
+    if (max <= 0) return 0;
+    return Math.max(8, Math.round((revenue / max) * 100));
+  }
+
+  private getPublicOrderLink(order: OrderSummaryDto): string {
+    return (order.link || '').replace('/o/', '/pedido/');
+  }
+
+  private isValidTab(value: string | null): value is ReportTabId {
+    return value === 'resumen'
+      || value === 'porCobrar'
+      || value === 'financiero'
+      || value === 'operativo'
+      || value === 'clientes'
+      || value === 'antiguos';
+  }
+
+  // ── Construcción de gráficas responsivas ──
+
+  private buildCharts(r: ReportDto): void {
+    const dates = r.ordersByDay.map(d => d.date.slice(5));
+    const amounts = r.ordersByDay.map(d => d.amount);
+    const counts = r.ordersByDay.map(d => d.count);
+
+    this.ordersTendencyOption = {
+      tooltip: { trigger: 'axis' },
+      grid: { left: 8, right: 12, top: 18, bottom: 8, containLabel: true },
+      xAxis: {
+        type: 'category',
+        data: dates,
+        axisLine: { lineStyle: { color: '#fbcfe8' } },
+        axisLabel: { color: '#9d174d', fontSize: 10 }
+      },
+      yAxis: {
+        type: 'value',
+        splitLine: { lineStyle: { color: '#fdf2f8' } },
+        axisLabel: { color: '#9d174d', fontSize: 10, formatter: '${value}' }
+      },
+      series: [{
+        name: 'Ventas',
+        type: 'line',
+        smooth: true,
+        symbolSize: 6,
+        data: amounts,
+        itemStyle: { color: '#ec4899' },
+        lineStyle: { width: 3, color: '#ec4899' },
+        areaStyle: {
+          color: {
+            type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
+            colorStops: [
+              { offset: 0, color: 'rgba(236, 72, 153, 0.30)' },
+              { offset: 1, color: 'rgba(236, 72, 153, 0.02)' }
+            ]
+          }
+        }
+      }]
+    };
+
+    this.paymentPieOption = {
+      tooltip: { trigger: 'item', formatter: '{b}: ${c} ({d}%)' },
+      legend: { bottom: 0, textStyle: { color: '#831843', fontSize: 11 } },
+      series: [{
+        type: 'pie',
+        radius: ['46%', '72%'],
+        center: ['50%', '44%'],
+        avoidLabelOverlap: true,
+        itemStyle: { borderRadius: 8, borderColor: '#fff', borderWidth: 2 },
+        label: { show: false },
+        data: [
+          { value: r.cashAmount, name: 'Efectivo', itemStyle: { color: '#10b981' } },
+          { value: r.transferAmount, name: 'Transferencia', itemStyle: { color: '#0ea5e9' } },
+          { value: r.depositAmount, name: 'Otros', itemStyle: { color: '#8b5cf6' } }
+        ]
+      }]
+    };
+
+    this.billedVsCollectedOption = {
+      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+      grid: { left: 8, right: 12, top: 18, bottom: 8, containLabel: true },
+      xAxis: {
+        type: 'category',
+        data: ['Vendido', 'Cobrado', 'Inversión', 'Rutas'],
+        axisLabel: { color: '#831843', fontSize: 11, fontWeight: 'bold' }
+      },
+      yAxis: {
+        type: 'value',
+        splitLine: { lineStyle: { color: '#fdf2f8' } },
+        axisLabel: { color: '#9d174d', fontSize: 10, formatter: '${value}' }
+      },
+      series: [{
+        type: 'bar',
+        barMaxWidth: 44,
+        data: [
+          { value: r.totalRevenue, itemStyle: { color: '#ec4899', borderRadius: [10, 10, 0, 0] } },
+          { value: r.totalCollected, itemStyle: { color: '#10b981', borderRadius: [10, 10, 0, 0] } },
+          { value: r.totalInvestment, itemStyle: { color: '#f59e0b', borderRadius: [10, 10, 0, 0] } },
+          { value: r.totalExpenses, itemStyle: { color: '#6366f1', borderRadius: [10, 10, 0, 0] } }
+        ]
+      }]
+    };
+
+    this.operationalLineOption = {
+      tooltip: { trigger: 'axis' },
+      legend: { bottom: 0, textStyle: { color: '#831843', fontSize: 11 } },
+      grid: { left: 8, right: 12, top: 18, bottom: 32, containLabel: true },
+      xAxis: {
+        type: 'category',
+        data: dates,
+        axisLabel: { color: '#9d174d', fontSize: 10 }
+      },
+      yAxis: [
+        {
+          type: 'value',
+          name: 'Pedidos',
+          splitLine: { lineStyle: { color: '#fdf2f8' } },
+          axisLabel: { color: '#9d174d', fontSize: 10 }
+        },
+        {
+          type: 'value',
+          name: 'Venta',
+          splitLine: { show: false },
+          axisLabel: { color: '#6366f1', fontSize: 10, formatter: '${value}' }
+        }
+      ],
+      series: [
+        {
+          name: 'Pedidos',
+          type: 'bar',
+          barMaxWidth: 26,
+          data: counts,
+          itemStyle: { color: '#f472b6', borderRadius: [8, 8, 0, 0] }
+        },
+        {
+          name: 'Venta ($)',
+          type: 'line',
+          yAxisIndex: 1,
+          smooth: true,
+          data: amounts,
+          itemStyle: { color: '#6366f1' },
+          lineStyle: { width: 2.5, color: '#6366f1' }
+        }
+      ]
+    };
+
+    const topReversed = [...r.topProducts].reverse();
+    this.topProductsOption = {
+      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+      grid: { left: 8, right: 20, top: 10, bottom: 10, containLabel: true },
+      xAxis: {
+        type: 'value',
+        splitLine: { lineStyle: { color: '#fdf2f8' } },
+        axisLabel: { color: '#9d174d', fontSize: 10, formatter: '${value}' }
+      },
+      yAxis: {
+        type: 'category',
+        data: topReversed.map(p => (p.name.length > 26 ? `${p.name.slice(0, 25)}…` : p.name)),
+        axisLabel: { color: '#831843', fontSize: 11, fontWeight: 'bold' }
+      },
+      series: [{
+        name: 'Ingreso',
+        type: 'bar',
+        barMaxWidth: 22,
+        data: topReversed.map(p => p.revenue),
+        itemStyle: { color: '#ec4899', borderRadius: [0, 8, 8, 0] }
+      }]
+    };
+
+    this.supplierChartOption = {
+      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+      grid: { left: 8, right: 12, top: 18, bottom: 8, containLabel: true },
+      xAxis: {
+        type: 'category',
+        data: r.supplierSummaries.map(s => (s.name.length > 14 ? `${s.name.slice(0, 13)}…` : s.name)),
+        axisLabel: { color: '#831843', fontSize: 10 }
+      },
+      yAxis: {
+        type: 'value',
+        splitLine: { lineStyle: { color: '#fdf2f8' } },
+        axisLabel: { color: '#9d174d', fontSize: 10, formatter: '${value}' }
+      },
+      series: [{
+        name: 'Invertido',
+        type: 'bar',
+        barMaxWidth: 40,
+        data: r.supplierSummaries.map(s => s.totalInvested),
+        itemStyle: { color: '#f59e0b', borderRadius: [10, 10, 0, 0] }
+      }]
+    };
   }
 }

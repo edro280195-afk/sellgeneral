@@ -431,6 +431,7 @@ export interface TopClientDto {
     name: string;
     orders: number;
     totalSpent: number;
+    clientId?: number | null;
 }
 
 export interface SupplierSummaryDto {

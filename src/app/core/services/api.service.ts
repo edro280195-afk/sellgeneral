@@ -124,8 +124,10 @@ export class ApiService {
         return this.http.patch<OrderSummaryDto>(`${this.base}/orders/${id}/notified`, { notified });
     }
 
-    getUnpaidOrders(): Observable<OrderSummaryDto[]> {
-        return this.http.get<OrderSummaryDto[]>(`${this.base}/orders/unpaid`);
+    getUnpaidOrders(salesPeriodId?: number | null): Observable<OrderSummaryDto[]> {
+        let params = new HttpParams();
+        if (salesPeriodId != null) params = params.set('salesPeriodId', salesPeriodId.toString());
+        return this.http.get<OrderSummaryDto[]>(`${this.base}/orders/unpaid`, { params });
     }
 
     getUnpaidDeliveredOrders(): Observable<OrderSummaryDto[]> {
@@ -342,6 +344,14 @@ export class ApiService {
     getReports(start: string, end: string): Observable<ReportDto> {
         return this.http.get<ReportDto>(`${this.base}/orders/reports`, {
             params: new HttpParams().set('start', start).set('end', end)
+        });
+    }
+
+    exportOrdersExcel(start: string, end: string): Observable<Blob> {
+        const params = new HttpParams().set('start', start).set('end', end);
+        return this.http.get(`${this.base}/orders/export`, {
+            params,
+            responseType: 'blob'
         });
     }
 

@@ -132,13 +132,13 @@ export class UniversalLabelPrinterService {
             if (settings.paperMode !== 'roll') {
                 return {
                     action: 'print',
-                    label: `🖨️ Imprimir en hoja ${settings.paperMode === 'letter' ? 'Carta' : 'A4'} (AirPrint)`,
+                    label: `Imprimir en hoja ${settings.paperMode === 'letter' ? 'Carta' : 'A4'} (AirPrint)`,
                     hint: 'Abre el PDF exacto con guías de corte listo para AirPrint o guardar.'
                 };
             }
             return {
                 action: 'share-pdf',
-                label: '📲 Abrir en tu app de impresora (PDF)',
+                label: 'Abrir en tu app de impresora (PDF)',
                 hint: 'Envía 1 solo PDF nítido a FlashLabel, Labelife, Munbyn, Phomemo, NIIMBOT o AirPrint.'
             };
         }
@@ -147,20 +147,20 @@ export class UniversalLabelPrinterService {
             if (settings.printerProfileId === 'generic-58-80' && settings.paperMode === 'roll') {
                 return {
                     action: 'rawbt',
-                    label: '⚡ Imprimir directo con RawBT (1 toque)',
+                    label: 'Imprimir directo con RawBT (1 toque)',
                     hint: 'Manda todas tus etiquetas directo por Bluetooth/USB a tu térmica usando RawBT.'
                 };
             }
             if (settings.paperMode === 'roll') {
                 return {
                     action: 'share-pdf',
-                    label: '📲 Abrir en tu app de impresora (PDF)',
+                    label: 'Abrir en tu app de impresora (PDF)',
                     hint: 'Envía 1 solo PDF multipágina a Labelife, Munbyn, Phomemo, NIIMBOT o RawBT.'
                 };
             }
             return {
                 action: 'print',
-                label: `🖨️ Imprimir en hoja ${settings.paperMode === 'letter' ? 'Carta' : 'A4'}`,
+                label: `Imprimir en hoja ${settings.paperMode === 'letter' ? 'Carta' : 'A4'}`,
                 hint: 'Abre el diálogo de impresión Android o descarga el PDF exacto.'
             };
         }
@@ -170,8 +170,8 @@ export class UniversalLabelPrinterService {
             action: 'print',
             label:
                 settings.paperMode === 'roll'
-                    ? '🖨️ Imprimir ahora (Rollo)'
-                    : `🖨️ Imprimir en hoja ${settings.paperMode === 'letter' ? 'Carta' : 'A4'}`,
+                    ? 'Imprimir ahora (Rollo)'
+                    : `Imprimir en hoja ${settings.paperMode === 'letter' ? 'Carta' : 'A4'}`,
             hint: 'Imprime directo en tu impresora USB/WiFi/Bluetooth instalada (escala 100%, sin márgenes).'
         };
     }

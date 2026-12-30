@@ -6,7 +6,7 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  font-family: 'Inter', 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-body, 'Quicksand', sans-serif);
 }
 
 .coupon-card {
@@ -68,7 +68,10 @@
 }
 
 .decoration {
-  font-size: 2rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: #ffd700;
   margin-bottom: 10px;
 }
 

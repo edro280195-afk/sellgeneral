@@ -36,7 +36,7 @@
         radial-gradient(circle at 82% 72%, rgba(255, 255, 255, 0.7) 0 3px, transparent 4px),
         #fff0f7;
     background-size: 120px 120px, 155px 155px, auto;
-    font-family: 'Quicksand', 'Poppins', sans-serif;
+    font-family: var(--font-body, 'Quicksand', sans-serif);
     -webkit-font-smoothing: antialiased;
     -webkit-tap-highlight-color: transparent;
 }
@@ -56,14 +56,15 @@
 
 .login-shell::after {
     position: absolute;
-    top: 15px;
-    right: 19px;
+    top: 16px;
+    right: 20px;
     z-index: 2;
-    color: rgba(255, 255, 255, 0.82);
-    content: '\2665';
-    font-size: 21px;
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.72);
+    content: '';
     pointer-events: none;
-    transform: rotate(18deg);
 }
 
 .login-brand-panel {

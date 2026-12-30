@@ -14,6 +14,7 @@ import {
 import confetti from 'canvas-confetti';
 import { RuletasService } from '../../../core/services/ruletas.service';
 import { ThemeService } from '../../../core/services/theme.service';
+import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import { EntradaRueda, RuletaRuedaComponent } from './ruleta-rueda.component';
 import { RuletaMotivoComponent } from './ruleta-motivo.component';
 import { RuletasSonido } from './ruletas-sonido';
@@ -54,7 +55,7 @@ const espera = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
   selector: 'app-ruletas-show',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RuletaRuedaComponent, RuletaMotivoComponent],
+  imports: [AppIconComponent, RuletaRuedaComponent, RuletaMotivoComponent],
   templateUrl: './ruletas-show.component.html',
   styleUrls: ['./ruletas-escenario.css', './ruletas-show.component.css'],
 })
@@ -398,14 +399,14 @@ export class RuletasShowComponent implements OnDestroy {
   }
 
   private textoResumenGanadoras(): string {
-    const encabezado = `✨ ${this.estado().tituloShow || 'Resultados de la Gala'} — ${this.nombreTienda()} ✨`;
+    const encabezado = `${this.estado().tituloShow || 'Resultados de la Gala'} — ${this.nombreTienda()}`;
     const bloques = this.ruletas().map((r, i) => {
       const rango = this.rangoDe(r.id);
-      const header = `🎡 Ruleta ${r.nombre}${rango ? ` (${rango})` : ''}`;
+      const header = `Ruleta ${r.nombre}${rango ? ` (${rango})` : ''}`;
       const filas = this.lugaresPorRuleta()[i].map(l => {
         const g = this.ganadora(r, l);
         const premio = r.premios[l - 1]?.trim();
-        return `🏆 ${nombreLugar(l)}: ${g?.nombre ?? 'Por salir'}${premio ? ` — ${premio}` : ''}`;
+        return `• ${nombreLugar(l)}: ${g?.nombre ?? 'Por salir'}${premio ? ` — ${premio}` : ''}`;
       });
       return [header, ...filas].join('\n');
     });
@@ -416,7 +417,7 @@ export class RuletasShowComponent implements OnDestroy {
     const texto = this.textoResumenGanadoras();
     try {
       await navigator.clipboard.writeText(texto);
-      this.copiado.set('¡Lista copiada! ✨');
+      this.copiado.set('¡Lista copiada!');
     } catch {
       this.copiado.set('No se pudo copiar. Toma captura de pantalla.');
     }

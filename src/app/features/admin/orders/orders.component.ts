@@ -48,6 +48,7 @@ import {
   shareMessageToMessenger
 } from '../../../core/utils/message-sharing.util';
 import { MessageShareDialogComponent } from '../../../shared/components/message-share-dialog/message-share-dialog.component';
+import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import { bagLabel, missingPackageCount } from './order-bags.util';
 import {
   buildReminderRequest,
@@ -76,7 +77,8 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
     LabelEditorComponent,
     UniversalPrintModalComponent,
     GoogleAutocompleteDirective,
-    MessageShareDialogComponent
+    MessageShareDialogComponent,
+    AppIconComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './orders.component.css',
@@ -84,37 +86,48 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
     <div class="rb-orders-shell space-y-4 sm:space-y-5">
       <!-- Header -->
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between animate-slide-down">
-        <div class="rb-orders-heading">
-          <p>{{ theme.name() || auth.displayName() || 'Tu tienda' }} 💕</p>
-          <h1>Pedidos <span aria-hidden="true">📦</span></h1>
+        <div class="page-title-group">
+          <span class="icon-tile" aria-hidden="true">
+            <app-icon name="package" [size]="22" />
+          </span>
+          <div class="rb-orders-heading">
+            <p class="page-eyebrow">{{ theme.name() || auth.displayName() || 'Tu tienda' }}</p>
+            <h1>Pedidos</h1>
+          </div>
         </div>
         <div class="rb-orders-header-actions grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
           <button type="button"
-                  class="btn-coquette btn-outline-pink flex items-center justify-center gap-1 px-3 text-xs font-black"
+                  class="btn-coquette btn-outline-pink flex items-center justify-center gap-1.5 px-3 text-xs font-black"
                   (click)="openExchangeRateModal()"
                   title="Tipo de cambio del día para cobros en dólares">
-            <span>💵 TC:</span>
+            <app-icon name="banknote" [size]="15" />
+            <span>TC:</span>
             <strong>\${{ dailyExchangeRate() }}</strong>
           </button>
-          <label class="btn-coquette btn-outline-pink flex cursor-pointer items-center justify-center whitespace-nowrap px-3 text-xs sm:text-sm">
-            📤 Excel
+          <label class="btn-coquette btn-outline-pink flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs sm:text-sm">
+            <app-icon name="upload" [size]="15" />
+            Excel
             <input type="file" accept=".xlsx,.xls" class="hidden" (change)="uploadExcel($event)" />
           </label>
           <a routerLink="/admin/orders/cash-sales"
-             class="btn-coquette btn-outline-pink flex items-center justify-center whitespace-nowrap px-3 text-xs sm:text-sm">
-            💵 Venta Contado
+             class="btn-coquette btn-outline-pink flex items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs sm:text-sm">
+            <app-icon name="banknote" [size]="15" />
+            Venta Contado
           </a>
           <a routerLink="/admin/send-links"
-             class="btn-coquette btn-outline-pink flex items-center justify-center whitespace-nowrap px-3 text-xs sm:text-sm">
-            💌 Enlaces
+             class="btn-coquette btn-outline-pink flex items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs sm:text-sm">
+            <app-icon name="mail" [size]="15" />
+            Enlaces
           </a>
           <a routerLink="/admin/order-consolidations"
-             class="btn-coquette btn-outline-pink flex items-center justify-center whitespace-nowrap px-3 text-xs sm:text-sm">
-            🛍️ Bolsas
+             class="btn-coquette btn-outline-pink flex items-center justify-center gap-1.5 whitespace-nowrap px-3 text-xs sm:text-sm">
+            <app-icon name="shopping-bag" [size]="15" />
+            Bolsas
           </a>
           <a routerLink="/admin/capture"
-             class="btn-coquette btn-pink col-span-2 flex items-center justify-center whitespace-nowrap px-4 text-xs sm:col-span-1 sm:text-sm">
-            ✨ Nuevo Pedido
+             class="btn-coquette btn-pink col-span-2 flex items-center justify-center gap-1.5 whitespace-nowrap px-4 text-xs sm:col-span-1 sm:text-sm">
+            <app-icon name="sparkles" [size]="15" />
+            Nuevo Pedido
           </a>
         </div>
       </div>
@@ -146,7 +159,7 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
                 [class.border-rose-300]="getUnpaidDeliveredCount() > 0"
                 [class.bg-rose-50]="getUnpaidDeliveredCount() > 0"
                 (click)="setStatusFilter('unpaid_delivered')">
-          <span class="text-rose-700">🚨 Sin pago</span>
+          <span class="!inline-flex items-center gap-1 text-rose-700"><app-icon name="alert-triangle" [size]="13" /> Sin pago</span>
           <strong class="text-rose-600">{{ getUnpaidDeliveredCount() | number:'1.0-0' }}</strong>
           <small class="text-rose-600">Entregados sin cobrar</small>
         </button>
@@ -155,7 +168,7 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
                 [class.border-amber-300]="pendingPaymentReports().length > 0"
                 [class.bg-amber-50]="pendingPaymentReports().length > 0"
                 (click)="showPendingReportsPanel.set(!showPendingReportsPanel())">
-          <span class="text-amber-800">🔔 Por confirmar</span>
+          <span class="!inline-flex items-center gap-1 text-amber-800"><app-icon name="bell" [size]="13" /> Por confirmar</span>
           <strong class="text-amber-700">{{ pendingPaymentReports().length | number:'1.0-0' }}</strong>
           <small class="text-amber-700">Pagos reportados</small>
         </button>
@@ -166,7 +179,10 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
         <section class="rounded-3xl border-2 border-amber-300 bg-gradient-to-br from-amber-50 via-pink-50/70 to-white p-4 shadow-md space-y-3 animate-fade-in">
           <div class="flex items-center justify-between gap-2">
             <div>
-              <p class="text-[10px] font-black uppercase tracking-widest text-amber-700">🔔 Revisión de pagos</p>
+              <p class="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-amber-700">
+                <app-icon name="bell" [size]="12" />
+                Revisión de pagos
+              </p>
               <h2 class="text-sm font-black text-pink-900">Pagos reportados esperando tu confirmación ({{ pendingPaymentReports().length }})</h2>
             </div>
             <button type="button" class="text-xs font-bold text-amber-800 hover:text-amber-950 px-2 py-1" (click)="showPendingReportsPanel.set(false)">Ocultar</button>
@@ -191,19 +207,25 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
                 @if (rep.proofImageUrl) {
                   <a [href]="rep.proofImageUrl" target="_blank" rel="noopener noreferrer"
                      class="inline-flex items-center gap-1.5 text-[11px] font-black text-violet-700 bg-violet-50 border border-violet-200 px-2.5 py-1 rounded-xl hover:bg-violet-100">
-                    📸 Ver comprobante
+                    <app-icon name="camera" [size]="13" />
+                    Ver comprobante
                   </a>
                 }
                 <div class="grid grid-cols-2 gap-2 pt-1">
                   <button type="button" [disabled]="reviewingReportId() === rep.id"
                           class="btn-coquette py-2 px-3 text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm disabled:opacity-50"
                           (click)="confirmPaymentReport(rep)">
-                    {{ reviewingReportId() === rep.id ? '⏳...' : '✅ Confirmar recibido' }}
+                    @if (reviewingReportId() === rep.id) {
+                      <app-icon name="hourglass" [size]="14" /> Procesando...
+                    } @else {
+                      <app-icon name="check-circle" [size]="14" /> Confirmar recibido
+                    }
                   </button>
                   <button type="button" [disabled]="reviewingReportId() === rep.id"
                           class="btn-coquette py-2 px-3 text-xs font-black bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 disabled:opacity-50"
                           (click)="rejectPaymentReport(rep)">
-                    ❌ Rechazar
+                    <app-icon name="x-circle" [size]="14" />
+                    Rechazar
                   </button>
                 </div>
               </div>
@@ -217,7 +239,10 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
         <div class="flex flex-wrap gap-3 items-end">
           <div class="flex-1 min-w-[200px]">
             <div class="mb-1 flex items-center justify-between gap-2">
-              <label class="label-coquette mb-0" for="orders-search">🔍 Buscar</label>
+              <label class="label-coquette mb-0 inline-flex items-center gap-1.5" for="orders-search">
+                <app-icon name="search" [size]="13" />
+                Buscar
+              </label>
               <button class="btn-coquette btn-ghost flex min-h-10 shrink-0 items-center justify-center px-3 text-xs sm:hidden"
                       type="button"
                       [attr.aria-expanded]="filtersOpen()"
@@ -230,21 +255,27 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
           </div>
           <div id="orders-advanced-filters" class="orders-advanced-filters" [class.is-open]="filtersOpen()">
             <div class="w-[calc(50%-0.375rem)] min-w-0 sm:w-auto">
-              <label class="label-coquette" for="orders-status">📋 Estado</label>
+              <label class="label-coquette inline-flex items-center gap-1.5" for="orders-status">
+                <app-icon name="clipboard" [size]="13" />
+                Estado
+              </label>
               <select id="orders-status" class="input-coquette w-full" [(ngModel)]="statusFilter" (change)="onFilterChange()">
                 <option value="">Todos</option>
-                <option value="unpaid_delivered">🚨 Entregado sin pago</option>
-                <option value="Pending">⏳ Pendiente</option>
-                <option value="Confirmed">💖 Confirmado</option>
-                <option value="InRoute">🚗 En Ruta</option>
-                <option value="Delivered">✅ Entregado</option>
-                <option value="NotDelivered">❌ No Entregado</option>
-                <option value="Canceled">🚫 Cancelado</option>
-                <option value="Postponed">📅 Pospuesto</option>
+                <option value="unpaid_delivered">Entregado sin pago</option>
+                <option value="Pending">Pendiente</option>
+                <option value="Confirmed">Confirmado</option>
+                <option value="InRoute">En Ruta</option>
+                <option value="Delivered">Entregado</option>
+                <option value="NotDelivered">No Entregado</option>
+                <option value="Canceled">Cancelado</option>
+                <option value="Postponed">Pospuesto</option>
               </select>
             </div>
             <div class="w-[calc(50%-0.375rem)] min-w-0 sm:w-auto">
-              <label class="label-coquette" for="orders-type">🚗 Tipo</label>
+              <label class="label-coquette inline-flex items-center gap-1.5" for="orders-type">
+                <app-icon name="truck" [size]="13" />
+                Tipo
+              </label>
               <select id="orders-type" class="input-coquette w-full" [(ngModel)]="orderTypeFilter" (change)="onFilterChange()">
                 <option value="">Todos</option>
                 <option value="Delivery">Domicilio</option>
@@ -252,7 +283,10 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
               </select>
             </div>
             <div class="w-[calc(50%-0.375rem)] min-w-0 sm:w-auto">
-              <label class="label-coquette" for="orders-client-type">🎀 Clienta</label>
+              <label class="label-coquette inline-flex items-center gap-1.5" for="orders-client-type">
+                <app-icon name="tag" [size]="13" />
+                Clienta
+              </label>
               <select id="orders-client-type" class="input-coquette w-full" [(ngModel)]="typeFilter" (change)="onFilterChange()">
                 <option value="">Todas</option>
                 <option value="Nueva">Nueva</option>
@@ -283,7 +317,8 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
                   [class.is-active]="statusFilter === 'unpaid_delivered'"
                   [class.border-rose-400]="getUnpaidDeliveredCount() > 0"
                   (click)="setStatusFilter('unpaid_delivered')">
-            🚨 Sin pago <strong>{{ getUnpaidDeliveredCount() }}</strong>
+            <app-icon name="alert-triangle" [size]="13" class="text-rose-600" />
+            Sin pago <strong>{{ getUnpaidDeliveredCount() }}</strong>
           </button>
         </div>
       </div>
@@ -291,7 +326,7 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
       <!-- Order Stats Bar -->
       @if (totalCount() > 0) {
         <div class="text-xs sm:text-sm text-pink-700 font-semibold animate-fade-in">
-          Mostrando {{ orders().length }} de {{ totalCount() }} pedidos 💕
+          Mostrando {{ orders().length }} de {{ totalCount() }} pedidos
         </div>
       }
 
@@ -316,24 +351,28 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
                     <div class="flex items-center gap-1.5 flex-wrap">
                       <span class="text-xs font-black text-pink-700 tracking-wider uppercase">Pedido #{{ order.orderNumber || order.id }}</span>
                       @if (order.isOpenDate || (order.tags && order.tags.includes('ContadoTanda'))) {
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-pink-100 text-pink-800 border border-pink-200">
-                          💵 Contado Tanda
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-pink-100 text-pink-800 border border-pink-200">
+                          <app-icon name="banknote" [size]="11" />
+                          Contado Tanda
                         </span>
                       }
                     </div>
-                    <span class="inline-flex items-center gap-1 w-fit px-2.5 py-0.5 rounded-xl text-[11px] font-bold bg-pink-50 text-pink-800 border border-pink-100">
-                      {{ order.orderType === 'Delivery' ? '🚗 Domicilio' : '🏪 Recoger' }}
+                    <span class="inline-flex items-center gap-1.5 w-fit px-2.5 py-0.5 rounded-xl text-[11px] font-bold bg-pink-50 text-pink-800 border border-pink-100">
+                      <app-icon [name]="order.orderType === 'Delivery' ? 'truck' : 'store'" [size]="12" />
+                      {{ order.orderType === 'Delivery' ? 'Domicilio' : 'Recoger' }}
                     </span>
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
                     @if (canHaveReminder(order)) {
                       <button type="button"
-                              class="w-9 h-9 rounded-full border text-sm flex items-center justify-center transition-all active:scale-90"
+                              class="w-9 h-9 rounded-full border text-amber-700 flex items-center justify-center transition-all active:scale-90"
                               [class]="reminderBellClass(order)"
                               [attr.aria-label]="reminderBellTitle(order)"
                               [attr.aria-pressed]="reminderEditFor() === order.id"
                               [title]="reminderBellTitle(order)"
-                              (click)="toggleReminderEditor(order)">🔔</button>
+                              (click)="toggleReminderEditor(order)">
+                        <app-icon name="bell" [size]="16" />
+                      </button>
                     }
                     <span class="badge shadow-sm status-badge" [class]="getStatusClass(order.status)" [attr.data-id]="order.id">
                       {{ getStatusLabel(order.status) }}
@@ -343,7 +382,7 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
                             aria-label="Eliminar pedido"
                             title="Eliminar pedido"
                             (click)="deleteOrder(order.id)">
-                      🗑️
+                      <app-icon name="trash" [size]="15" />
                     </button>
                   </div>
                 </div>
@@ -359,37 +398,51 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
                   </div>
 
                   @if (order.mergedIntoOrderId) {
-                    <p class="text-xs font-bold text-violet-700">↗ Fusionado en pedido #{{ order.mergedIntoOrderNumber ?? order.mergedIntoOrderId }}</p>
+                    <p class="text-xs font-bold text-violet-700 inline-flex items-center gap-1">
+                      <app-icon name="arrow-up-right" [size]="13" />
+                      Fusionado en pedido #{{ order.mergedIntoOrderNumber ?? order.mergedIntoOrderId }}
+                    </p>
                   }
 
                   @if (order.clientAddress) {
-                    <p class="text-xs text-pink-700 flex items-start gap-1">
-                      <span class="shrink-0">📍</span>
+                    <p class="text-xs text-pink-700 flex items-start gap-1.5">
+                      <app-icon name="map-pin" [size]="13" class="mt-0.5 shrink-0 text-pink-500" />
                       <span class="line-clamp-2">{{ order.clientAddress }}</span>
                     </p>
                   }
 
-                  <p class="text-[11px] text-pink-600 font-medium">
-                    📅 {{ order.createdAt | date:'dd MMM yyyy, h:mm a' }}
+                  <p class="text-[11px] text-pink-600 font-medium flex items-center gap-1.5">
+                    <app-icon name="calendar" [size]="12" />
+                    {{ order.createdAt | date:'dd MMM yyyy, h:mm a' }}
                   </p>
 
                   @if (order.scheduledDeliveryDate) {
-                    <p class="text-[11px] text-pink-700 font-black">
-                      🚚 Entrega: {{ order.scheduledDeliveryDate | date:'dd MMM yyyy' }}
+                    <p class="text-[11px] text-pink-700 font-black flex items-center gap-1.5">
+                      <app-icon name="truck" [size]="12" />
+                      Entrega: {{ order.scheduledDeliveryDate | date:'dd MMM yyyy' }}
                       @if (hasScheduledTime(order.scheduledDeliveryDate)) { · {{ order.scheduledDeliveryDate | date:'h:mm a' }} }
                     </p>
                   } @else if (order.isOpenDate) {
-                    <p class="text-[11px] text-amber-700 font-black">🌸 Entrega: Fecha abierta</p>
+                    <p class="text-[11px] text-amber-700 font-black flex items-center gap-1.5">
+                      <app-icon name="calendar" [size]="12" />
+                      Entrega: Fecha abierta
+                    </p>
                   }
 
                   @if (order.deliveryTime) {
-                    <p class="text-[11px] text-purple-700 font-bold">🕒 {{ order.deliveryTime }}</p>
+                    <p class="text-[11px] text-purple-700 font-bold flex items-center gap-1.5">
+                      <app-icon name="clock" [size]="12" />
+                      {{ order.deliveryTime }}
+                    </p>
                   }
 
-                  <!-- 🔔 Campanita: recordatorio privado -->
+                  <!-- Campanita: recordatorio privado -->
                   @if (reminderEditFor() === order.id) {
                     <div class="mt-2 bg-amber-50/90 rounded-2xl p-3 border border-amber-200 space-y-2.5" [attr.id]="'rem-editor-' + order.id">
-                      <p class="text-[10px] font-black text-amber-800 uppercase tracking-wider">🔔 Campanita · recordatorio privado</p>
+                      <p class="text-[10px] font-black text-amber-800 uppercase tracking-wider flex items-center gap-1.5">
+                        <app-icon name="bell" [size]="12" />
+                        Campanita · recordatorio privado
+                      </p>
                       <div class="grid grid-cols-2 gap-2">
                         <div>
                           <label class="block text-[10px] font-bold text-pink-900 mb-1" [attr.for]="'rem-date-' + order.id">Día</label>
@@ -412,7 +465,10 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
                                 placeholder="Nota (ej. entregar en su trabajo)"
                                 [(ngModel)]="reminderDraft.note"></textarea>
                       @if (reminderPreview()) {
-                        <p class="text-[10px] font-bold text-amber-800">⏰ {{ reminderPreview() }}</p>
+                        <p class="text-[10px] font-bold text-amber-800 flex items-center gap-1">
+                          <app-icon name="clock" [size]="12" />
+                          {{ reminderPreview() }}
+                        </p>
                       }
                       <div class="flex flex-wrap gap-1.5">
                         <button type="button" class="btn-coquette btn-pink flex-1 py-2 text-xs font-black" [disabled]="savingReminder()" (click)="saveReminder(order)">
@@ -429,21 +485,28 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
                             class="mt-2 w-full text-left rounded-xl px-3 py-2 border transition-all"
                             [class]="reminderPillClass(rem)"
                             (click)="openReminderEditor(order)">
-                      <span class="block text-[11px] font-black">
-                        {{ reminderStateOf(rem) === 'sent' ? '✅ Ya sonó' : reminderStateOf(rem) === 'due' ? '⏰ Toca avisar' : '🔔 Campanita' }}
+                      <span class="flex items-center gap-1.5 text-[11px] font-black">
+                        <app-icon [name]="reminderStateOf(rem) === 'sent' ? 'check-circle' : reminderStateOf(rem) === 'due' ? 'clock' : 'bell'" [size]="13" />
+                        {{ reminderStateOf(rem) === 'sent' ? 'Ya sonó' : reminderStateOf(rem) === 'due' ? 'Toca avisar' : 'Campanita' }}
                         · {{ reminderSummaryText(rem) }}
                       </span>
                       @if (rem.note) {
-                        <span class="block text-[10px] font-medium mt-0.5 break-words">📝 {{ rem.note }}</span>
+                        <span class="flex items-start gap-1 text-[10px] font-medium mt-0.5 break-words">
+                          <app-icon name="file-text" [size]="11" class="mt-0.5 shrink-0" />
+                          {{ rem.note }}
+                        </span>
                       }
                     </button>
                   }
 
-                  <!-- 🛍️ Bolsas rápidas con QR -->
+                  <!-- Bolsas rápidas con QR -->
                   <div class="pt-1">
                     @if (bagsEditFor() === order.id) {
                       <div class="bg-pink-50 rounded-xl p-2 border border-pink-200 flex flex-wrap gap-1.5 items-center">
-                        <span class="text-[10px] font-black text-pink-700 uppercase w-full">🛍️ Bolsas con QR</span>
+                        <span class="text-[10px] font-black text-pink-700 uppercase w-full flex items-center gap-1">
+                          <app-icon name="shopping-bag" [size]="12" />
+                          Bolsas con QR
+                        </span>
                         @for (n of [1,2,3,4,5,6]; track n) {
                           <button type="button"
                                   class="w-7 h-7 rounded-lg font-black text-xs bg-white text-pink-700 border border-pink-200 hover:bg-pink-600 hover:text-white transition-all disabled:opacity-50"
@@ -455,20 +518,25 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
                                 [disabled]="savingQuickBags()"
                                 (click)="markWithoutBags(order)">Sin bolsas</button>
                         <button type="button"
-                                class="px-2 h-7 text-xs font-bold text-pink-600 ml-auto"
-                                (click)="bagsEditFor.set(null)">✕</button>
+                                class="px-2 h-7 text-xs font-bold text-pink-600 ml-auto inline-flex items-center justify-center"
+                                aria-label="Cerrar selector de bolsas"
+                                (click)="bagsEditFor.set(null)">
+                          <app-icon name="x" [size]="13" />
+                        </button>
                       </div>
                     } @else if (order.packagesConfirmed || (order.packageCount ?? 0) > 0) {
                       <button type="button"
-                              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100"
+                              class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100"
                               (click)="bagsEditFor.set(order.id)">
-                        🛍️ {{ (order.packageCount ?? 0) === 0 ? 'Sin bolsas' : bagLabel(order.packageCount ?? 0) }}
+                        <app-icon name="shopping-bag" [size]="12" />
+                        {{ (order.packageCount ?? 0) === 0 ? 'Sin bolsas' : bagLabel(order.packageCount ?? 0) }}
                       </button>
                     } @else {
                       <button type="button"
-                              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-black bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100"
+                              class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-black bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100"
                               (click)="bagsEditFor.set(order.id)">
-                        🛍️ Generar bolsas QR
+                        <app-icon name="qr-code" [size]="12" />
+                        Generar bolsas QR
                       </button>
                     }
                   </div>
@@ -487,8 +555,9 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
                           Resta: {{ order.balanceDue | currency:'MXN':'symbol-narrow':'1.0-0' }}
                         </span>
                       } @else if (order.amountPaid > 0) {
-                        <span class="text-[11px] font-black text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-xl inline-block">
-                          ✅ Pagado
+                        <span class="inline-flex items-center gap-1 text-[11px] font-black text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-xl">
+                          <app-icon name="check-circle" [size]="13" />
+                          Pagado
                         </span>
                       }
                     </div>
@@ -503,8 +572,9 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
                   @if (search && getMatchingItems(order).length > 0) {
                     <div class="mt-2.5 pt-2 border-t border-pink-100 flex flex-wrap gap-1">
                       @for (item of getMatchingItems(order).slice(0, 3); track item.id) {
-                        <span class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                          🛍️ {{ item.productName }}
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                          <app-icon name="shopping-bag" [size]="11" />
+                          {{ item.productName }}
                         </span>
                       }
                     </div>
@@ -515,7 +585,10 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
                 @if (isUnpaidDelivered(order)) {
                   <div class="mb-3 p-3 bg-rose-50 border-2 border-rose-300 rounded-2xl space-y-2">
                     <div class="flex items-center justify-between gap-2">
-                      <span class="text-[11px] font-black text-rose-800">🚨 Entregado sin pago</span>
+                      <span class="inline-flex items-center gap-1 text-[11px] font-black text-rose-800">
+                        <app-icon name="alert-triangle" [size]="13" />
+                        Entregado sin pago
+                      </span>
                       <span class="text-xs font-black text-rose-900">{{ order.balanceDue | currency:'MXN':'symbol-narrow' }}</span>
                     </div>
                     @if (order.unpaidDeliveryReason) {
@@ -524,7 +597,8 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
                     <button type="button"
                             class="btn-coquette w-full py-2 text-xs font-black bg-rose-600 hover:bg-rose-700 text-white"
                             (click)="openUnpaidShare(order)">
-                      💸 Enviar recordatorio de cobro
+                      <app-icon name="banknote" [size]="14" />
+                      Enviar recordatorio de cobro
                     </button>
                   </div>
                 }
@@ -533,16 +607,23 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
                 @for (rep of getPendingReportsForOrder(order.id); track rep.id) {
                   <div class="mb-3 p-3 bg-amber-50 border-2 border-amber-300 rounded-2xl space-y-2">
                     <div class="flex items-center justify-between gap-2">
-                      <span class="text-[11px] font-black text-amber-900">🔔 Reportó {{ rep.method }}</span>
+                      <span class="inline-flex items-center gap-1 text-[11px] font-black text-amber-900">
+                        <app-icon name="bell" [size]="13" />
+                        Reportó {{ rep.method }}
+                      </span>
                       <span class="text-xs font-black text-emerald-700">{{ rep.amount | currency:'MXN':'symbol-narrow' }}</span>
                     </div>
                     <div class="grid grid-cols-2 gap-1.5">
                       <button type="button" [disabled]="reviewingReportId() === rep.id"
                               class="btn-coquette py-1.5 text-[11px] font-black bg-emerald-600 text-white"
-                              (click)="confirmPaymentReport(rep)">✅ Confirmar</button>
+                              (click)="confirmPaymentReport(rep)">
+                        <app-icon name="check-circle" [size]="13" /> Confirmar
+                      </button>
                       <button type="button" [disabled]="reviewingReportId() === rep.id"
                               class="btn-coquette py-1.5 text-[11px] font-black bg-white text-rose-700 border border-rose-200"
-                              (click)="rejectPaymentReport(rep)">❌ Rechazar</button>
+                              (click)="rejectPaymentReport(rep)">
+                        <app-icon name="x-circle" [size]="13" /> Rechazar
+                      </button>
                     </div>
                   </div>
                 }
@@ -550,13 +631,15 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
                 <!-- Aviso rápido de pago confirmado -->
                 @if (order.amountPaid > 0 && getPendingReportsForOrder(order.id).length === 0) {
                   <div class="mb-3 px-3 py-2 bg-emerald-50/80 border border-emerald-200 rounded-xl flex items-center justify-between gap-2">
-                    <span class="text-[11px] font-bold text-emerald-800">
-                      {{ order.balanceDue <= 0 ? '✅ Liquidado' : '💚 Abonado ' + (order.amountPaid | currency:'MXN':'symbol-narrow':'1.0-0') }}
+                    <span class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800">
+                      <app-icon [name]="order.balanceDue <= 0 ? 'check-circle' : 'wallet'" [size]="13" />
+                      {{ order.balanceDue <= 0 ? 'Liquidado' : 'Abonado ' + (order.amountPaid | currency:'MXN':'symbol-narrow':'1.0-0') }}
                     </span>
                     <button type="button"
-                            class="text-[11px] font-black text-emerald-700 underline hover:text-emerald-900"
+                            class="inline-flex items-center gap-1 text-[11px] font-black text-emerald-700 underline hover:text-emerald-900"
                             (click)="openPaymentConfirmedShare(order)">
-                      💬 Avisar pago
+                      <app-icon name="message-circle" [size]="13" />
+                      Avisar pago
                     </button>
                   </div>
                 }
@@ -567,27 +650,32 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
                     <button type="button"
                             class="btn-coquette btn-pink py-2.5 text-sm font-black flex justify-center items-center gap-1.5"
                             (click)="selectOrder(order)">
-                      ✨ Administrar
+                      <app-icon name="sparkles" [size]="15" />
+                      Administrar
                     </button>
                     @if (isOrderMergeable(order)) {
                       <button type="button"
                               class="btn-coquette btn-outline-pink px-3 py-2.5 text-xs font-black"
                               title="Fusionar otro pedido en este"
                               (click)="selectOrder(order, 'merge')">
-                        🔀 Fusionar
+                        <app-icon name="shuffle" [size]="14" />
+                        Fusionar
                       </button>
                     }
                   </div>
                   @if (order.status === 'Pending' || order.status === 'Confirmed') {
                     <div class="grid grid-cols-2 gap-2">
                       @if (order.status === 'Pending') {
-                        <button type="button" class="btn-coquette btn-outline-pink py-2 text-xs font-black" (click)="updateStatus(order.id, 'Confirmed')">💖 Confirmar</button>
+                        <button type="button" class="btn-coquette btn-outline-pink py-2 text-xs font-black" (click)="updateStatus(order.id, 'Confirmed')">
+                          <app-icon name="check-circle" [size]="14" /> Confirmar
+                        </button>
                       }
                       <button type="button"
-                              class="rounded-2xl border border-rose-200 bg-rose-50 py-2 text-xs font-black text-rose-700 hover:bg-rose-100"
+                              class="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-rose-200 bg-rose-50 py-2 text-xs font-black text-rose-700 hover:bg-rose-100"
                               [class.col-span-2]="order.status !== 'Pending'"
                               (click)="updateStatus(order.id, 'Canceled')">
-                        🚫 Cancelar
+                        <app-icon name="ban" [size]="14" />
+                        Cancelar
                       </button>
                     </div>
                   }
@@ -599,7 +687,9 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
 
         @if (orders().length === 0) {
           <div class="card-coquette p-12 text-center animate-bounce-in">
-            <p class="text-4xl mb-3">🎀</p>
+            <span class="icon-tile icon-tile-lg mx-auto mb-3" aria-hidden="true">
+              <app-icon name="package" [size]="28" />
+            </span>
             <p class="text-pink-800 font-bold">No se encontraron pedidos con estos filtros</p>
             <p class="text-pink-600 text-sm mt-1">Ajusta la búsqueda o crea un pedido nuevo.</p>
           </div>
@@ -607,9 +697,13 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
 
         @if (totalPages() > 1) {
           <div class="flex items-center justify-center gap-2 mt-4">
-            <button type="button" class="btn-coquette btn-ghost text-sm" [disabled]="currentPage() <= 1" (click)="goToPage(currentPage() - 1)">← Anterior</button>
+            <button type="button" class="btn-coquette btn-ghost text-sm" [disabled]="currentPage() <= 1" (click)="goToPage(currentPage() - 1)">
+              <app-icon name="arrow-left" [size]="14" /> Anterior
+            </button>
             <span class="text-sm text-pink-800 font-bold px-3">{{ currentPage() }} / {{ totalPages() }}</span>
-            <button type="button" class="btn-coquette btn-ghost text-sm" [disabled]="currentPage() >= totalPages()" (click)="goToPage(currentPage() + 1)">Siguiente →</button>
+            <button type="button" class="btn-coquette btn-ghost text-sm" [disabled]="currentPage() >= totalPages()" (click)="goToPage(currentPage() + 1)">
+              Siguiente <app-icon name="arrow-right" [size]="14" />
+            </button>
           </div>
         }
       }
@@ -619,8 +713,13 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
         <div class="fixed inset-0 z-[120] bg-pink-950/40 backdrop-blur-sm flex items-center justify-center p-4" (click)="closeExchangeRateModal()">
           <div class="bg-white rounded-3xl p-6 max-w-sm w-full space-y-4 shadow-2xl border border-pink-200" (click)="$event.stopPropagation()">
             <div class="flex items-center justify-between">
-              <h3 class="text-base font-black text-pink-900">💵 Tipo de Cambio del Día</h3>
-              <button type="button" class="text-pink-700 font-bold text-lg" (click)="closeExchangeRateModal()">✕</button>
+              <h3 class="text-base font-black text-pink-900 flex items-center gap-2">
+                <app-icon name="banknote" [size]="18" class="text-pink-600" />
+                Tipo de Cambio del Día
+              </h3>
+              <button type="button" class="w-8 h-8 rounded-full text-pink-700 hover:bg-pink-50 flex items-center justify-center" aria-label="Cerrar" (click)="closeExchangeRateModal()">
+                <app-icon name="x" [size]="18" />
+              </button>
             </div>
             <p class="text-xs text-pink-700 leading-relaxed">
               Define el tipo de cambio oficial MXN por 1 USD para las entregas de hoy.
@@ -636,7 +735,9 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
             </div>
             <div class="flex justify-end gap-2 pt-2">
               <button type="button" class="btn-coquette btn-ghost text-xs px-3 py-2" (click)="closeExchangeRateModal()">Cancelar</button>
-              <button type="button" class="btn-coquette btn-pink text-xs px-4 py-2 font-black" (click)="saveExchangeRate()">Guardar ✨</button>
+              <button type="button" class="btn-coquette btn-pink text-xs px-4 py-2 font-black" (click)="saveExchangeRate()">
+                <app-icon name="check" [size]="14" /> Guardar
+              </button>
             </div>
           </div>
         </div>
@@ -654,23 +755,35 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-2 flex-wrap">
-                  <h2 class="text-lg sm:text-xl font-black text-pink-900">📦 Pedido #{{ selectedOrder()!.orderNumber || selectedOrder()!.id }}</h2>
+                  <h2 class="text-lg sm:text-xl font-black text-pink-900 flex items-center gap-2">
+                    <app-icon name="package" [size]="20" class="text-pink-600" />
+                    Pedido #{{ selectedOrder()!.orderNumber || selectedOrder()!.id }}
+                  </h2>
                   <button type="button"
                           class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black bg-white text-pink-700 border border-pink-200 shadow-sm hover:bg-pink-50"
                           (click)="copyLink()">
-                    🔗 Copiar enlace
+                    <app-icon name="link" [size]="13" />
+                    Copiar enlace
                   </button>
                 </div>
 
                 <div class="mt-2 flex items-center gap-2 cursor-pointer bg-white/80 rounded-xl px-3 py-2 border border-pink-100 hover:border-pink-300 transition-colors"
                      (click)="toggleClientEdit()" title="Editar datos de la clienta">
-                  <div class="w-8 h-8 rounded-full bg-pink-200/80 flex items-center justify-center text-sm shrink-0">👤</div>
+                  <div class="w-8 h-8 rounded-full bg-pink-200/80 text-pink-800 flex items-center justify-center shrink-0">
+                    <app-icon name="user" [size]="15" />
+                  </div>
                   <p class="text-sm text-pink-900 font-bold truncate flex-1">{{ selectedOrder()!.clientName }}</p>
-                  <span class="text-xs font-bold text-pink-700">✏️ Editar</span>
+                  <span class="inline-flex items-center gap-1 text-xs font-bold text-pink-700">
+                    <app-icon name="edit" [size]="13" />
+                    Editar
+                  </span>
                 </div>
 
                 @if (selectedOrder()!.mergedIntoOrderId) {
-                  <p class="mt-1 px-1 text-xs font-bold text-violet-700">↗ Integrado en pedido #{{ selectedOrder()!.mergedIntoOrderNumber ?? selectedOrder()!.mergedIntoOrderId }}</p>
+                  <p class="mt-1 px-1 text-xs font-bold text-violet-700 inline-flex items-center gap-1">
+                    <app-icon name="arrow-up-right" [size]="13" />
+                    Integrado en pedido #{{ selectedOrder()!.mergedIntoOrderNumber ?? selectedOrder()!.mergedIntoOrderId }}
+                  </p>
                 }
 
                 @if (showClientEdit()) {
@@ -689,7 +802,9 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
                     </select>
                     <div class="flex justify-end gap-2">
                       <button type="button" class="text-xs font-bold text-pink-700 px-3 py-1.5" (click)="toggleClientEdit()">Cancelar</button>
-                      <button type="button" class="btn-coquette btn-pink px-4 py-1.5 text-xs font-black" (click)="saveQuickClientEdit()">Guardar 💖</button>
+                      <button type="button" class="btn-coquette btn-pink px-4 py-1.5 text-xs font-black" (click)="saveQuickClientEdit()">
+                        <app-icon name="check" [size]="14" /> Guardar
+                      </button>
                     </div>
                   </div>
                 }
@@ -697,16 +812,28 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
               <button type="button"
                       class="w-10 h-10 shrink-0 rounded-full bg-white text-pink-800 hover:bg-pink-100 border border-pink-200 flex items-center justify-center font-bold"
                       aria-label="Cerrar pedido"
-                      (click)="closeDrawer()">✕</button>
+                      (click)="closeDrawer()">
+                <app-icon name="x" [size]="18" />
+              </button>
             </div>
 
             <!-- Pestañas del Drawer -->
             <nav class="rb-drawer-tabs" aria-label="Secciones del pedido">
-              <button type="button" class="rb-drawer-tab" [class.is-active]="drawerTab() === 'items'" (click)="drawerTab.set('items')">🛍️ Artículos ({{ selectedOrder()!.itemsCount }})</button>
-              <button type="button" class="rb-drawer-tab" [class.is-active]="drawerTab() === 'payment'" (click)="drawerTab.set('payment')">💰 Pagos</button>
-              <button type="button" class="rb-drawer-tab" [class.is-active]="drawerTab() === 'delivery'" (click)="drawerTab.set('delivery')">🚚 Entrega y QR</button>
-              <button type="button" class="rb-drawer-tab" [class.is-active]="drawerTab() === 'summary'" (click)="drawerTab.set('summary')">📋 Estatus</button>
-              <button type="button" class="rb-drawer-tab" [class.is-active]="drawerTab() === 'merge'" (click)="openMergeTab()">🔀 Fusionar</button>
+              <button type="button" class="rb-drawer-tab" [class.is-active]="drawerTab() === 'items'" (click)="drawerTab.set('items')">
+                <app-icon name="shopping-bag" [size]="14" /> Artículos ({{ selectedOrder()!.itemsCount }})
+              </button>
+              <button type="button" class="rb-drawer-tab" [class.is-active]="drawerTab() === 'payment'" (click)="drawerTab.set('payment')">
+                <app-icon name="wallet" [size]="14" /> Pagos
+              </button>
+              <button type="button" class="rb-drawer-tab" [class.is-active]="drawerTab() === 'delivery'" (click)="drawerTab.set('delivery')">
+                <app-icon name="truck" [size]="14" /> Entrega y QR
+              </button>
+              <button type="button" class="rb-drawer-tab" [class.is-active]="drawerTab() === 'summary'" (click)="drawerTab.set('summary')">
+                <app-icon name="clipboard" [size]="14" /> Estatus
+              </button>
+              <button type="button" class="rb-drawer-tab" [class.is-active]="drawerTab() === 'merge'" (click)="openMergeTab()">
+                <app-icon name="shuffle" [size]="14" /> Fusionar
+              </button>
             </nav>
           </div>
 
@@ -716,7 +843,10 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
             <!-- TAB: ESTATUS / RESUMEN -->
             @if (drawerTab() === 'summary') {
               <div class="bg-white/90 rounded-2xl p-4 border border-pink-100 shadow-sm space-y-3">
-                <h4 class="text-xs font-black text-pink-700 uppercase tracking-widest">🎀 Estatus del Pedido</h4>
+                <h4 class="text-xs font-black text-pink-700 uppercase tracking-widest flex items-center gap-1.5">
+                  <app-icon name="tag" [size]="14" />
+                  Estatus del Pedido
+                </h4>
                 <div class="flex flex-wrap gap-2">
                   @for (st of ['Pending', 'Confirmed', 'Shipped', 'InRoute', 'Delivered', 'Postponed', 'Canceled']; track st) {
                     <button type="button"
@@ -749,7 +879,10 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
             @if (drawerTab() === 'items') {
               <div class="bg-white/90 rounded-2xl p-4 border border-pink-100 shadow-sm space-y-3">
                 <div class="flex items-center justify-between">
-                  <h4 class="text-xs font-black text-pink-700 uppercase tracking-widest">🛍️ Artículos ({{ selectedOrder()!.itemsCount }})</h4>
+                  <h4 class="text-xs font-black text-pink-700 uppercase tracking-widest flex items-center gap-1.5">
+                    <app-icon name="shopping-bag" [size]="14" />
+                    Artículos ({{ selectedOrder()!.itemsCount }})
+                  </h4>
                 </div>
 
                 <div class="space-y-2.5" [class.opacity-50]="isProcessingItem()">
@@ -761,10 +894,15 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
                                  (change)="updateItemQty(item.id, item.quantity, item.productName, item.unitPrice)"
                                  class="w-full bg-transparent border-b border-transparent focus:border-pink-400 font-black text-pink-900 text-sm outline-none py-0.5" />
                           @if (item.originalClientName) {
-                            <span class="block text-[11px] font-bold text-violet-700">👤 Pedido original de {{ item.originalClientName }}</span>
+                            <span class="inline-flex items-center gap-1 text-[11px] font-bold text-violet-700">
+                              <app-icon name="user" [size]="12" />
+                              Pedido original de {{ item.originalClientName }}
+                            </span>
                           }
                         </div>
-                        <button type="button" class="text-rose-500 hover:bg-rose-50 w-8 h-8 rounded-full flex items-center justify-center shrink-0" (click)="removeItem(item.id)" title="Eliminar artículo">🗑️</button>
+                        <button type="button" class="text-rose-500 hover:bg-rose-50 w-8 h-8 rounded-full flex items-center justify-center shrink-0" (click)="removeItem(item.id)" title="Eliminar artículo" aria-label="Eliminar artículo">
+                          <app-icon name="trash" [size]="15" />
+                        </button>
                       </div>
                       <div class="flex items-center justify-between gap-2">
                         <div class="inline-flex items-center rounded-xl border border-pink-200 bg-white overflow-hidden">
@@ -787,7 +925,10 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
 
                   <!-- Agregar nuevo artículo -->
                   <div class="bg-pink-50/60 rounded-2xl p-3.5 border-2 border-dashed border-pink-200 space-y-2">
-                    <p class="text-xs font-black text-pink-700">✨ Agregar artículo</p>
+                    <p class="text-xs font-black text-pink-700 flex items-center gap-1.5">
+                      <app-icon name="plus" [size]="13" />
+                      Agregar artículo
+                    </p>
                     <input type="text" class="input-coquette py-2 text-sm" placeholder="Nombre del artículo" [(ngModel)]="newItemName" />
                     <div class="grid grid-cols-[1fr_72px_68px] gap-2">
                       <input type="number" class="input-coquette py-2 text-sm" placeholder="Precio $" [(ngModel)]="newItemPrice" min="0" />
@@ -805,21 +946,31 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
             @if (drawerTab() === 'delivery') {
               <!-- Tipo de entrega -->
               <div class="bg-white/90 rounded-2xl p-4 border border-pink-100 shadow-sm space-y-3">
-                <h4 class="text-xs font-black text-pink-700 uppercase tracking-widest">🚗 Tipo de entrega</h4>
+                <h4 class="text-xs font-black text-pink-700 uppercase tracking-widest flex items-center gap-1.5">
+                  <app-icon name="truck" [size]="14" />
+                  Tipo de entrega
+                </h4>
                 <div class="grid grid-cols-2 gap-2">
-                  <button type="button" class="py-2.5 rounded-xl border text-xs font-black transition-all"
+                  <button type="button" class="inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl border text-xs font-black transition-all"
                           [class]="selectedOrder()!.orderType === 'Delivery' ? 'bg-pink-600 text-white border-pink-600' : 'bg-white text-pink-800 border-pink-200'"
-                          (click)="changeOrderType('Delivery')">🛵 A Domicilio</button>
-                  <button type="button" class="py-2.5 rounded-xl border text-xs font-black transition-all"
+                          (click)="changeOrderType('Delivery')">
+                    <app-icon name="truck" [size]="14" /> A Domicilio
+                  </button>
+                  <button type="button" class="inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl border text-xs font-black transition-all"
                           [class]="selectedOrder()!.orderType === 'PickUp' ? 'bg-purple-600 text-white border-purple-600' : 'bg-white text-pink-800 border-pink-200'"
-                          (click)="changeOrderType('PickUp')">🛍️ Pick Up</button>
+                          (click)="changeOrderType('PickUp')">
+                    <app-icon name="shopping-bag" [size]="14" /> Pick Up
+                  </button>
                 </div>
               </div>
 
               <!-- Horario acordado (Fecha + Hora exacta + Ventana flexible) -->
               <div class="bg-white/90 rounded-2xl p-4 border border-pink-100 shadow-sm space-y-3">
                 <div>
-                  <h4 class="text-xs font-black text-pink-700 uppercase tracking-widest">📅 Horario acordado</h4>
+                  <h4 class="text-xs font-black text-pink-700 uppercase tracking-widest flex items-center gap-1.5">
+                    <app-icon name="calendar" [size]="14" />
+                    Horario acordado
+                  </h4>
                   <p class="text-[11px] text-pink-600 mt-0.5">Se muestra en la ruta y en el enlace de la clienta.</p>
                 </div>
                 <div class="grid grid-cols-2 gap-2.5">
@@ -850,14 +1001,20 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
               <!-- Instrucciones, Dirección Alternativa y Envío -->
               <div class="bg-white/90 rounded-2xl p-4 border border-pink-100 shadow-sm space-y-3">
                 <div>
-                  <label class="label-coquette text-[11px]">📍 Instrucciones de entrega</label>
+                  <label class="label-coquette text-[11px] inline-flex items-center gap-1.5">
+                    <app-icon name="map-pin" [size]="13" />
+                    Instrucciones de entrega
+                  </label>
                   <textarea class="input-coquette text-xs py-2 w-full" rows="2"
                             [(ngModel)]="selectedOrder()!.deliveryInstructions"
                             placeholder="Señas del domicilio..."
                             (change)="updateOrderInstructions()"></textarea>
                 </div>
                 <div>
-                  <label class="label-coquette text-[11px]">🏠 Dirección alternativa</label>
+                  <label class="label-coquette text-[11px] inline-flex items-center gap-1.5">
+                    <app-icon name="home" [size]="13" />
+                    Dirección alternativa
+                  </label>
                   <input class="input-coquette text-xs py-2 w-full"
                          [(ngModel)]="selectedOrder()!.alternativeAddress"
                          placeholder="Ej. Oficina / casa de su mamá..."
@@ -865,7 +1022,10 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
                 </div>
                 <div class="flex items-center justify-between gap-3 pt-2 border-t border-pink-100">
                   <div>
-                    <p class="text-[11px] font-black text-pink-700 uppercase">🚚 Costo de envío</p>
+                    <p class="text-[11px] font-black text-pink-700 uppercase flex items-center gap-1">
+                      <app-icon name="truck" [size]="13" />
+                      Costo de envío
+                    </p>
                     <p class="text-xs font-bold text-pink-900">Actual: {{ selectedOrder()!.shippingCost | currency:'MXN':'symbol-narrow' }}</p>
                   </div>
                   <div class="flex items-center gap-2">
@@ -878,10 +1038,14 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
               <!-- Bolsas Anti-Pérdidas con QR -->
               <div class="bg-white/90 rounded-2xl p-4 border border-pink-100 shadow-sm space-y-3">
                 <div class="flex items-center justify-between gap-2">
-                  <h4 class="text-xs font-black text-pink-700 uppercase tracking-widest">🏷️ Bolsas y Etiquetas QR</h4>
+                  <h4 class="text-xs font-black text-pink-700 uppercase tracking-widest flex items-center gap-1.5">
+                    <app-icon name="qr-code" [size]="14" />
+                    Bolsas y Etiquetas QR
+                  </h4>
                   @if (packages().length > 1) {
-                    <button type="button" class="px-3 py-1.5 rounded-xl bg-purple-100 text-purple-800 text-xs font-black" (click)="openLabelEditor()">
-                      Imprimir Todas ({{ packages().length }}) 🖨️
+                    <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-100 text-purple-800 text-xs font-black" (click)="openLabelEditor()">
+                      <app-icon name="printer" [size]="14" />
+                      Imprimir Todas ({{ packages().length }})
                     </button>
                   }
                 </div>
@@ -903,20 +1067,25 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
                   <div class="space-y-2">
                     @for (pkg of packages(); track pkg.id) {
                       <div class="flex items-center justify-between p-2.5 bg-pink-50/40 rounded-xl border border-pink-100">
-                        <div class="flex items-center gap-2 min-w-0">
-                          <span class="text-lg">🛍️</span>
+                        <div class="flex items-center gap-2.5 min-w-0">
+                          <span class="icon-tile icon-tile-sm" aria-hidden="true">
+                            <app-icon name="shopping-bag" [size]="15" />
+                          </span>
                           <div class="min-w-0">
                             <p class="text-xs font-black text-pink-900">Bolsa {{ pkg.packageNumber }} <span class="font-semibold text-pink-600">({{ pkg.status }})</span></p>
                             <p class="text-[10px] font-mono text-pink-700 truncate">{{ pkg.qrCodeValue }}</p>
                           </div>
                         </div>
                         <div class="flex items-center gap-1.5 shrink-0">
-                          <button type="button" class="px-3 py-1.5 rounded-xl bg-pink-100 text-pink-800 text-xs font-black hover:bg-pink-200" (click)="openLabelEditor(pkg)">
-                            🖨️ Imprimir
+                          <button type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-pink-100 text-pink-800 text-xs font-black hover:bg-pink-200" (click)="openLabelEditor(pkg)">
+                            <app-icon name="printer" [size]="13" />
+                            Imprimir
                           </button>
                           @if (pkg.status === 'Packed') {
                             <button type="button" class="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center hover:bg-rose-100"
-                                    title="Borrar bolsa" (click)="deletePackage(pkg)">🗑️</button>
+                                    title="Borrar bolsa" aria-label="Borrar bolsa" (click)="deletePackage(pkg)">
+                              <app-icon name="trash" [size]="14" />
+                            </button>
                           }
                         </div>
                       </div>
@@ -939,7 +1108,10 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
             @if (drawerTab() === 'payment') {
               @if (getPendingReportsForOrder(selectedOrder()!.id).length > 0) {
                 <div class="bg-amber-50 rounded-2xl p-4 border-2 border-amber-300 space-y-2.5">
-                  <h4 class="text-xs font-black text-amber-900 uppercase">🔔 Avisos de pago por confirmar</h4>
+                  <h4 class="text-xs font-black text-amber-900 uppercase flex items-center gap-1.5">
+                    <app-icon name="bell" [size]="14" />
+                    Avisos de pago por confirmar
+                  </h4>
                   @for (rep of getPendingReportsForOrder(selectedOrder()!.id); track rep.id) {
                     <div class="bg-white rounded-xl p-3 border border-amber-200 space-y-2">
                       <div class="flex justify-between items-center">
@@ -947,11 +1119,17 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
                         <span class="text-sm font-black text-emerald-700">{{ rep.amount | currency:'MXN':'symbol-narrow' }}</span>
                       </div>
                       @if (rep.proofImageUrl) {
-                        <a [href]="rep.proofImageUrl" target="_blank" rel="noopener noreferrer" class="text-xs font-bold text-violet-700 underline">📸 Ver comprobante</a>
+                        <a [href]="rep.proofImageUrl" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs font-bold text-violet-700 underline">
+                          <app-icon name="camera" [size]="13" /> Ver comprobante
+                        </a>
                       }
                       <div class="grid grid-cols-2 gap-2">
-                        <button type="button" class="btn-coquette py-2 text-xs font-black bg-emerald-600 text-white" (click)="confirmPaymentReport(rep)">✅ Confirmar</button>
-                        <button type="button" class="btn-coquette py-2 text-xs font-black bg-rose-50 text-rose-700 border border-rose-200" (click)="rejectPaymentReport(rep)">❌ Rechazar</button>
+                        <button type="button" class="btn-coquette py-2 text-xs font-black bg-emerald-600 text-white" (click)="confirmPaymentReport(rep)">
+                          <app-icon name="check-circle" [size]="13" /> Confirmar
+                        </button>
+                        <button type="button" class="btn-coquette py-2 text-xs font-black bg-rose-50 text-rose-700 border border-rose-200" (click)="rejectPaymentReport(rep)">
+                          <app-icon name="x-circle" [size]="13" /> Rechazar
+                        </button>
                       </div>
                     </div>
                   }
@@ -960,7 +1138,10 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
 
               <div class="bg-white/90 rounded-2xl p-4 border border-pink-100 shadow-sm space-y-3">
                 <div class="flex items-center justify-between">
-                  <h4 class="text-xs font-black text-pink-700 uppercase tracking-widest">💰 Cobros Express</h4>
+                  <h4 class="text-xs font-black text-pink-700 uppercase tracking-widest flex items-center gap-1.5">
+                    <app-icon name="wallet" [size]="14" />
+                    Cobros Express
+                  </h4>
                   <div class="text-right bg-rose-50 px-3 py-1 rounded-xl border border-rose-200">
                     <p class="text-[9px] font-bold uppercase text-rose-600">Restante</p>
                     <p class="text-base font-black text-rose-700">{{ selectedOrder()!.balanceDue | currency:'MXN':'symbol-narrow' }}</p>
@@ -976,19 +1157,31 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
                 </div>
 
                 <div class="grid grid-cols-3 gap-2">
-                  <button type="button" class="py-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 text-emerald-800 font-black text-xs hover:bg-emerald-100" (click)="paymentMethod = 'Efectivo'; addPayment()">💵 Efectivo</button>
-                  <button type="button" class="py-2.5 rounded-2xl border border-blue-200 bg-blue-50 text-blue-800 font-black text-xs hover:bg-blue-100" (click)="paymentMethod = 'Transferencia'; addPayment()">🏦 Transf.</button>
-                  <button type="button" class="py-2.5 rounded-2xl border border-purple-200 bg-purple-50 text-purple-800 font-black text-xs hover:bg-purple-100" (click)="paymentMethod = 'Tarjeta'; addPayment()">💳 Tarjeta</button>
+                  <button type="button" class="inline-flex min-h-11 items-center justify-center gap-1.5 py-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 text-emerald-800 font-black text-xs hover:bg-emerald-100" (click)="paymentMethod = 'Efectivo'; addPayment()">
+                    <app-icon name="banknote" [size]="14" /> Efectivo
+                  </button>
+                  <button type="button" class="inline-flex min-h-11 items-center justify-center gap-1.5 py-2.5 rounded-2xl border border-blue-200 bg-blue-50 text-blue-800 font-black text-xs hover:bg-blue-100" (click)="paymentMethod = 'Transferencia'; addPayment()">
+                    <app-icon name="landmark" [size]="14" /> Transf.
+                  </button>
+                  <button type="button" class="inline-flex min-h-11 items-center justify-center gap-1.5 py-2.5 rounded-2xl border border-purple-200 bg-purple-50 text-purple-800 font-black text-xs hover:bg-purple-100" (click)="paymentMethod = 'Tarjeta'; addPayment()">
+                    <app-icon name="credit-card" [size]="14" /> Tarjeta
+                  </button>
                 </div>
 
                 @if (selectedOrder()!.payments.length) {
                   <div class="pt-3 border-t border-pink-100 space-y-2">
-                    <p class="text-[10px] font-black text-pink-700 uppercase tracking-widest">💕 Historial de Pagos</p>
+                    <p class="text-[10px] font-black text-pink-700 uppercase tracking-widest flex items-center gap-1.5">
+                      <app-icon name="receipt" [size]="12" />
+                      Historial de Pagos
+                    </p>
                     @for (p of selectedOrder()!.payments; track p.id) {
                       <div class="flex items-center justify-between gap-2 text-xs bg-pink-50/40 rounded-xl px-3 py-2 border border-pink-100">
                         <div class="min-w-0">
                           <p class="font-black text-pink-900">{{ p.method }}</p>
-                          <p class="text-[10px] text-pink-700">📅 {{ p.date | date:'dd MMM yyyy' }} · {{ p.registeredBy || 'Admin' }}</p>
+                          <p class="text-[10px] text-pink-700 flex items-center gap-1">
+                            <app-icon name="calendar" [size]="11" />
+                            {{ p.date | date:'dd MMM yyyy' }} · {{ p.registeredBy || 'Admin' }}
+                          </p>
                           @if (p.notes) {
                             <p class="text-[10px] text-pink-600 truncate">{{ p.notes }}</p>
                           }
@@ -999,8 +1192,9 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
                                   class="w-8 h-8 rounded-full border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 flex items-center justify-center disabled:opacity-40"
                                   [disabled]="removingPaymentId() !== null"
                                   title="Quitar este pago"
+                                  aria-label="Quitar este pago"
                                   (click)="removePayment(p)">
-                            {{ removingPaymentId() === p.id ? '⏳' : '🗑️' }}
+                            <app-icon [name]="removingPaymentId() === p.id ? 'hourglass' : 'trash'" [size]="14" />
                           </button>
                         </div>
                       </div>
@@ -1012,7 +1206,10 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
               <!-- Canje de Puntos -->
               <div class="bg-white/90 rounded-2xl p-4 border border-violet-100 shadow-sm space-y-3">
                 <div class="flex items-center justify-between">
-                  <h4 class="text-xs font-black text-violet-700 uppercase tracking-widest">💎 Canjear Puntos</h4>
+                  <h4 class="text-xs font-black text-violet-700 uppercase tracking-widest flex items-center gap-1.5">
+                    <app-icon name="gem" [size]="14" />
+                    Canjear Puntos
+                  </h4>
                   <span class="px-3 py-1 rounded-xl bg-violet-50 border border-violet-200 text-xs font-black text-violet-800">{{ selectedOrder()!.clientPoints ?? 0 }} pts</span>
                 </div>
                 @if (rewards().length === 0) {
@@ -1025,7 +1222,9 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
                                 class="w-full flex items-center gap-3 p-3 rounded-2xl border border-violet-200 bg-white hover:bg-violet-50 text-left disabled:opacity-50"
                                 [disabled]="redeeming()"
                                 (click)="redeemReward(r)">
-                          <span class="text-2xl">{{ r.icon || '🎁' }}</span>
+                          <span class="icon-tile icon-tile-sm icon-tile-violet" aria-hidden="true">
+                            <app-icon name="gift" [size]="17" />
+                          </span>
                           <div class="flex-1 min-w-0">
                             <p class="font-black text-violet-900 text-sm">{{ r.name }}</p>
                             <p class="text-xs text-violet-700 truncate">{{ r.description }}</p>
@@ -1046,7 +1245,10 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
             @if (drawerTab() === 'merge') {
               <section class="bg-white/95 rounded-2xl p-4 border-2 border-violet-200 shadow-sm space-y-3.5">
                 <div>
-                  <p class="text-[10px] font-black uppercase tracking-widest text-violet-700">🔀 Fusión de pedidos</p>
+                  <p class="text-[10px] font-black uppercase tracking-widest text-violet-700 flex items-center gap-1.5">
+                    <app-icon name="shuffle" [size]="12" />
+                    Fusión de pedidos
+                  </p>
                   <h4 class="text-base font-black text-pink-900">Unir otro pedido dentro del #{{ selectedOrder()!.orderNumber || selectedOrder()!.id }}</h4>
                   <p class="text-xs text-pink-700 mt-1 leading-relaxed">
                     Funciona tanto si son <strong>2 pedidos de la misma clienta</strong> como si son de <strong>2 clientas distintas</strong> (por ejemplo, cuando una clienta cambió su nombre en Facebook y quedó registrada dos veces).
@@ -1096,9 +1298,10 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
                             <span>{{ candidate.itemsCount }} arts · {{ getStatusLabel(candidate.status) }}</span>
                             <span class="font-bold">Debe {{ candidate.balanceDue | currency:'MXN':'symbol-narrow' }}</span>
                           </div>
-                          <span class="mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-black"
+                          <span class="mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-black"
                                 [class]="candidate.clientId === selectedOrder()!.clientId ? 'bg-emerald-100 text-emerald-800' : 'bg-violet-100 text-violet-800'">
-                            {{ candidate.clientId === selectedOrder()!.clientId ? '✓ Misma clienta' : '👥 Ficha de clienta distinta' }}
+                            <app-icon [name]="candidate.clientId === selectedOrder()!.clientId ? 'check' : 'users'" [size]="11" />
+                            {{ candidate.clientId === selectedOrder()!.clientId ? 'Misma clienta' : 'Ficha de clienta distinta' }}
                           </span>
                         </button>
                       }
@@ -1106,13 +1309,17 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
 
                     @if (mergeCandidatePageCount() > 1) {
                       <div class="flex items-center justify-between text-xs text-pink-800">
-                        <button type="button" class="px-3 py-1.5 rounded-xl border border-pink-200 font-bold disabled:opacity-40"
+                        <button type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-pink-200 font-bold disabled:opacity-40"
                                 [disabled]="mergeCandidatePage() <= 1"
-                                (click)="searchMergeCandidates(mergeCandidatePage() - 1)">← Anterior</button>
+                                (click)="searchMergeCandidates(mergeCandidatePage() - 1)">
+                          <app-icon name="arrow-left" [size]="13" /> Anterior
+                        </button>
                         <span>Página {{ mergeCandidatePage() }} de {{ mergeCandidatePageCount() }}</span>
-                        <button type="button" class="px-3 py-1.5 rounded-xl border border-pink-200 font-bold disabled:opacity-40"
+                        <button type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-pink-200 font-bold disabled:opacity-40"
                                 [disabled]="mergeCandidatePage() >= mergeCandidatePageCount()"
-                                (click)="searchMergeCandidates(mergeCandidatePage() + 1)">Siguiente →</button>
+                                (click)="searchMergeCandidates(mergeCandidatePage() + 1)">
+                          Siguiente <app-icon name="arrow-right" [size]="13" />
+                        </button>
                       </div>
                     }
                   }
@@ -1137,7 +1344,10 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
                                  [class.border-pink-100]="!mergeClientsTogether()">
                             <input type="radio" name="mergeClientMode" class="mt-0.5" [checked]="mergeClientsTogether()" (change)="mergeClientsTogether.set(true)" />
                             <span class="text-xs leading-snug text-pink-950">
-                              <strong class="block text-violet-900">👤 Son la misma persona (cambió nombre en Facebook)</strong>
+                              <strong class="flex items-center gap-1.5 text-violet-900">
+                                <app-icon name="user" [size]="13" />
+                                Son la misma persona (cambió nombre en Facebook)
+                              </strong>
                               Además de unir los pedidos, fusiona ambas fichas en <strong>una sola clienta</strong>, suma sus puntos, reasigna sus otros pedidos y guarda el otro nombre como <strong>alias</strong> para reconocerla siempre.
                             </span>
                           </label>
@@ -1157,7 +1367,10 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
                                  [class.border-pink-100]="mergeClientsTogether()">
                             <input type="radio" name="mergeClientMode" class="mt-0.5" [checked]="!mergeClientsTogether()" (change)="mergeClientsTogether.set(false); useSourceClientName.set(false)" />
                             <span class="text-xs leading-snug text-pink-950">
-                              <strong class="block text-pink-900">👯 Son 2 clientas distintas (solo juntar en un mismo pedido)</strong>
+                              <strong class="flex items-center gap-1.5 text-pink-900">
+                                <app-icon name="users" [size]="13" />
+                                Son 2 clientas distintas (solo juntar en un mismo pedido)
+                              </strong>
                               Mantiene las 2 fichas separadas y etiqueta los artículos movidos con el nombre de {{ source.clientName }}.
                             </span>
                           </label>
@@ -1168,13 +1381,15 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
                               class="btn-coquette btn-pink w-full py-3 text-sm font-black"
                               [disabled]="mergingOrders()"
                               (click)="mergeSelectedOrders()">
-                        {{ mergingOrders() ? 'Fusionando…' : (source.clientId !== selectedOrder()!.clientId && mergeClientsTogether() ? '🔀 Fusionar pedidos y unificar clienta' : '🔀 Fusionar al pedido #' + (selectedOrder()!.orderNumber || selectedOrder()!.id)) }}
+                        <app-icon name="shuffle" [size]="15" />
+                        {{ mergingOrders() ? 'Fusionando…' : (source.clientId !== selectedOrder()!.clientId && mergeClientsTogether() ? 'Fusionar pedidos y unificar clienta' : 'Fusionar al pedido #' + (selectedOrder()!.orderNumber || selectedOrder()!.id)) }}
                       </button>
                     </div>
                   }
 
-                  <p class="text-[11px] text-pink-700 bg-pink-50/70 rounded-xl px-3 py-2">
-                    💡 ¿Solo quieres mandar varios pedidos juntos en una parada manteniendo sus cuentas y saldos por separado? Usa <a routerLink="/admin/order-consolidations" class="font-black text-pink-800 underline" (click)="closeDrawer()">Agrupar en bolsas</a>.
+                  <p class="text-[11px] text-pink-700 bg-pink-50/70 rounded-xl px-3 py-2 flex items-start gap-2">
+                    <app-icon name="lightbulb" [size]="15" class="mt-0.5 shrink-0 text-pink-600" />
+                    <span>¿Solo quieres mandar varios pedidos juntos en una parada manteniendo sus cuentas y saldos por separado? Usa <a routerLink="/admin/order-consolidations" class="font-black text-pink-800 underline" (click)="closeDrawer()">Agrupar en bolsas</a>.</span>
                   </p>
                 }
               </section>
@@ -1190,14 +1405,24 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
               <span class="text-xl font-black text-pink-900">{{ selectedOrder()!.total | currency:'MXN':'symbol-narrow' }}</span>
             </div>
             <div class="flex gap-1.5">
-              <button type="button" class="w-11 h-11 rounded-2xl bg-purple-50 text-purple-700 border border-purple-200 flex items-center justify-center" title="Copiar enlace" aria-label="Copiar enlace" (click)="copyLink()">🔗</button>
-              <button type="button" class="w-11 h-11 rounded-2xl bg-pink-50 text-pink-700 border border-pink-200 flex items-center justify-center" title="Enviar enlace por WhatsApp o Messenger" aria-label="Enviar enlace" (click)="shareOrderLink()">💌</button>
-              <button type="button" class="w-11 h-11 rounded-2xl bg-blue-50 text-blue-700 border border-blue-200 flex items-center justify-center" title="Avisar en camino" aria-label="Avisar en camino" (click)="sendWaOnRoute()">🚗</button>
-              <button type="button" class="w-11 h-11 rounded-2xl bg-rose-50 text-rose-700 border border-rose-200 flex items-center justify-center disabled:opacity-40"
+              <button type="button" class="w-11 h-11 rounded-2xl bg-purple-50 text-purple-700 border border-purple-200 flex items-center justify-center hover:bg-purple-100" title="Copiar enlace" aria-label="Copiar enlace" (click)="copyLink()">
+                <app-icon name="link" [size]="18" />
+              </button>
+              <button type="button" class="w-11 h-11 rounded-2xl bg-pink-50 text-pink-700 border border-pink-200 flex items-center justify-center hover:bg-pink-100" title="Enviar enlace por WhatsApp o Messenger" aria-label="Enviar enlace" (click)="shareOrderLink()">
+                <app-icon name="mail" [size]="18" />
+              </button>
+              <button type="button" class="w-11 h-11 rounded-2xl bg-blue-50 text-blue-700 border border-blue-200 flex items-center justify-center hover:bg-blue-100" title="Avisar en camino" aria-label="Avisar en camino" (click)="sendWaOnRoute()">
+                <app-icon name="truck" [size]="18" />
+              </button>
+              <button type="button" class="w-11 h-11 rounded-2xl bg-rose-50 text-rose-700 border border-rose-200 flex items-center justify-center hover:bg-rose-100 disabled:opacity-40"
                       title="Solicitar pago" aria-label="Solicitar pago"
                       [disabled]="selectedOrder()!.balanceDue <= 0"
-                      (click)="sendPaymentReminder()">💸</button>
-              <button type="button" class="w-11 h-11 rounded-2xl bg-amber-50 text-amber-700 border border-amber-200 flex items-center justify-center" title="Regalo cumpleaños" aria-label="Regalo cumpleaños" (click)="applyBirthdayGift()">🎁</button>
+                      (click)="sendPaymentReminder()">
+                <app-icon name="banknote" [size]="18" />
+              </button>
+              <button type="button" class="w-11 h-11 rounded-2xl bg-amber-50 text-amber-700 border border-amber-200 flex items-center justify-center hover:bg-amber-100" title="Regalo cumpleaños" aria-label="Regalo cumpleaños" (click)="applyBirthdayGift()">
+                <app-icon name="gift" [size]="18" />
+              </button>
             </div>
           </div>
         </aside>
@@ -1232,15 +1457,22 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
         <div class="fixed inset-0 z-[150] bg-pink-950/60 flex items-center justify-center p-3">
           <div class="bg-white rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl flex flex-col max-h-[92dvh]">
             <div class="p-4 bg-pink-50 border-b border-pink-100 flex items-center justify-between">
-              <h3 class="text-lg font-black text-pink-900">🖨️ Vista Previa</h3>
-              <button type="button" class="w-9 h-9 rounded-full bg-white text-pink-800 border border-pink-200" (click)="closePrintPreview()">✕</button>
+              <h3 class="text-lg font-black text-pink-900 flex items-center gap-2">
+                <app-icon name="printer" [size]="18" class="text-pink-600" />
+                Vista Previa
+              </h3>
+              <button type="button" class="w-9 h-9 rounded-full bg-white text-pink-800 border border-pink-200 flex items-center justify-center" aria-label="Cerrar vista previa" (click)="closePrintPreview()">
+                <app-icon name="x" [size]="16" />
+              </button>
             </div>
             <div class="flex-1 overflow-auto p-4 bg-pink-50/30 flex justify-center">
               <div class="bg-white shadow-xl border border-dashed border-pink-200 p-1" [innerHTML]="safePrintHtml()" style="width: 100mm; min-height: 148mm;"></div>
             </div>
             <div class="p-4 bg-white border-t border-pink-100 flex gap-3">
               <button type="button" class="flex-1 btn-coquette btn-outline-pink py-3 font-black text-sm" (click)="closePrintPreview()">Regresar</button>
-              <button type="button" class="flex-1 btn-coquette btn-pink py-3 font-black text-sm" (click)="executePrint()">🖨️ Imprimir</button>
+              <button type="button" class="flex-1 btn-coquette btn-pink py-3 font-black text-sm" (click)="executePrint()">
+                <app-icon name="printer" [size]="16" /> Imprimir
+              </button>
             </div>
           </div>
         </div>
@@ -1574,7 +1806,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
       next: res => {
         this.dailyExchangeRate.set(res.exchangeRate);
         this.showExchangeRateModal.set(false);
-        this.toast.success(`Tipo de cambio actualizado a $${res.exchangeRate} MXN 💵`);
+        this.toast.success(`Tipo de cambio actualizado a $${res.exchangeRate} MXN.`);
       },
       error: err => this.toast.error(err?.error?.message || 'No se pudo actualizar el tipo de cambio')
     });
@@ -1666,7 +1898,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
         this.savingReminder.set(false);
         this.reminders.update(m => ({ ...m, [order.id]: saved }));
         this.reminderEditFor.set(null);
-        this.toast.success(built.soundsNow ? 'Campanita guardada · sonará en un momento 🔔' : 'Campanita guardada 🔔');
+        this.toast.success(built.soundsNow ? 'Campanita guardada · sonará en un momento.' : 'Campanita guardada.');
         this.ensureAdminPush();
       },
       error: err => {
@@ -1722,7 +1954,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
           this.selectedOrder.set(updated);
           this.loadPackages(updated.id);
         }
-        this.toast.success(`🛍️ ${bagLabel(updated.packageCount ?? count)} con QR listas`);
+        this.toast.success(`${bagLabel(updated.packageCount ?? count)} con QR listas.`);
       },
       error: err => {
         this.savingQuickBags.set(false);
@@ -1763,7 +1995,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
     this.api.confirmPaymentReport(rep.id).subscribe({
       next: () => {
         this.reviewingReportId.set(null);
-        this.toast.success('Pago confirmado y aplicado al pedido 💖');
+        this.toast.success('Pago confirmado y aplicado al pedido.');
         this.loadPendingPaymentReports();
         this.loadOrders();
         this.loadStats();
@@ -1812,8 +2044,8 @@ export class OrdersComponent implements OnInit, OnDestroy {
     const link = this.getOrderPublicLink(order);
     const paid = order.amountPaid.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' });
     const msg = order.balanceDue <= 0
-      ? `Hola ${order.clientName} 💖\nConfirmamos que ya recibimos tu pago de ${paid} y tu pedido #${order.orderNumber || order.id} quedó liquidado ✅\n\nSigue tu pedido aquí:\n${link}`
-      : `Hola ${order.clientName} 💖\nConfirmamos tu abono acumulado de ${paid} en el pedido #${order.orderNumber || order.id}. Saldo pendiente: ${order.balanceDue.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' })}.\n\nConsulta tu nota aquí:\n${link}`;
+      ? `Hola ${order.clientName}\nConfirmamos que ya recibimos tu pago de ${paid} y tu pedido #${order.orderNumber || order.id} quedó liquidado.\n\nSigue tu pedido aquí:\n${link}`
+      : `Hola ${order.clientName}\nConfirmamos tu abono acumulado de ${paid} en el pedido #${order.orderNumber || order.id}. Saldo pendiente: ${order.balanceDue.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' })}.\n\nConsulta tu nota aquí:\n${link}`;
 
     this.shareRequest.set({
       title: 'Confirmación de pago',
@@ -1936,8 +2168,8 @@ export class OrdersComponent implements OnInit, OnDestroy {
         this.drawerTab.set('items');
         this.toast.success(
           willMergeClients
-            ? `Pedidos fusionados y clienta unificada como «${mergedOrder.clientName}» ✨`
-            : `Pedido #${source.orderNumber || source.id} fusionado en #${mergedOrder.orderNumber || mergedOrder.id} ✨`
+            ? `Pedidos fusionados y clienta unificada como «${mergedOrder.clientName}».`
+            : `Pedido #${source.orderNumber || source.id} fusionado en #${mergedOrder.orderNumber || mergedOrder.id}.`
         );
         this.loadOrders();
         this.loadStats();
@@ -2026,7 +2258,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
     }).subscribe({
       next: () => {
         this.savingDeliverySchedule.set(false);
-        this.toast.success('Horario de entrega guardado 📅');
+        this.toast.success('Horario de entrega guardado.');
         this.reloadSelectedOrder();
         this.loadOrders();
       },
@@ -2079,7 +2311,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
     this.api.redeemLoyaltyReward(o.clientId, o.id, reward.id).subscribe({
       next: () => {
         this.redeeming.set(false);
-        this.toast.success(`Canjeado: ${reward.name} 💎✨`);
+        this.toast.success(`Canjeado: ${reward.name}`);
         this.reloadSelectedOrder();
         this.loadOrders();
       },
@@ -2126,7 +2358,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
         this.loadStats();
         this.loadUnpaidDelivered();
         if (this.selectedOrder()?.id === id) this.reloadSelectedOrder();
-        this.toast.success(`Estado actualizado a ${this.getStatusLabel(status)} ✨`);
+        this.toast.success(`Estado actualizado a ${this.getStatusLabel(status)}.`);
       },
       error: () => this.toast.error('Error al actualizar estado')
     });
@@ -2136,7 +2368,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
     if (!confirm('¿Estás segura de eliminar este pedido?')) return;
     this.api.deleteOrder(id).subscribe({
       next: () => {
-        this.toast.success('Pedido eliminado 🗑️');
+        this.toast.success('Pedido eliminado.');
         this.loadOrders();
         this.loadStats();
       },
@@ -2155,7 +2387,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
     if (!order || order.orderType === type) return;
     this.api.updateOrderStatus(order.id, { orderType: type }).subscribe({
       next: () => {
-        this.toast.success('Tipo de entrega actualizado 🚚');
+        this.toast.success('Tipo de entrega actualizado.');
         this.reloadSelectedOrder();
         this.loadOrders();
       },
@@ -2176,7 +2408,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
       deliveryTime: order.deliveryTime ?? undefined
     }).subscribe({
       next: () => {
-        this.toast.success('Costo de envío actualizado 🚚');
+        this.toast.success('Costo de envío actualizado.');
         this.reloadSelectedOrder();
         this.loadOrders();
       },
@@ -2226,7 +2458,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
       clientFacebookProfileUrl: this.editClientData.facebookProfileUrl.trim()
     }).subscribe({
       next: () => {
-        this.toast.success('Datos de clienta actualizados 👤💖');
+        this.toast.success('Datos de clienta actualizados.');
         this.showClientEdit.set(false);
         this.reloadSelectedOrder();
         this.loadOrders();
@@ -2245,7 +2477,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
       deliveryTime: order.deliveryTime ?? undefined
     }).subscribe({
       next: () => {
-        this.toast.success('Datos de entrega guardados 📍');
+        this.toast.success('Datos de entrega guardados.');
         this.loadOrders();
       },
       error: () => this.toast.error('No se pudieron guardar los cambios')
@@ -2263,7 +2495,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
       unitPrice: this.newItemPrice
     }).subscribe({
       next: () => {
-        this.toast.success('Artículo agregado 🛍️');
+        this.toast.success('Artículo agregado.');
         this.resetNewItemForm();
         this.reloadSelectedOrder();
         this.loadOrders();
@@ -2301,7 +2533,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
     this.isProcessingItem.set(true);
     this.api.removeOrderItem(order.id, itemId).subscribe({
       next: () => {
-        this.toast.success('Artículo eliminado 🗑️');
+        this.toast.success('Artículo eliminado.');
         this.reloadSelectedOrder();
         this.loadOrders();
         this.isProcessingItem.set(false);
@@ -2322,7 +2554,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
       next: updatedOrder => {
         this.selectedOrder.set(updatedOrder);
         this.orders.update(list => list.map(o => o.id === updatedOrder.id ? updatedOrder : o));
-        this.toast.success('¡Descuento de Cumpleaños aplicado! 🎂💖');
+        this.toast.success('¡Descuento de Cumpleaños aplicado!');
         setTimeout(() => this.couponService.downloadCoupon('cupon-cumple', order.clientName), 300);
       },
       error: () => this.toast.error('Error al aplicar el descuento')
@@ -2360,7 +2592,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
       paymentDate: paymentDateIso
     }).subscribe({
       next: () => {
-        this.toast.success('Pago registrado 💰');
+        this.toast.success('Pago registrado.');
         this.paymentAmount = 0;
         this.paymentDate = this.getTodayLocal();
         this.reloadSelectedOrder();
@@ -2399,7 +2631,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
     const o = this.selectedOrder();
     if (!o) return;
     const link = this.getOrderPublicLink(o);
-    navigator.clipboard.writeText(link).then(() => this.toast.success('Enlace copiado 🔗'));
+    navigator.clipboard.writeText(link).then(() => this.toast.success('Enlace copiado.'));
   }
 
   sendWaOnRoute(): void {
@@ -2409,7 +2641,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
       title: 'Aviso de pedido en camino',
       recipientName: o.clientName,
       phone: o.clientPhone,
-      message: `¡Hola ${o.clientName}! 🚗 Tu pedido #${o.orderNumber || o.id} ya va en camino hacia tu domicilio. Síguelo en vivo aquí:\n${this.getOrderPublicLink(o)} 💖`
+      message: `¡Hola ${o.clientName}! Tu pedido #${o.orderNumber || o.id} ya va en camino hacia tu domicilio. Síguelo en vivo aquí:\n${this.getOrderPublicLink(o)}`
     });
   }
 
@@ -2455,7 +2687,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
     if (!file) return;
     this.api.uploadExcel(file).subscribe({
       next: res => {
-        this.toast.success(`Excel procesado: ${res.ordersCreated} pedidos creados 📊`);
+        this.toast.success(`Excel procesado: ${res.ordersCreated} pedidos creados.`);
         this.loadOrders();
         this.loadStats();
       },
@@ -2488,7 +2720,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
         this.loadPackages(order.id);
         this.reloadSelectedOrder();
         this.loadOrders();
-        this.toast.success('Bolsas QR generadas 🏷️');
+        this.toast.success('Bolsas QR generadas.');
         this.packagesToGenerate = 1;
       },
       error: err => {
@@ -2552,7 +2784,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
       try {
         await this.labelPrinter.printHtml(request.html);
         this.markLabelPrintJob('SentToSystem', undefined, 'BluetoothDirect');
-        this.toast.success('Etiqueta enviada a la impresora 🖨️');
+        this.toast.success('Etiqueta enviada a la impresora.');
       } catch (error) {
         const message = error instanceof Error ? error.message : 'No se pudo conectar con la impresora.';
         this.markLabelPrintJob('Failed', message, 'BluetoothDirect');
@@ -2579,7 +2811,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
     if (Capacitor.isNativePlatform()) {
       Printer.printHtml({ html }).then(() => {
         this.markLabelPrintJob('SentToSystem');
-        this.toast.success('Impresión enviada 🖨️');
+        this.toast.success('Impresión enviada.');
       }).catch(() => {
         this.markLabelPrintJob('Failed', 'Error al conectar con la impresora');
         this.toast.error('Error al conectar con la impresora');

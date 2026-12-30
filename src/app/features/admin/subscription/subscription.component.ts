@@ -1,4 +1,4 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, inject, OnInit, signal } from '@angular/core';
 import { DatePipe, DecimalPipe, NgClass } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { BusinessBootstrapService } from '../../../core/services/business-bootstrap.service';
@@ -10,6 +10,8 @@ import {
     SubscriptionPlanPriceDto,
     SubscriptionPricingDto,
 } from '../../../core/models';
+import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
+import { AppIconName } from '../../../shared/components/app-icon/app-icon.registry';
 
 type PeriodicityKey = 'monthly' | 'quarterly' | 'annual';
 
@@ -21,7 +23,7 @@ interface PeriodicityOption {
 }
 
 interface PlanTheme {
-    icon: string;
+    icon: AppIconName;
     accent: string;
     soft: string;
     tagline: string;
@@ -49,19 +51,19 @@ const PERIODICITIES: PeriodicityOption[] = [
 
 const PLAN_THEMES: Record<string, PlanTheme> = {
     'Básico': {
-        icon: '🌱',
+        icon: 'sprout',
         accent: '#7c3aed',
-        soft: '#f3f0ff',
+        soft: '#f5f3ff',
         tagline: 'Para empezar a vender y entregar.',
     },
     'Pro': {
-        icon: '💖',
+        icon: 'heart',
         accent: '#db2777',
         soft: '#fdf2f8',
         tagline: 'El favorito. Todo lo que necesita tu tienda.',
     },
     'Elite': {
-        icon: '👑',
+        icon: 'crown',
         accent: '#b45309',
         soft: '#fffbeb',
         tagline: 'Más herramientas para rutas y soporte prioritario.',
@@ -70,21 +72,24 @@ const PLAN_THEMES: Record<string, PlanTheme> = {
 
 @Component({
     selector: 'app-subscription',
-    imports: [DatePipe, DecimalPipe, NgClass, RouterLink],
+    imports: [DatePipe, DecimalPipe, NgClass, RouterLink, AppIconComponent],
     template: `
         <div class="sub-page space-y-8 pb-12">
             <!-- ── HÉROE ── -->
             <header class="sub-hero">
                 <div class="sub-hero-inner">
-                    <div>
-                        <p class="sub-eyebrow">Mi negocio</p>
-                        <h1 class="sub-title">
-                            Tu plan y suscripción <span class="font-accent text-pink-500">💖</span>
-                        </h1>
-                        <p class="sub-sub">
-                            Esto es lo que incluye cada nivel. El precio lo fija la plataforma —
-                            nunca lo escribimos a mano.
-                        </p>
+                    <div class="page-title-group">
+                        <div class="icon-tile icon-tile-lg" aria-hidden="true">
+                            <app-icon name="crown" [size]="26" />
+                        </div>
+                        <div>
+                            <p class="sub-eyebrow">Mi negocio</p>
+                            <h1 class="sub-title">Tu plan y suscripción</h1>
+                            <p class="sub-sub">
+                                Esto es lo que incluye cada nivel. El precio lo fija la plataforma —
+                                nunca lo escribimos a mano.
+                            </p>
+                        </div>
                     </div>
                     <div class="sub-plan-chip">
                         <span class="sub-plan-chip-dot"></span>
@@ -105,7 +110,9 @@ const PLAN_THEMES: Record<string, PlanTheme> = {
                     </div>
                 } @else if (bootstrap.error(); as err) {
                     <div class="sub-status-error">
-                        <span class="sub-status-error-icon">😿</span>
+                        <span class="icon-tile icon-tile-sm icon-tile-rose" aria-hidden="true">
+                            <app-icon name="alert-circle" [size]="18" />
+                        </span>
                         <div>
                             <p class="font-bold text-pink-900">No pudimos cargar el estado</p>
                             <p class="text-sm opacity-80">{{ err }}</p>
@@ -115,7 +122,9 @@ const PLAN_THEMES: Record<string, PlanTheme> = {
                 } @else {
                     <div class="sub-status-grid">
                         <div class="sub-tile">
-                            <span class="sub-tile-icon">💎</span>
+                            <span class="icon-tile icon-tile-sm" aria-hidden="true">
+                                <app-icon name="gem" [size]="19" />
+                            </span>
                             <div>
                                 <p class="sub-tile-label">Plan efectivo</p>
                                 <p class="sub-tile-value" [style.color]="planColor()">{{ bootstrap.effectivePlan() }}</p>
@@ -124,7 +133,9 @@ const PLAN_THEMES: Record<string, PlanTheme> = {
                         </div>
 
                         <div class="sub-tile">
-                            <span class="sub-tile-icon">🛡️</span>
+                            <span class="icon-tile icon-tile-sm icon-tile-emerald" aria-hidden="true">
+                                <app-icon name="shield-check" [size]="19" />
+                            </span>
                             <div>
                                 <p class="sub-tile-label">Estado</p>
                                 <span class="status-pill" [ngClass]="statusPillClass()">{{ statusLabel() }}</span>
@@ -133,7 +144,9 @@ const PLAN_THEMES: Record<string, PlanTheme> = {
                         </div>
 
                         <div class="sub-tile">
-                            <span class="sub-tile-icon">📅</span>
+                            <span class="icon-tile icon-tile-sm icon-tile-violet" aria-hidden="true">
+                                <app-icon name="calendar" [size]="19" />
+                            </span>
                             <div>
                                 <p class="sub-tile-label">Próximo evento</p>
                                 @if (nextEventLabel(); as lbl) {
@@ -147,7 +160,9 @@ const PLAN_THEMES: Record<string, PlanTheme> = {
                         </div>
 
                         <div class="sub-tile">
-                            <span class="sub-tile-icon">⏳</span>
+                            <span class="icon-tile icon-tile-sm icon-tile-amber" aria-hidden="true">
+                                <app-icon name="hourglass" [size]="19" />
+                            </span>
                             <div>
                                 <p class="sub-tile-label">Cambio programado</p>
                                 @if (bootstrap.pendingPlanTier(); as pending) {
@@ -167,7 +182,9 @@ const PLAN_THEMES: Record<string, PlanTheme> = {
 
                     @if (bootstrap.isLocked()) {
                         <div class="sub-alert sub-alert-locked">
-                            <div class="sub-alert-icon">🔒</div>
+                            <div class="icon-tile icon-tile-sm icon-tile-rose" aria-hidden="true">
+                                <app-icon name="lock" [size]="18" />
+                            </div>
                             <div class="sub-alert-body">
                                 <p class="sub-alert-title">Tu cuenta está bloqueada.</p>
                                 <p class="sub-alert-sub">Elige un plan y completa el pago para volver a entrar al panel.</p>
@@ -176,12 +193,14 @@ const PLAN_THEMES: Record<string, PlanTheme> = {
                                 [routerLink]="['/admin/subscription/checkout']"
                                 [queryParams]="{ plan: recommendedPlan, periodicity: 'monthly' }"
                                 class="sub-alert-cta">
-                                Ir a pagar 💳
+                                <app-icon name="credit-card" [size]="15" /> Ir a pagar
                             </a>
                         </div>
                     } @else if (bootstrap.subscriptionStatus() === 'Trialing' && bootstrap.daysLeft() > 0) {
                         <div class="sub-alert sub-alert-trial">
-                            <div class="sub-alert-icon">✨</div>
+                            <div class="icon-tile icon-tile-sm" aria-hidden="true">
+                                <app-icon name="sparkles" [size]="18" />
+                            </div>
                             <div class="sub-alert-body">
                                 <p class="sub-alert-title">
                                     Estás en prueba — te quedan {{ bootstrap.daysLeft() }}
@@ -194,7 +213,9 @@ const PLAN_THEMES: Record<string, PlanTheme> = {
                         </div>
                     } @else if (bootstrap.subscriptionStatus() === 'PastDue') {
                         <div class="sub-alert sub-alert-pastdue">
-                            <div class="sub-alert-icon">⚠️</div>
+                            <div class="icon-tile icon-tile-sm icon-tile-amber" aria-hidden="true">
+                                <app-icon name="alert-triangle" [size]="18" />
+                            </div>
                             <div class="sub-alert-body">
                                 <p class="sub-alert-title">
                                     Pago atrasado. Tienes {{ bootstrap.pastDueGraceDays() }} días de gracia
@@ -250,12 +271,16 @@ const PLAN_THEMES: Record<string, PlanTheme> = {
                                     <span class="plan-flag">Más popular</span>
                                 }
                                 @if (isCurrentPlan(plan.planTier) && !bootstrap.isLocked()) {
-                                    <span class="plan-current-badge">✦ Tu plan</span>
+                                    <span class="plan-current-badge">
+                                        <app-icon name="sparkles" [size]="11" /> Tu plan
+                                    </span>
                                 }
 
                                 <header class="plan-head">
                                     <div class="plan-head-row">
-                                        <span class="plan-icon">{{ theme(plan.planTier).icon }}</span>
+                                        <span class="plan-icon" aria-hidden="true">
+                                            <app-icon [name]="theme(plan.planTier).icon" [size]="24" />
+                                        </span>
                                         <div>
                                             <h3 class="plan-name">{{ plan.planTier }}</h3>
                                             <p class="plan-tag">{{ planTagline(plan.planTier) }}</p>
@@ -281,9 +306,13 @@ const PLAN_THEMES: Record<string, PlanTheme> = {
                                     @for (f of featuresFor(plan.planTier); track f.key) {
                                         <li [class.feature-off]="!f.enabled">
                                             <span class="feature-mark" [class.feature-off-mark]="!f.enabled">
-                                                {{ f.enabled ? '✓' : '·' }}
+                                                @if (f.enabled) {
+                                                    <app-icon name="check" [size]="11" [strokeWidth]="2.8" />
+                                                } @else {
+                                                    <app-icon name="minus" [size]="10" />
+                                                }
                                             </span>
-                                            <span class="feature-emoji">{{ f.emoji }}</span>
+                                            <app-icon [name]="f.icon" [size]="15" class="feature-ico" />
                                             <span class="feature-label">{{ f.label }}</span>
                                             @if (!f.enabled) {
                                                 <span class="feature-required">{{ f.requiredPlan }}</span>
@@ -295,11 +324,11 @@ const PLAN_THEMES: Record<string, PlanTheme> = {
                                 <div class="plan-cta">
                                     @if (isCurrentPlan(plan.planTier) && !bootstrap.isLocked()) {
                                         <button class="plan-btn plan-btn-current" disabled>
-                                            ✦ Tu plan actual
+                                            <app-icon name="check-circle" [size]="16" /> Tu plan actual
                                         </button>
                                     } @else if (isPendingPlan(plan.planTier)) {
                                         <button class="plan-btn plan-btn-pending" disabled>
-                                            Cambio programado
+                                            <app-icon name="hourglass" [size]="15" /> Cambio programado
                                         </button>
                                     } @else {
                                         <button
@@ -330,7 +359,10 @@ const PLAN_THEMES: Record<string, PlanTheme> = {
                     </div>
                 } @else if (pricingError(); as err) {
                     <div class="sub-pricing-error">
-                        <p>😿 No pudimos cargar los precios.</p>
+                        <div class="icon-tile icon-tile-rose mx-auto mb-2" aria-hidden="true">
+                            <app-icon name="alert-circle" [size]="20" />
+                        </div>
+                        <p class="font-bold">No pudimos cargar los precios.</p>
                         <p class="opacity-70 text-sm mt-1">{{ err }}</p>
                         <button class="sub-retry mt-4" (click)="loadPricing()">Reintentar</button>
                     </div>
@@ -353,13 +385,17 @@ const PLAN_THEMES: Record<string, PlanTheme> = {
 
                     <div class="sub-manage-grid">
                         <div class="sub-manage-tile">
-                            <span class="sub-manage-icon">💎</span>
+                            <span class="icon-tile icon-tile-sm" aria-hidden="true">
+                                <app-icon name="gem" [size]="18" />
+                            </span>
                             <p class="sub-manage-label">Plan actual</p>
                             <p class="sub-manage-value">{{ bootstrap.planTier() }}</p>
                             <p class="sub-manage-sub">Suscripción recurrente con Mercado Pago.</p>
                         </div>
                         <div class="sub-manage-tile">
-                            <span class="sub-manage-icon">📆</span>
+                            <span class="icon-tile icon-tile-sm icon-tile-violet" aria-hidden="true">
+                                <app-icon name="calendar" [size]="18" />
+                            </span>
                             <p class="sub-manage-label">Próximo cobro</p>
                             <p class="sub-manage-value">
                                 @if (bootstrap.currentPeriodEndsAt()) {
@@ -371,7 +407,9 @@ const PLAN_THEMES: Record<string, PlanTheme> = {
                             <p class="sub-manage-sub">Cargos automáticos con la tarjeta que diste de alta.</p>
                         </div>
                         <div class="sub-manage-tile">
-                            <span class="sub-manage-icon">🛡️</span>
+                            <span class="icon-tile icon-tile-sm icon-tile-emerald" aria-hidden="true">
+                                <app-icon name="shield-check" [size]="18" />
+                            </span>
                             <p class="sub-manage-label">Estado</p>
                             <p class="sub-manage-value">{{ statusLabel() }}</p>
                             <p class="sub-manage-sub">{{ statusHint() }}</p>
@@ -384,7 +422,7 @@ const PLAN_THEMES: Record<string, PlanTheme> = {
                             class="sub-manage-btn sub-manage-primary"
                             [disabled]="actionInFlight() === 'checkout'"
                             (click)="goToCheckoutWithCurrent()">
-                            Cambiar tarjeta o plan
+                            <app-icon name="credit-card" [size]="16" /> Cambiar tarjeta o plan
                         </button>
                         <button
                             type="button"
@@ -401,8 +439,9 @@ const PLAN_THEMES: Record<string, PlanTheme> = {
 
                     @if (bootstrap.pendingPlanTier()) {
                         <p class="sub-manage-pending">
-                            ⏳ Cambio programado a <strong>{{ bootstrap.pendingPlanTier() }}</strong>
-                            el {{ bootstrap.pendingPlanEffectiveAt() | date: 'longDate' }}.
+                            <app-icon name="hourglass" [size]="15" />
+                            <span>Cambio programado a <strong>{{ bootstrap.pendingPlanTier() }}</strong>
+                            el {{ bootstrap.pendingPlanEffectiveAt() | date: 'longDate' }}.</span>
                         </p>
                     }
                 </section>
@@ -436,680 +475,120 @@ const PLAN_THEMES: Record<string, PlanTheme> = {
         </div>
     `,
     styles: [`
-        :host { display: block; min-width: 0; }
-        .sub-page { min-width: 0; }
-
-        /* ═══════════ HÉROE ═══════════ */
-        .sub-hero {
-            position: relative;
-            border-radius: 1.75rem;
-            padding: 1.75rem 2rem;
-            background:
-                radial-gradient(120% 200% at 100% 0%, rgba(236,72,153,0.16) 0%, transparent 55%),
-                radial-gradient(120% 200% at 0% 100%, rgba(139,92,246,0.14) 0%, transparent 55%),
-                linear-gradient(135deg, rgba(255,255,255,0.92), rgba(253,242,248,0.9));
-            border: 1px solid rgba(244,114,182,0.2);
-            box-shadow: 0 18px 40px -24px rgba(190,24,93,0.3);
-            overflow: hidden;
-        }
-        .sub-hero-inner {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 1.5rem;
-            flex-wrap: wrap;
-        }
-        .sub-eyebrow {
-            font-size: 0.7rem;
-            font-weight: 800;
-            letter-spacing: 0.22em;
-            text-transform: uppercase;
-            color: #ec4899;
-            margin: 0 0 0.3rem;
-        }
-        .sub-title {
-            font-family: var(--font-headings);
-            font-size: clamp(1.7rem, 3.5vw, 2.5rem);
-            color: #831843;
-            margin: 0;
-        }
-        .sub-sub {
-            color: #9d174d;
-            font-size: 0.92rem;
-            margin: 0.4rem 0 0;
-            max-width: 520px;
-        }
-        .sub-plan-chip {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.7rem;
-            background: rgba(255,255,255,0.85);
-            border: 1px solid rgba(249,168,212,0.4);
-            border-radius: 1rem;
-            padding: 0.7rem 1.1rem;
-            box-shadow: 0 8px 20px -10px rgba(236,72,153,0.35);
-        }
-        .sub-plan-chip-dot {
-            width: 12px;
-            height: 12px;
-            border-radius: 999px;
-            background: linear-gradient(135deg, #ec4899, #be185d);
-            box-shadow: 0 0 0 4px rgba(236,72,153,0.18);
-        }
-        .sub-plan-chip-label {
-            font-size: 0.62rem;
-            font-weight: 800;
-            letter-spacing: 0.14em;
-            text-transform: uppercase;
-            color: #be185d;
-            margin: 0;
-        }
-        .sub-plan-chip-value {
-            font-family: var(--font-headings);
-            font-size: 1.3rem;
-            color: #831843;
-            font-weight: 900;
-            margin: 0;
-            line-height: 1.1;
-        }
-
-        /* ═══════════ ESTADO ═══════════ */
-        .sub-status-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 1rem;
-        }
-        .sub-tile {
-            display: flex;
-            gap: 0.85rem;
-            padding: 1.1rem 1.2rem;
-            background: rgba(255,255,255,0.85);
-            border: 1px solid rgba(249,168,212,0.22);
-            border-radius: 1.2rem;
-            box-shadow: 0 8px 24px -16px rgba(236,72,153,0.25);
-        }
-        .sub-tile-icon {
-            flex-shrink: 0;
-            width: 42px;
-            height: 42px;
-            border-radius: 0.9rem;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.25rem;
-            background: #fdf2f8;
-            border: 1px solid rgba(249,168,212,0.3);
-        }
-        .sub-tile-label {
-            font-size: 0.62rem;
-            font-weight: 800;
-            letter-spacing: 0.14em;
-            text-transform: uppercase;
-            color: #ec4899;
-            margin: 0 0 0.2rem;
-        }
-        .sub-tile-value {
-            font-family: var(--font-headings);
-            font-size: 1.25rem;
-            font-weight: 900;
-            color: #831843;
-            margin: 0;
-            line-height: 1.2;
-        }
-        .sub-tile-hint {
-            color: #9d174d;
-            font-size: 0.78rem;
-            margin: 0.15rem 0 0;
-            opacity: 0.85;
-        }
-        .sub-status-loading {
-            display: flex;
-            align-items: center;
-            gap: 0.75rem;
-            color: #9d174d;
-            background: rgba(255,255,255,0.8);
-            border-radius: 1.2rem;
-            padding: 1.25rem 1.5rem;
-        }
-        .sub-status-error {
-            display: flex;
-            align-items: center;
-            gap: 0.9rem;
-            color: #b91c1c;
-            background: #fff1f2;
-            border: 1px solid rgba(244,114,182,0.3);
-            border-radius: 1.2rem;
-            padding: 1.1rem 1.4rem;
-        }
-        .sub-status-error-icon { font-size: 1.6rem; }
-        .sub-retry {
-            background: linear-gradient(135deg, #ec4899, #be185d);
-            color: white;
-            border: none;
-            padding: 0.5rem 1.1rem;
-            border-radius: 999px;
-            font-weight: 800;
-            font-size: 0.8rem;
-            margin-left: auto;
-            cursor: pointer;
-        }
-        .shimmer-dot {
-            width: 1rem; height: 1rem; border-radius: 999px;
-            background: linear-gradient(90deg, #fbcfe8, #f9a8d4, #fbcfe8);
-            background-size: 200% 100%;
-            animation: shimmer 1.4s linear infinite;
-        }
-
-        .status-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.4rem;
-            padding: 0.3rem 0.75rem;
-            border-radius: 999px;
-            font-weight: 800;
-            font-size: 0.72rem;
-            text-transform: uppercase;
-            letter-spacing: 0.06em;
-            margin: 0.15rem 0;
-        }
-        .pill-active { background: #dcfce7; color: #15803d; }
-        .pill-trialing { background: #fce7f3; color: #be185d; }
-        .pill-pastdue { background: #fef3c7; color: #b45309; }
-        .pill-expired, .pill-canceled { background: #fee2e2; color: #b91c1c; }
-
-        .sub-alert {
-            display: flex;
-            align-items: center;
-            gap: 1rem;
-            margin-top: 1rem;
-            padding: 1rem 1.25rem;
-            border-radius: 1.2rem;
-            border: 1px solid rgba(244,114,182,0.25);
-        }
-        .sub-alert-locked { background: #fff1f2; }
-        .sub-alert-trial { background: #fdf2f8; }
-        .sub-alert-pastdue { background: #fffbeb; }
-        .sub-alert-icon { font-size: 1.7rem; flex-shrink: 0; }
-        .sub-alert-title { font-weight: 800; color: #831843; margin: 0; }
-        .sub-alert-sub { color: #9d174d; font-size: 0.85rem; margin: 0.15rem 0 0; }
-        .sub-alert-cta {
-            flex-shrink: 0;
-            margin-left: auto;
-            background: linear-gradient(135deg, #ec4899, #be185d);
-            color: white;
-            padding: 0.6rem 1.2rem;
-            border-radius: 999px;
-            text-decoration: none;
-            font-weight: 800;
-            font-size: 0.85rem;
-            box-shadow: 0 8px 18px rgba(190,24,93,0.3);
-        }
-        @media (max-width: 640px) {
-            .sub-alert { flex-wrap: wrap; }
-            .sub-alert-cta { width: 100%; text-align: center; margin-left: 0; }
-        }
-
-        /* ═══════════ PLANES ═══════════ */
-        .sub-plans-head {
-            display: flex;
-            align-items: flex-end;
-            justify-content: space-between;
-            gap: 1.25rem;
-            flex-wrap: wrap;
-            margin-bottom: 1.4rem;
-        }
-        .sub-section-title {
-            font-family: var(--font-headings);
-            font-size: 1.7rem;
-            color: #831843;
-            margin: 0;
-        }
-        .sub-section-sub {
-            color: #9d174d;
-            font-size: 0.9rem;
-            margin: 0.15rem 0 0;
-        }
-
-        .periodicity-toggle {
-            display: inline-flex;
-            padding: 0.3rem;
-            background: rgba(255,255,255,0.9);
-            border-radius: 999px;
-            border: 1px solid rgba(244,114,182,0.25);
-            box-shadow: 0 6px 18px rgba(244,114,182,0.12);
-            gap: 0.25rem;
-        }
-        .period-btn {
-            border: none;
-            background: transparent;
-            color: #9d174d;
-            padding: 0.5rem 1rem;
-            border-radius: 999px;
-            font-weight: 700;
-            font-size: 0.82rem;
-            display: flex;
-            align-items: center;
-            gap: 0.4rem;
-            cursor: pointer;
-            transition: all 0.25s ease;
-        }
-        .period-active {
-            background: linear-gradient(135deg, #ec4899, #be185d);
-            color: white;
-            box-shadow: 0 6px 16px rgba(190,24,93,0.3);
-        }
-        .period-badge {
-            font-size: 0.62rem;
-            padding: 0.1rem 0.4rem;
-            background: #fbcfe8;
-            color: #be185d;
-            border-radius: 999px;
-            font-weight: 800;
-        }
-        .period-active .period-badge {
-            background: rgba(255,255,255,0.25);
-            color: white;
-        }
-
-        .plans-grid {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 1.25rem;
-            align-items: stretch;
-        }
-        @media (max-width: 1000px) {
-            .plans-grid { grid-template-columns: 1fr; }
-        }
-
-        .plan-card {
-            position: relative;
-            display: flex;
-            flex-direction: column;
-            gap: 0.9rem;
-            padding: 1.6rem 1.5rem;
-            border-radius: 1.6rem;
-            border: 1.5px solid #fce7f3;
-            background: rgba(255,255,255,0.92);
-            box-shadow: 0 10px 30px -16px rgba(236,72,153,0.2);
-            transition: transform 0.3s cubic-bezier(0.175,0.885,0.32,1.275), box-shadow 0.3s ease;
-        }
-        .plan-card:hover {
-            transform: translateY(-4px);
-            box-shadow: 0 24px 46px -20px rgba(190,24,93,0.35);
-        }
-
-        /* Variante Básico */
-        .plan-basico {
-            border-color: color-mix(in srgb, var(--plan-accent) 28%, #fce7f3);
-        }
-        .plan-basico .plan-head h3 { color: var(--plan-accent); }
-
-        /* Variante Pro (recomendado) */
-        .plan-pro.plan-recommended {
-            border: 2px solid #ec4899;
-            background:
-                radial-gradient(140% 120% at 50% 0%, rgba(236,72,153,0.12) 0%, transparent 55%),
-                rgba(255,255,255,0.96);
-            box-shadow: 0 0 0 5px rgba(236,72,153,0.1), 0 26px 52px -20px rgba(190,24,93,0.5);
-            transform: translateY(-6px);
-        }
-        @media (max-width: 1000px) {
-            .plan-pro.plan-recommended { transform: none; }
-        }
-
-        /* Variante Elite (premium oscuro) */
-        .plan-elite {
-            border: 1.5px solid #4c1d95;
-            color: #f3e8ff;
-            background:
-                radial-gradient(140% 130% at 100% 0%, rgba(251,191,36,0.16) 0%, transparent 45%),
-                linear-gradient(160deg, #3b0764 0%, #4c1d95 55%, #6d28d9 100%);
-            box-shadow: 0 18px 44px -20px rgba(76,29,149,0.55);
-        }
-        .plan-elite .plan-name { color: #fde68a; }
-        .plan-elite .plan-tag { color: #ddd6fe; }
-        .plan-elite .plan-amount { color: #fde68a; }
-        .plan-elite .plan-cycle, .plan-elite .plan-currency { color: #ddd6fe; }
-        .plan-elite .feature-label { color: #ede9fe; }
-        .plan-elite .feature-required { background: rgba(251,191,36,0.18); color: #fde68a; }
-        .plan-elite .plan-icon { background: rgba(253,230,138,0.15); border-color: rgba(253,230,138,0.35); }
-
-        .plan-current {
-            border-color: #16a34a;
-            box-shadow: 0 0 0 4px rgba(22,163,74,0.12), 0 20px 40px -18px rgba(22,163,74,0.35);
-        }
-        .plan-locked { opacity: 0.55; }
-
-        .plan-flag {
-            position: absolute;
-            top: -13px;
-            left: 50%;
-            transform: translateX(-50%);
-            background: linear-gradient(135deg, #ec4899, #be185d);
-            color: white;
-            font-size: 0.64rem;
-            font-weight: 800;
-            text-transform: uppercase;
-            letter-spacing: 0.12em;
-            padding: 0.32rem 0.9rem;
-            border-radius: 999px;
-            white-space: nowrap;
-            box-shadow: 0 8px 18px -6px rgba(190,24,93,0.5);
-        }
-        .plan-current-badge {
-            position: absolute;
-            top: -13px;
-            right: 1rem;
-            background: #dcfce7;
-            color: #15803d;
-            font-size: 0.64rem;
-            font-weight: 800;
-            text-transform: uppercase;
-            letter-spacing: 0.1em;
-            padding: 0.32rem 0.8rem;
-            border-radius: 999px;
-            white-space: nowrap;
-        }
-
-        .plan-head-row {
-            display: flex;
-            align-items: center;
-            gap: 0.8rem;
-        }
-        .plan-icon {
-            flex-shrink: 0;
-            width: 50px;
-            height: 50px;
-            border-radius: 1.1rem;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.6rem;
-            background: var(--plan-soft, #fdf2f8);
-            border: 1px solid color-mix(in srgb, var(--plan-accent) 30%, white);
-        }
-        .plan-name {
-            font-family: var(--font-headings);
-            font-size: 1.5rem;
-            color: #831843;
-            font-weight: 900;
-            margin: 0;
-        }
-        .plan-tag {
-            color: #9d174d;
-            font-size: 0.82rem;
-            margin: 0.1rem 0 0;
-            line-height: 1.4;
-        }
-
-        .plan-price {
-            display: flex;
-            align-items: baseline;
-            gap: 0.4rem;
-            flex-wrap: wrap;
-            padding: 0.85rem 0;
-            border-top: 1px dashed #fbcfe8;
-            border-bottom: 1px dashed #fbcfe8;
-        }
-        .plan-elite .plan-price {
-            border-color: rgba(253,230,138,0.25);
-        }
-        .plan-amount {
-            font-family: var(--font-headings);
-            font-size: 2.6rem;
-            font-weight: 900;
-            color: var(--plan-accent, #831843);
-            line-height: 1;
-        }
-        .plan-pro .plan-amount { color: #db2777; }
-        .plan-basico .plan-amount { color: #7c3aed; }
-        .plan-currency { font-weight: 700; font-size: 0.72rem; color: #9d174d; }
-        .plan-cycle { font-weight: 600; font-size: 0.85rem; color: #9d174d; }
-        .plan-save {
-            background: #dcfce7;
-            color: #15803d;
-            font-size: 0.68rem;
-            font-weight: 800;
-            padding: 0.1rem 0.45rem;
-            border-radius: 999px;
-            margin-left: 0.3rem;
-        }
-
-        .plan-features {
-            list-style: none;
-            padding: 0;
-            margin: 0;
-            display: flex;
-            flex-direction: column;
-            gap: 0.45rem;
-        }
-        .plan-features li {
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-            font-size: 0.84rem;
-            color: #831843;
-            line-height: 1.35;
-        }
-        .feature-mark {
-            flex-shrink: 0;
-            width: 18px;
-            height: 18px;
-            border-radius: 999px;
-            background: var(--plan-soft, #fdf2f8);
-            color: var(--plan-accent, #be185d);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 0.66rem;
-            font-weight: 900;
-        }
-        .plan-elite .feature-mark { background: rgba(253,230,138,0.16); color: #fde68a; }
-        .feature-off { opacity: 0.45; }
-        .feature-off .feature-mark { background: #f3f4f6; color: #9ca3af; }
-        .feature-off .feature-label { text-decoration: line-through; }
-        .feature-emoji { font-size: 0.95rem; }
-        .feature-required {
-            margin-left: auto;
-            flex-shrink: 0;
-            font-size: 0.62rem;
-            color: #b91c1c;
-            background: #fee2e2;
-            padding: 0.1rem 0.45rem;
-            border-radius: 999px;
-            font-weight: 800;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-        }
-
-        .plan-cta { margin-top: auto; padding-top: 0.4rem; }
-        .plan-btn {
-            width: 100%;
-            padding: 0.85rem 1rem;
-            border: 1.5px solid #f9a8d4;
-            border-radius: 1rem;
-            font-weight: 800;
-            font-size: 0.9rem;
-            background: white;
-            color: #831843;
-            cursor: pointer;
-            transition: all 0.25s ease;
-        }
-        .plan-btn:hover { background: #fdf2f8; transform: translateY(-1px); }
-        .plan-btn-primary {
-            background: linear-gradient(135deg, #ec4899, #be185d);
-            color: white;
-            border: none;
-            box-shadow: 0 12px 24px -10px rgba(190,24,93,0.5);
-        }
-        .plan-btn-primary:hover { background: linear-gradient(135deg, #db2777, #9d174d); }
-        .plan-elite .plan-btn-primary {
-            background: linear-gradient(135deg, #f59e0b, #b45309);
-            color: white;
-            border: none;
-            box-shadow: 0 12px 24px -10px rgba(180,83,9,0.5);
-        }
-        .plan-btn-current {
-            background: #dcfce7;
-            color: #15803d;
-            border-color: #86efac;
-            cursor: default;
-        }
-        .plan-btn-pending {
-            background: #fce7f3;
-            color: #be185d;
-            border-color: #f9a8d4;
-            cursor: default;
-        }
-        .plan-btn:disabled { cursor: not-allowed; opacity: 0.85; }
-
-        .sub-pricing-error {
-            background: rgba(255,255,255,0.9);
-            border: 1px solid rgba(244,114,182,0.2);
-            border-radius: 1.2rem;
-            padding: 1.5rem;
-            text-align: center;
-            color: #9d174d;
-        }
-
-        /* ═══════════ ADMINISTRAR ═══════════ */
-        .sub-manage {
-            background:
-                radial-gradient(120% 200% at 100% 0%, rgba(236,72,153,0.1) 0%, transparent 55%),
-                linear-gradient(135deg, rgba(255,255,255,0.92), rgba(253,242,248,0.9));
-            border: 1px solid rgba(244,114,182,0.2);
-            border-radius: 1.6rem;
-            padding: 1.6rem 1.8rem;
-        }
-        .sub-manage-head { margin-bottom: 1rem; }
-        .sub-manage-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-            gap: 1rem;
-            margin: 1rem 0;
-        }
-        .sub-manage-tile {
-            padding: 1rem 1.1rem;
-            background: rgba(255,255,255,0.85);
-            border: 1px solid rgba(249,168,212,0.25);
-            border-radius: 1.1rem;
-        }
-        .sub-manage-icon { font-size: 1.4rem; }
-        .sub-manage-label {
-            font-size: 0.62rem;
-            font-weight: 800;
-            letter-spacing: 0.14em;
-            text-transform: uppercase;
-            color: #ec4899;
-            margin: 0.4rem 0 0.15rem;
-        }
-        .sub-manage-value {
-            font-family: var(--font-headings);
-            color: #831843;
-            font-size: 1.15rem;
-            font-weight: 900;
-            margin: 0;
-        }
-        .sub-manage-sub {
-            color: #9d174d;
-            font-size: 0.78rem;
-            margin: 0.15rem 0 0;
-        }
-        .sub-manage-actions {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 0.6rem;
-            margin-top: 0.4rem;
-        }
-        .sub-manage-btn {
-            flex: 1 1 200px;
-            padding: 0.7rem 1rem;
-            border-radius: 1rem;
-            font-weight: 800;
-            border: 1.5px solid;
-            cursor: pointer;
-            background: white;
-            transition: transform 0.2s ease;
-        }
-        .sub-manage-btn:hover { transform: translateY(-1px); }
-        .sub-manage-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-        .sub-manage-primary {
-            background: linear-gradient(135deg, #ec4899, #be185d);
-            color: white;
-            border: none;
-            box-shadow: 0 10px 22px -10px rgba(190,24,93,0.5);
-        }
-        .sub-manage-danger {
-            color: #be185d;
-            border-color: #f9a8d4;
-        }
-        .sub-manage-danger:hover { background: #fff1f2; }
-        .sub-manage-pending {
-            margin-top: 0.75rem;
-            padding: 0.6rem 0.85rem;
-            background: #eff6ff;
-            border: 1px solid rgba(59,130,246,0.3);
-            border-radius: 0.8rem;
-            color: #1e3a8a;
-            font-size: 0.85rem;
-        }
-
-        /* ═══════════ FAQ ═══════════ */
-        .sub-faq {
-            background: rgba(255,255,255,0.8);
-            border: 1px solid rgba(249,168,212,0.2);
-            border-radius: 1.5rem;
-            padding: 1.4rem 1.6rem;
-        }
-        .sub-faq-title {
-            font-family: var(--font-headings);
-            font-size: 1.25rem;
-            color: #831843;
-            margin: 0 0 0.4rem;
-        }
-        .sub-faq details {
-            border-bottom: 1px solid rgba(244,114,182,0.15);
-            padding: 0.7rem 0;
-        }
-        .sub-faq details:last-child { border-bottom: none; }
-        .sub-faq summary {
-            cursor: pointer;
-            font-weight: 700;
-            color: #831843;
-            padding: 0.3rem 0;
-        }
-        .sub-faq p {
-            margin: 0.4rem 0 0;
-            color: #9d174d;
-            font-size: 0.88rem;
-        }
-        @media (max-width: 640px) {
-            .sub-hero { padding: 1.2rem; }
-            .sub-hero-inner { align-items: flex-start; gap: 1rem; }
-            .sub-title { font-size: 1.65rem; line-height: 1.2; overflow-wrap: anywhere; }
-            .sub-sub { font-size: 0.84rem; }
-            .sub-plan-chip { max-width: 100%; }
-            .sub-status-grid { grid-template-columns: minmax(0, 1fr); }
-            .sub-tile { min-width: 0; padding: 0.9rem; }
-            .sub-tile > div { min-width: 0; }
-            .sub-status-error { align-items: flex-start; flex-wrap: wrap; padding: 0.9rem; }
-            .sub-status-error > div { flex: 1 1 calc(100% - 3rem); min-width: 0; overflow-wrap: anywhere; }
-            .sub-retry { width: 100%; min-height: 44px; margin-left: 0; }
-            .sub-plans-head { align-items: stretch; flex-direction: column; gap: 0.8rem; }
-            .sub-section-title { font-size: 1.45rem; }
-            .periodicity-toggle { display: grid; width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); border-radius: 1rem; }
-            .period-btn { min-width: 0; flex-direction: column; justify-content: center; gap: 0.15rem; padding: 0.5rem 0.2rem; border-radius: 0.75rem; font-size: 0.72rem; line-height: 1.2; text-align: center; white-space: normal; }
-            .period-label, .period-badge { min-width: 0; overflow-wrap: anywhere; }
-            .period-badge { padding: 0.1rem 0.25rem; font-size: 0.55rem; line-height: 1.2; white-space: normal; }
-            .plan-card { min-width: 0; padding: 1.25rem 1rem; }
-            .plan-tag { overflow-wrap: anywhere; }
-            .plan-amount { font-size: 2.25rem; }
-            .plan-flag { max-width: calc(100% - 1rem); }
-            .sub-manage-actions { flex-direction: column; }
-            .sub-manage-btn { min-height: 44px; flex-basis: auto; }
-            .sub-faq { padding: 1.1rem; }
-            .sub-faq p { line-height: 1.5; overflow-wrap: anywhere; }
-        }
+:host{display:block;min-width:0;font-family:var(--font-body);--i:#831843;--m:#93627e;--p:#db2777;--b:#fbcfe8;--b2:#fce7f3;--s:#fdf2f8}
+.sub-page{min-width:0;color:var(--nenis-ink)}
+.sub-hero,.sub-manage{border:1px solid var(--nenis-border);box-shadow:var(--shadow-coquette);background:radial-gradient(120% 200% at 100% 0%,rgba(236,72,153,.13) 0%,transparent 55%),radial-gradient(120% 200% at 0% 100%,rgba(139,92,246,.1) 0%,transparent 55%),linear-gradient(135deg,rgba(255,255,255,.94),rgba(253,242,248,.92))}
+.sub-hero{position:relative;border-radius:1.75rem;padding:1.6rem 1.9rem;overflow:hidden}
+.sub-hero-inner{display:flex;align-items:center;justify-content:space-between;gap:1.5rem;flex-wrap:wrap}
+.sub-eyebrow,.sub-tile-label,.sub-manage-label{font-weight:800;text-transform:uppercase;color:var(--p)}
+.sub-eyebrow{font-size:.7rem;letter-spacing:.16em;margin:0 0 .25rem}
+.sub-title{font-family:var(--font-headings);font-size:clamp(1.55rem,3.2vw,2.2rem);font-weight:800;color:var(--i);margin:0;line-height:1.15}
+.sub-sub{color:var(--m);font-size:.88rem;font-weight:600;margin:.35rem 0 0;max-width:520px}
+.sub-plan-chip{display:inline-flex;align-items:center;gap:.7rem;background:rgba(255,255,255,.9);border:1px solid var(--b);border-radius:1rem;padding:.7rem 1.1rem;box-shadow:0 8px 20px -10px rgba(236,72,153,.3)}
+.sub-plan-chip-dot{width:11px;height:11px;border-radius:999px;background:linear-gradient(135deg,#ec4899,#be185d);box-shadow:0 0 0 4px rgba(236,72,153,.18)}
+.sub-plan-chip-label{font-size:.62rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#be185d;margin:0}
+.sub-plan-chip-value{font-family:var(--font-headings);font-size:1.25rem;color:var(--i);font-weight:900;margin:0;line-height:1.1}
+.sub-status-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:1rem}
+.sub-tile{display:flex;align-items:flex-start;gap:.85rem;padding:1.1rem 1.2rem;background:var(--nenis-surface);border:1px solid var(--nenis-border);border-radius:1.25rem;box-shadow:0 8px 22px -16px rgba(190,24,93,.22)}
+.sub-tile-label,.sub-manage-label{font-size:.64rem;letter-spacing:.12em;margin:0 0 .2rem}
+.sub-tile-value{font-family:var(--font-headings);font-size:1.2rem;font-weight:800;color:var(--i);margin:0;line-height:1.2}
+.sub-tile-hint,.sub-manage-sub{color:var(--m);font-size:.78rem;font-weight:600;margin:.18rem 0 0}
+.sub-status-loading,.sub-status-error{display:flex;align-items:center;gap:.85rem;border-radius:1.2rem;padding:1.15rem 1.35rem}
+.sub-status-loading{color:#9d174d;background:rgba(255,255,255,.85)}
+.sub-status-error{color:#9f1239;background:#fff1f2;border:1px solid #fecdd3}
+.sub-retry{background:linear-gradient(135deg,#f472b6,#ec4899,var(--p));color:#fff;border:0;padding:.52rem 1.15rem;border-radius:999px;font-weight:800;font-size:.8rem;margin-left:auto;cursor:pointer}
+.shimmer-dot{width:1rem;height:1rem;border-radius:999px;background:linear-gradient(90deg,var(--b),#f9a8d4,var(--b));background-size:200% 100%;animation:shimmer 1.4s linear infinite}
+.status-pill{display:inline-flex;align-items:center;gap:.35rem;padding:.26rem .72rem;border-radius:999px;font-weight:800;font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;margin:.15rem 0}
+.pill-active{background:#dcfce7;color:#15803d}
+.pill-trialing{background:var(--b2);color:#be185d}
+.pill-pastdue{background:#fef3c7;color:#b45309}
+.pill-expired,.pill-canceled{background:#fee2e2;color:#b91c1c}
+.sub-alert{display:flex;align-items:center;gap:1rem;margin-top:1rem;padding:1rem 1.25rem;border-radius:1.25rem;border:1px solid var(--nenis-border)}
+.sub-alert-locked{background:#fff1f2;border-color:#fecdd3}
+.sub-alert-trial{background:var(--s)}
+.sub-alert-pastdue{background:#fffbeb;border-color:#fde68a}
+.sub-alert-title{font-weight:800;color:var(--i);margin:0}
+.sub-alert-sub{color:var(--m);font-size:.84rem;font-weight:600;margin:.15rem 0 0}
+.sub-alert-cta{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;flex-shrink:0;margin-left:auto;background:linear-gradient(135deg,#ec4899,#be185d);color:#fff;padding:.62rem 1.2rem;border-radius:999px;text-decoration:none;font-weight:800;font-size:.84rem;box-shadow:0 8px 18px rgba(190,24,93,.28)}
+.sub-plans-head{display:flex;align-items:flex-end;justify-content:space-between;gap:1.25rem;flex-wrap:wrap;margin-bottom:1.35rem}
+.sub-section-title{font-family:var(--font-headings);font-size:1.55rem;font-weight:800;color:var(--i);margin:0}
+.sub-section-sub{color:var(--m);font-size:.88rem;font-weight:600;margin:.15rem 0 0}
+.periodicity-toggle{display:inline-flex;padding:.3rem;background:rgba(255,255,255,.92);border-radius:999px;border:1px solid var(--b);box-shadow:0 6px 18px rgba(244,114,182,.12);gap:.25rem}
+.period-btn{border:0;background:transparent;color:#9d174d;padding:.5rem 1rem;border-radius:999px;font:700 .82rem var(--font-body);display:inline-flex;align-items:center;gap:.4rem;cursor:pointer;transition:all .2s ease}
+.period-active{background:linear-gradient(135deg,#ec4899,#be185d);color:#fff;box-shadow:0 6px 16px rgba(190,24,93,.28)}
+.period-badge{font-size:.62rem;padding:.1rem .45rem;background:var(--b2);color:#be185d;border-radius:999px;font-weight:800}
+.period-active .period-badge{background:rgba(255,255,255,.25);color:#fff}
+.plans-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1.25rem;align-items:stretch}
+.plan-card{position:relative;display:flex;flex-direction:column;gap:.9rem;padding:1.55rem 1.45rem;border-radius:1.6rem;border:1.5px solid var(--b2);background:var(--nenis-surface);box-shadow:var(--shadow-coquette);transition:transform .22s ease,box-shadow .22s ease}
+.plan-card:hover{transform:translateY(-4px);box-shadow:0 22px 44px -20px rgba(190,24,93,.32)}
+.plan-basico{border-color:color-mix(in srgb,var(--plan-accent) 28%,var(--b2))}
+.plan-basico .plan-head h3,.plan-basico .plan-amount{color:var(--plan-accent)}
+.plan-pro.plan-recommended{border:2px solid #ec4899;background:radial-gradient(140% 120% at 50% 0%,rgba(236,72,153,.11) 0%,transparent 55%),rgba(255,255,255,.97);box-shadow:0 0 0 5px rgba(236,72,153,.1),0 24px 48px -20px rgba(190,24,93,.42);transform:translateY(-5px)}
+.plan-pro .plan-amount{color:var(--p)}
+.plan-elite{border:1.5px solid #4c1d95;color:#f3e8ff;background:radial-gradient(140% 130% at 100% 0%,rgba(251,191,36,.16) 0%,transparent 45%),linear-gradient(160deg,#3b0764 0%,#4c1d95 55%,#6d28d9 100%);box-shadow:0 18px 44px -20px rgba(76,29,149,.55)}
+.plan-elite .plan-name,.plan-elite .plan-amount{color:#fde68a}
+.plan-elite .plan-tag,.plan-elite .plan-cycle,.plan-elite .plan-currency{color:#ddd6fe}
+.plan-elite .feature-label,.plan-elite .feature-ico{color:#ede9fe}
+.plan-elite .feature-required{background:rgba(251,191,36,.18);color:#fde68a}
+.plan-elite .plan-icon{background:rgba(253,230,138,.15);border-color:rgba(253,230,138,.35);color:#fde68a}
+.plan-elite .plan-price{border-color:rgba(253,230,138,.25)}
+.plan-elite .feature-mark{background:rgba(253,230,138,.16);color:#fde68a}
+.plan-current{border-color:#16a34a;box-shadow:0 0 0 4px rgba(22,163,74,.12),0 20px 40px -18px rgba(22,163,74,.3)}
+.plan-locked{opacity:.58}
+.plan-flag,.plan-current-badge{position:absolute;top:-13px;font-size:.64rem;font-weight:800;text-transform:uppercase;border-radius:999px;white-space:nowrap}
+.plan-flag{left:50%;transform:translateX(-50%);background:linear-gradient(135deg,#ec4899,#be185d);color:#fff;letter-spacing:.12em;padding:.3rem .9rem;box-shadow:0 8px 18px -6px rgba(190,24,93,.48)}
+.plan-current-badge{display:inline-flex;align-items:center;gap:.3rem;right:1rem;background:#dcfce7;color:#15803d;letter-spacing:.1em;padding:.3rem .78rem}
+.plan-head-row{display:flex;align-items:center;gap:.8rem}
+.plan-icon{flex-shrink:0;width:48px;height:48px;border-radius:1.05rem;display:flex;align-items:center;justify-content:center;background:var(--plan-soft,var(--s));color:var(--plan-accent,var(--p));border:1px solid color-mix(in srgb,var(--plan-accent) 28%,#fff)}
+.plan-name{font-family:var(--font-headings);font-size:1.45rem;color:var(--i);font-weight:900;margin:0}
+.plan-tag{color:var(--m);font-size:.82rem;font-weight:600;margin:.1rem 0 0;line-height:1.4}
+.plan-price{display:flex;align-items:baseline;gap:.4rem;flex-wrap:wrap;padding:.8rem 0;border-top:1px dashed var(--b);border-bottom:1px dashed var(--b)}
+.plan-amount{font-family:var(--font-headings);font-size:2.45rem;font-weight:900;color:var(--plan-accent,var(--i));line-height:1}
+.plan-currency{font-weight:700;font-size:.72rem;color:#9d174d}
+.plan-cycle{font-weight:600;font-size:.85rem;color:#9d174d}
+.plan-save{background:#dcfce7;color:#15803d;font-size:.68rem;font-weight:800;padding:.1rem .45rem;border-radius:999px;margin-left:.3rem}
+.plan-features{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:.48rem}
+.plan-features li{display:flex;align-items:center;gap:.5rem;font-size:.84rem;font-weight:600;color:var(--nenis-ink);line-height:1.35}
+.feature-mark{flex-shrink:0;width:18px;height:18px;border-radius:999px;background:var(--plan-soft,var(--s));color:var(--plan-accent,#be185d);display:inline-flex;align-items:center;justify-content:center}
+.feature-ico{color:var(--plan-accent,var(--p));opacity:.88}
+.feature-off{opacity:.45}
+.feature-off .feature-mark{background:#f3f4f6;color:#9ca3af}
+.feature-off .feature-label{text-decoration:line-through}
+.feature-required{margin-left:auto;flex-shrink:0;font-size:.62rem;color:#be123c;background:#ffe4e6;padding:.1rem .45rem;border-radius:999px;font-weight:800;text-transform:uppercase;letter-spacing:.05em}
+.plan-cta{margin-top:auto;padding-top:.4rem}
+.plan-btn,.sub-manage-btn{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;border-radius:999px;font:800 .88rem var(--font-body);cursor:pointer;background:#fff;transition:all .2s ease}
+.plan-btn{width:100%;padding:.82rem 1rem;border:1.5px solid #f9a8d4;color:var(--i)}
+.plan-btn:hover{background:var(--s);transform:translateY(-1px)}
+.plan-btn-primary{background:linear-gradient(135deg,#f472b6,#ec4899,var(--p));color:#fff;border:0;box-shadow:0 10px 22px -10px rgba(190,24,93,.5)}
+.plan-btn-primary:hover{background:linear-gradient(135deg,#ec4899,var(--p),#be185d)}
+.plan-elite .plan-btn-primary{background:linear-gradient(135deg,#f59e0b,#b45309);color:#fff;border:0;box-shadow:0 10px 22px -10px rgba(180,83,9,.5)}
+.plan-btn-current{background:#dcfce7;color:#15803d;border-color:#86efac;cursor:default}
+.plan-btn-pending{background:var(--b2);color:#be185d;border-color:#f9a8d4;cursor:default}
+.plan-btn:disabled{cursor:not-allowed;opacity:.88}
+.sub-pricing-error,.sub-faq{background:var(--nenis-surface);border:1px solid var(--nenis-border);box-shadow:var(--shadow-coquette)}
+.sub-pricing-error{border-radius:1.25rem;padding:1.5rem;text-align:center;color:#9d174d}
+.sub-manage{border-radius:1.6rem;padding:1.55rem 1.75rem}
+.sub-manage-head{margin-bottom:1rem}
+.sub-manage-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1rem;margin:1rem 0}
+.sub-manage-tile{padding:1rem 1.1rem;background:rgba(255,255,255,.88);border:1px solid var(--b2);border-radius:1.15rem}
+.sub-manage-label{margin-top:.55rem}
+.sub-manage-value{font-family:var(--font-headings);color:var(--i);font-size:1.12rem;font-weight:800;margin:0}
+.sub-manage-actions{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.4rem}
+.sub-manage-btn{flex:1 1 200px;padding:.72rem 1.1rem;font-size:.86rem;border:1.5px solid}
+.sub-manage-btn:hover{transform:translateY(-1px)}
+.sub-manage-btn:disabled{opacity:.5;cursor:not-allowed}
+.sub-manage-primary{background:linear-gradient(135deg,#ec4899,#be185d);color:#fff;border:0;box-shadow:0 10px 22px -10px rgba(190,24,93,.48)}
+.sub-manage-danger{color:#be123c;border-color:#fecdd3;background:#fff7f8}
+.sub-manage-danger:hover{background:#ffe4e6}
+.sub-manage-pending{display:flex;align-items:center;gap:.5rem;margin-top:.75rem;padding:.65rem .9rem;background:#f0f9ff;border:1px solid #bae6fd;border-radius:.85rem;color:#0369a1;font-size:.84rem;font-weight:600}
+.sub-faq{border-radius:1.5rem;padding:1.4rem 1.6rem}
+.sub-faq-title{font-family:var(--font-headings);font-size:1.2rem;font-weight:800;color:var(--i);margin:0 0 .4rem}
+.sub-faq details{border-bottom:1px solid var(--b2);padding:.7rem 0}
+.sub-faq details:last-child{border-bottom:0}
+.sub-faq summary{cursor:pointer;font-weight:700;color:var(--i);padding:.3rem 0}
+.sub-faq p{margin:.4rem 0 0;color:var(--m);font-size:.86rem;font-weight:600}
+@media (max-width:1000px){.plans-grid{grid-template-columns:1fr}.plan-pro.plan-recommended{transform:none}}
+@media (max-width:640px){.sub-hero{padding:1.2rem}.sub-hero-inner{align-items:flex-start;gap:1rem}.sub-title{font-size:1.55rem;overflow-wrap:anywhere}.sub-sub{font-size:.84rem}.sub-plan-chip{max-width:100%}.sub-status-grid{grid-template-columns:minmax(0,1fr)}.sub-tile{min-width:0;padding:.9rem}.sub-tile>div{min-width:0}.sub-status-error{align-items:flex-start;flex-wrap:wrap;padding:.9rem}.sub-status-error>div{flex:1 1 calc(100% - 3rem);min-width:0;overflow-wrap:anywhere}.sub-retry{width:100%;min-height:44px;margin-left:0}.sub-alert{flex-wrap:wrap}.sub-alert-cta{width:100%;margin-left:0}.sub-plans-head{align-items:stretch;flex-direction:column;gap:.8rem}.sub-section-title{font-size:1.4rem}.periodicity-toggle{display:grid;width:100%;grid-template-columns:repeat(3,minmax(0,1fr));border-radius:1rem}.period-btn{min-width:0;flex-direction:column;justify-content:center;gap:.15rem;padding:.5rem .2rem;border-radius:.75rem;font-size:.72rem;line-height:1.2;text-align:center;white-space:normal}.period-label,.period-badge{min-width:0;overflow-wrap:anywhere}.period-badge{padding:.1rem .25rem;font-size:.56rem;white-space:normal}.plan-card{min-width:0;padding:1.25rem 1rem}.plan-tag{overflow-wrap:anywhere}.plan-amount{font-size:2.15rem}.plan-flag{max-width:calc(100% - 1rem)}.sub-manage-actions{flex-direction:column}.sub-manage-btn{min-height:44px;flex-basis:auto}.sub-faq{padding:1.1rem}.sub-faq p{line-height:1.5;overflow-wrap:anywhere}}
     `],
 })
 export class SubscriptionComponent implements OnInit {
@@ -1140,7 +619,7 @@ export class SubscriptionComponent implements OnInit {
 
     protected theme(plan: PlanTierName): PlanTheme {
         return PLAN_THEMES[plan] ?? {
-            icon: '✨',
+            icon: 'sparkles',
             accent: '#831843',
             soft: '#fdf2f8',
             tagline: '',

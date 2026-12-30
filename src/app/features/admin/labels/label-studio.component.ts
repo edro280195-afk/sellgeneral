@@ -51,6 +51,8 @@ import {
     validateLabelDesign
 } from '../../../core/services/labels/label-presets.util';
 import { UniversalLabelPrinterService } from '../../../core/services/labels/universal-label-printer.service';
+import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
+import { AppIconName } from '../../../shared/components/app-icon/app-icon.registry';
 
 type StudioTab = 'elements' | 'fields' | 'images' | 'layers' | 'size' | 'properties';
 type ResizeHandle = 'nw' | 'ne' | 'sw' | 'se';
@@ -70,7 +72,7 @@ interface DragSession {
 @Component({
     selector: 'app-label-studio',
     standalone: true,
-    imports: [CommonModule, FormsModule],
+    imports: [CommonModule, FormsModule, AppIconComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     templateUrl: './label-studio.component.html',
     styleUrl: './label-studio.component.css'
@@ -438,7 +440,7 @@ export class LabelStudioComponent implements OnInit {
                 })
             );
             this.showCreateModal.set(false);
-            this.toast.success('Plantilla creada y lista para editar ✨');
+            this.toast.success('Plantilla creada y lista para editar.');
             this.loadLibrary();
             this.templatesChanged.emit();
             this.mountEditorTemplate(created);
@@ -488,7 +490,7 @@ export class LabelStudioComponent implements OnInit {
                     setAsDefault: false
                 })
             );
-            this.toast.success('Copia editable en medida libre creada ✨');
+            this.toast.success('Copia editable en medida libre creada.');
             this.loadLibrary();
             this.templatesChanged.emit();
             this.mountEditorTemplate(created);
@@ -516,7 +518,7 @@ export class LabelStudioComponent implements OnInit {
                     setAsDefault: true
                 })
             );
-            this.toast.success('Ahora puedes cambiarle el ancho y alto libremente en mm ✨');
+            this.toast.success('Ahora puedes cambiarle el ancho y alto libremente en mm.');
             this.loadLibrary();
             this.templatesChanged.emit();
             this.mountEditorTemplate(created);
@@ -533,7 +535,7 @@ export class LabelStudioComponent implements OnInit {
             if (this.activeTemplate()?.id === id) {
                 this.activeTemplate.set(updated);
             }
-            this.toast.success('Plantilla marcada como predeterminada ⭐');
+            this.toast.success('Plantilla marcada como predeterminada.');
             this.loadLibrary();
             this.templatesChanged.emit();
         } catch (err: unknown) {
@@ -680,7 +682,7 @@ export class LabelStudioComponent implements OnInit {
                 this.assets.update(list => [asset, ...list]);
                 this.uploadingAsset.set(false);
                 input.value = '';
-                this.toast.success('Imagen subida a tu galería ✨');
+                this.toast.success('Imagen subida a tu galería.');
                 this.addImageAsset(asset);
             },
             error: err => {
@@ -1007,7 +1009,7 @@ export class LabelStudioComponent implements OnInit {
                 const published = await firstValueFrom(this.api.publishLabelTemplate(saved.id));
                 this.activeTemplate.set(published);
                 this.dirty.set(false);
-                this.toast.success(`Versión ${published.publishedVersion?.versionNumber ?? ''} publicada y lista para imprimir ✨`);
+                this.toast.success(`Versión ${published.publishedVersion?.versionNumber ?? ''} publicada y lista para imprimir.`);
                 this.templatesChanged.emit();
             } else {
                 this.dirty.set(false);
@@ -1052,13 +1054,13 @@ export class LabelStudioComponent implements OnInit {
                 await this.printer.printPages(pages, title);
             } else if (action === 'pdf') {
                 this.printer.downloadPdf(pages, title);
-                this.toast.success('PDF de prueba descargado 📄');
+                this.toast.success('PDF de prueba descargado.');
             } else if (action === 'share-pdf') {
                 const res = await this.printer.sharePages(pages, title, 'pdf');
-                this.toast.success(res === 'shared' ? 'Compartido correctamente 📲' : 'PDF descargado 📄');
+                this.toast.success(res === 'shared' ? 'Compartido correctamente.' : 'PDF descargado.');
             } else {
                 await this.printer.downloadPngPages(pages, title);
-                this.toast.success('Imagen PNG descargada 🖼️');
+                this.toast.success('Imagen PNG descargada.');
             }
         } catch (err) {
             this.toast.error(err instanceof Error ? err.message : 'No pudimos generar la prueba.');
@@ -1111,8 +1113,8 @@ export class LabelStudioComponent implements OnInit {
         return kind === 'OrderPackage' ? 'Bolsa' : kind === 'InventoryBox' ? 'Caja' : 'Artículo';
     }
 
-    kindIcon(kind: LabelTemplateKind): string {
-        return kind === 'OrderPackage' ? '🛍️' : kind === 'InventoryBox' ? '📦' : '🏷️';
+    kindIcon(kind: LabelTemplateKind): AppIconName {
+        return kind === 'OrderPackage' ? 'shopping-bag' : kind === 'InventoryBox' ? 'box' : 'tag';
     }
 
     setAlign(el: LabelElementDefinition, align: LabelAlignment): void {

@@ -1,31 +1,39 @@
 <div class="rb-cash-shell space-y-5 animate-slide-down">
-  <header class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-    <div>
-      <a routerLink="/admin/orders" class="text-xs font-bold text-pink-600 hover:text-pink-800 uppercase tracking-widest inline-flex items-center gap-1 mb-1">
-        ← Volver a Pedidos
+  <header class="page-header">
+    <div class="space-y-1.5">
+      <a routerLink="/admin/orders" class="text-xs font-bold text-pink-600 hover:text-pink-800 uppercase tracking-widest inline-flex items-center gap-1.5">
+        <app-icon name="arrow-left" [size]="14" />
+        Volver a Pedidos
       </a>
-      <h1 class="text-2xl sm:text-3xl font-black text-pink-900 m-0">Ventas al Contado 🌸</h1>
-      <p class="text-xs sm:text-sm text-pink-700 font-medium m-0">
-        Artículos de tanda a precio de contado con fecha abierta para entrega en ruta.
-      </p>
+      <div class="page-title-group">
+        <span class="icon-tile" aria-hidden="true">
+          <app-icon name="banknote" [size]="22" />
+        </span>
+        <div>
+          <h1 class="page-title">Ventas al Contado</h1>
+          <p class="page-subtitle">Artículos de tanda a precio de contado con fecha abierta para entrega en ruta.</p>
+        </div>
+      </div>
     </div>
 
     <div class="flex items-center bg-pink-100/70 p-1.5 rounded-2xl gap-1 self-start sm:self-auto border border-pink-200/70">
-      <button type="button" class="px-3.5 py-2 rounded-xl text-xs font-black transition-all"
+      <button type="button" class="inline-flex min-h-11 items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all"
               [class.bg-white]="activeTab() === 'form'"
               [class.text-pink-900]="activeTab() === 'form'"
               [class.shadow-sm]="activeTab() === 'form'"
               [class.text-pink-700]="activeTab() !== 'form'"
               (click)="activeTab.set('form')">
-        ✨ Nueva Venta
+        <app-icon name="sparkles" [size]="14" />
+        Nueva Venta
       </button>
-      <button type="button" class="px-3.5 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-1.5"
+      <button type="button" class="inline-flex min-h-11 items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all"
               [class.bg-white]="activeTab() === 'list'"
               [class.text-pink-900]="activeTab() === 'list'"
               [class.shadow-sm]="activeTab() === 'list'"
               [class.text-pink-700]="activeTab() !== 'list'"
               (click)="activeTab.set('list')">
-        📦 Fecha Abierta
+        <app-icon name="package" [size]="14" />
+        Fecha Abierta
         @if (openOrders().length > 0) {
           <span class="px-1.5 py-0.5 rounded-full text-[10px] bg-pink-600 text-white font-bold">{{ openOrders().length }}</span>
         }
@@ -74,18 +82,27 @@
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
             <div>
-              <label class="label-coquette text-xs">📱 Teléfono</label>
+              <label class="label-coquette text-xs inline-flex items-center gap-1.5">
+                <app-icon name="smartphone" [size]="13" />
+                Teléfono
+              </label>
               <input type="tel" class="input-coquette text-xs" placeholder="10 dígitos" [ngModel]="clientPhone()" (ngModelChange)="clientPhone.set($event)" />
             </div>
             <div>
-              <label class="label-coquette text-xs">🎀 Tipo de clienta</label>
+              <label class="label-coquette text-xs inline-flex items-center gap-1.5">
+                <app-icon name="tag" [size]="13" />
+                Tipo de clienta
+              </label>
               <select class="input-coquette text-xs" [ngModel]="clientType()" (ngModelChange)="clientType.set($event)">
                 <option value="Nueva">Nueva</option>
                 <option value="Frecuente">Frecuente</option>
               </select>
             </div>
             <div class="sm:col-span-2">
-              <label class="label-coquette text-xs">📍 Dirección de entrega</label>
+              <label class="label-coquette text-xs inline-flex items-center gap-1.5">
+                <app-icon name="map-pin" [size]="13" />
+                Dirección de entrega
+              </label>
               <input type="text" class="input-coquette text-xs" placeholder="Calle, número, colonia..." [ngModel]="clientAddress()" (ngModelChange)="clientAddress.set($event)" />
             </div>
           </div>
@@ -93,7 +110,7 @@
 
         <!-- Artículo -->
         <section class="card-coquette p-5 border border-pink-100 bg-white/95 rounded-3xl relative">
-          <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center justify-between mb-3 gap-2">
             <div class="flex items-center gap-2">
               <span class="w-8 h-8 rounded-xl bg-pink-100 text-pink-700 flex items-center justify-center font-black text-sm">2</span>
               <div>
@@ -101,8 +118,9 @@
                 <p class="text-xs text-pink-600">Elige del catálogo o captura uno nuevo</p>
               </div>
             </div>
-            <button type="button" (click)="openNewProductModal()" class="text-xs font-bold text-pink-700 bg-pink-50 px-3 py-1.5 rounded-xl border border-pink-200">
-              ＋ Nuevo en catálogo
+            <button type="button" (click)="openNewProductModal()" class="inline-flex min-h-11 items-center gap-1.5 text-xs font-bold text-pink-700 bg-pink-50 px-3 py-1.5 rounded-xl border border-pink-200 hover:bg-pink-100 transition-colors">
+              <app-icon name="plus" [size]="14" />
+              Nuevo en catálogo
             </button>
           </div>
 
@@ -132,7 +150,10 @@
 
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 mt-3 bg-pink-50/60 p-3 rounded-2xl border border-pink-100">
             <div class="sm:col-span-5">
-              <label class="label-coquette text-xs">💵 Precio Contado</label>
+              <label class="label-coquette text-xs inline-flex items-center gap-1.5">
+                <app-icon name="banknote" [size]="13" />
+                Precio Contado
+              </label>
               <input type="number" class="input-coquette font-black text-pink-900 text-sm" placeholder="0" min="0" step="10"
                      [ngModel]="itemCashPrice()" (ngModelChange)="itemCashPrice.set($event)" />
             </div>
@@ -153,7 +174,10 @@
               </label>
             }
             <div class="sm:col-span-12 flex justify-end">
-              <button type="button" class="btn-coquette btn-outline-pink px-4 py-2 text-xs font-black" (click)="addItemToSale()">＋ Agregar a la venta</button>
+              <button type="button" class="btn-coquette btn-outline-pink min-h-11 px-4 py-2 text-xs font-black" (click)="addItemToSale()">
+                <app-icon name="plus" [size]="14" />
+                Agregar a la venta
+              </button>
             </div>
           </div>
 
@@ -169,7 +193,9 @@
                     </div>
                     <div class="flex items-center gap-3 shrink-0">
                       <span class="font-black text-pink-800">{{ (item.cashPrice * item.quantity) | currency:'MXN':'symbol-narrow':'1.0-0' }}</span>
-                      <button type="button" class="text-rose-600 font-bold w-7 h-7 rounded-full hover:bg-rose-50" (click)="removeItem(idx)">✕</button>
+                      <button type="button" class="text-rose-600 font-bold w-8 h-8 rounded-full hover:bg-rose-50 flex items-center justify-center" aria-label="Quitar artículo" (click)="removeItem(idx)">
+                        <app-icon name="x" [size]="14" />
+                      </button>
                     </div>
                   </div>
                 }
@@ -184,23 +210,25 @@
         <section class="card-coquette p-5 border border-pink-100 bg-white/95 rounded-3xl space-y-3">
           <h2 class="text-sm font-black text-pink-900 uppercase">3 · Entrega y Fecha</h2>
           <div class="grid grid-cols-2 gap-2">
-            <button type="button" class="p-2.5 rounded-2xl border text-xs font-black flex flex-col items-center gap-1"
+            <button type="button" class="p-2.5 rounded-2xl border text-xs font-black flex flex-col items-center gap-1 text-pink-900 transition-colors"
                     [class.border-pink-500]="deliveryType() === 'Delivery'" [class.bg-pink-50]="deliveryType() === 'Delivery'"
+                    [class.border-pink-200]="deliveryType() !== 'Delivery'"
                     (click)="deliveryType.set('Delivery')">
-              <span>🛵 A Domicilio</span>
+              <span class="inline-flex items-center gap-1.5"><app-icon name="truck" [size]="15" /> A Domicilio</span>
               <span class="text-[11px] font-medium">+{{ shippingCost() | currency:'MXN':'symbol-narrow':'1.0-0' }}</span>
             </button>
-            <button type="button" class="p-2.5 rounded-2xl border text-xs font-black flex flex-col items-center gap-1"
+            <button type="button" class="p-2.5 rounded-2xl border text-xs font-black flex flex-col items-center gap-1 text-pink-900 transition-colors"
                     [class.border-pink-500]="deliveryType() === 'PickUp'" [class.bg-pink-50]="deliveryType() === 'PickUp'"
+                    [class.border-pink-200]="deliveryType() !== 'PickUp'"
                     (click)="deliveryType.set('PickUp')">
-              <span>🛍️ Recoger</span>
+              <span class="inline-flex items-center gap-1.5"><app-icon name="shopping-bag" [size]="15" /> Recoger</span>
               <span class="text-[11px] font-bold text-emerald-700">Gratis</span>
             </button>
           </div>
 
           <div class="p-3.5 rounded-2xl border border-amber-200 bg-amber-50/70 space-y-2">
             <label class="flex items-center justify-between text-xs font-black text-amber-900 cursor-pointer">
-              <span>🌸 Fecha Abierta</span>
+              <span class="inline-flex items-center gap-1.5"><app-icon name="calendar" [size]="14" /> Fecha Abierta</span>
               <input type="checkbox" [ngModel]="isOpenDate()" (ngModelChange)="isOpenDate.set($event)" />
             </label>
             @if (isOpenDate()) {
@@ -211,7 +239,10 @@
           </div>
 
           <div>
-            <label class="label-coquette text-xs">📝 Instrucciones de entrega</label>
+            <label class="label-coquette text-xs inline-flex items-center gap-1.5">
+              <app-icon name="file-text" [size]="13" />
+              Instrucciones de entrega
+            </label>
             <input type="text" class="input-coquette text-xs" placeholder="Señas particulares..." [ngModel]="deliveryInstructions()" (ngModelChange)="deliveryInstructions.set($event)" />
           </div>
         </section>
@@ -220,15 +251,27 @@
         <section class="card-coquette p-5 border border-pink-100 bg-white/95 rounded-3xl space-y-3">
           <h2 class="text-sm font-black text-pink-900 uppercase">4 · Forma de Pago</h2>
           <div class="grid grid-cols-3 gap-1.5">
-            <button type="button" class="p-2 rounded-xl border text-xs font-bold"
+            <button type="button" class="inline-flex min-h-11 items-center justify-center gap-1 p-2 rounded-xl border text-xs font-bold text-pink-900 transition-colors"
                     [class.border-pink-500]="paymentMode() === 'full'" [class.bg-pink-50]="paymentMode() === 'full'"
-                    (click)="paymentMode.set('full')">💖 Liquidado</button>
-            <button type="button" class="p-2 rounded-xl border text-xs font-bold"
+                    [class.border-pink-200]="paymentMode() !== 'full'"
+                    (click)="paymentMode.set('full')">
+              <app-icon name="check-circle" [size]="14" />
+              Liquidado
+            </button>
+            <button type="button" class="inline-flex min-h-11 items-center justify-center gap-1 p-2 rounded-xl border text-xs font-bold text-pink-900 transition-colors"
                     [class.border-pink-500]="paymentMode() === 'delivery'" [class.bg-pink-50]="paymentMode() === 'delivery'"
-                    (click)="paymentMode.set('delivery')">🛵 Al entregar</button>
-            <button type="button" class="p-2 rounded-xl border text-xs font-bold"
+                    [class.border-pink-200]="paymentMode() !== 'delivery'"
+                    (click)="paymentMode.set('delivery')">
+              <app-icon name="truck" [size]="14" />
+              Al entregar
+            </button>
+            <button type="button" class="inline-flex min-h-11 items-center justify-center gap-1 p-2 rounded-xl border text-xs font-bold text-pink-900 transition-colors"
                     [class.border-pink-500]="paymentMode() === 'partial'" [class.bg-pink-50]="paymentMode() === 'partial'"
-                    (click)="paymentMode.set('partial')">💳 Anticipo</button>
+                    [class.border-pink-200]="paymentMode() !== 'partial'"
+                    (click)="paymentMode.set('partial')">
+              <app-icon name="credit-card" [size]="14" />
+              Anticipo
+            </button>
           </div>
 
           @if (paymentMode() !== 'delivery') {
@@ -242,9 +285,9 @@
               <div [class.col-span-2]="paymentMode() === 'full'">
                 <label class="label-coquette text-xs">Método</label>
                 <select class="input-coquette text-xs font-bold" [ngModel]="paymentMethod()" (ngModelChange)="paymentMethod.set($event)">
-                  <option value="Efectivo">💵 Efectivo</option>
-                  <option value="Transferencia">🏦 Transferencia</option>
-                  <option value="Tarjeta">💳 Tarjeta</option>
+                  <option value="Efectivo">Efectivo</option>
+                  <option value="Transferencia">Transferencia</option>
+                  <option value="Tarjeta">Tarjeta</option>
                 </select>
               </div>
             </div>
@@ -267,7 +310,12 @@
           <button type="button" class="btn-coquette btn-pink w-full py-3.5 text-sm font-black disabled:opacity-40"
                   [disabled]="saving() || saleItems().length === 0 || !clientSearch().trim()"
                   (click)="saveCashSale()">
-            {{ saving() ? 'Registrando venta…' : '🌸 Registrar Venta al Contado' }}
+            @if (saving()) {
+              Registrando venta…
+            } @else {
+              <app-icon name="check-circle" [size]="16" />
+              Registrar Venta al Contado
+            }
           </button>
         </section>
       </div>
@@ -278,19 +326,27 @@
     <div class="space-y-4 pb-12">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white p-4 rounded-3xl border border-pink-100">
         <div>
-          <h2 class="text-lg font-black text-pink-900 m-0">Ventas con Fecha Abierta 🌸</h2>
+          <h2 class="text-lg font-black text-pink-900 m-0">Ventas con Fecha Abierta</h2>
           <p class="text-xs text-pink-700 m-0">Listas para incluir en tu próxima ruta.</p>
         </div>
-        <button type="button" class="btn-coquette btn-pink px-4 py-2 text-xs font-black" (click)="goToRouteBuilder()">🗺️ Armar ruta</button>
+        <button type="button" class="btn-coquette btn-pink min-h-11 px-4 py-2 text-xs font-black" (click)="goToRouteBuilder()">
+          <app-icon name="map" [size]="15" />
+          Armar ruta
+        </button>
       </div>
 
       @if (loadingOrders()) {
         <div class="shimmer h-24 rounded-3xl"></div>
       } @else if (openOrders().length === 0) {
         <div class="card-coquette p-10 text-center rounded-3xl bg-white">
-          <span class="text-4xl block mb-2">🎉</span>
+          <span class="icon-tile icon-tile-lg mx-auto mb-3" aria-hidden="true">
+            <app-icon name="party" [size]="26" />
+          </span>
           <p class="text-sm font-black text-pink-900">No hay ventas con fecha abierta pendientes</p>
-          <button type="button" (click)="activeTab.set('form')" class="btn-coquette btn-outline-pink text-xs mt-4 px-4 py-2">✨ Registrar nueva venta</button>
+          <button type="button" (click)="activeTab.set('form')" class="btn-coquette btn-outline-pink text-xs mt-4 px-4 py-2">
+            <app-icon name="plus" [size]="14" />
+            Registrar nueva venta
+          </button>
         </div>
       } @else {
         <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -302,10 +358,16 @@
                     <span class="text-[11px] font-black text-pink-600 uppercase">Pedido #{{ order.orderNumber || order.id }}</span>
                     <h3 class="text-sm font-black text-pink-900">{{ order.clientName }}</h3>
                   </div>
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900">🌸 Fecha abierta</span>
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900">
+                    <app-icon name="calendar" [size]="11" />
+                    Fecha abierta
+                  </span>
                 </div>
                 @if (order.clientAddress) {
-                  <p class="text-xs text-pink-700 line-clamp-2 mb-2">📍 {{ order.clientAddress }}</p>
+                  <p class="text-xs text-pink-700 flex items-start gap-1.5 mb-2">
+                    <app-icon name="map-pin" [size]="13" class="mt-0.5 shrink-0 text-pink-500" />
+                    <span class="line-clamp-2">{{ order.clientAddress }}</span>
+                  </p>
                 }
                 <div class="bg-pink-50/70 rounded-xl p-2 mb-2 space-y-1">
                   @for (item of order.items; track item.id) {
@@ -315,13 +377,23 @@
                 <div class="flex justify-between items-center text-xs">
                   <span>Total: <strong>{{ order.total | currency:'MXN':'symbol-narrow':'1.0-0' }}</strong></span>
                   <span class="font-black" [class.text-rose-700]="order.balanceDue > 0" [class.text-emerald-700]="order.balanceDue <= 0">
-                    {{ order.balanceDue > 0 ? ('Por cobrar: ' + (order.balanceDue | currency:'MXN':'symbol-narrow':'1.0-0')) : '✓ Liquidado' }}
+                    @if (order.balanceDue > 0) {
+                      Por cobrar: {{ order.balanceDue | currency:'MXN':'symbol-narrow':'1.0-0' }}
+                    } @else {
+                      <span class="inline-flex items-center gap-1"><app-icon name="check" [size]="12" /> Liquidado</span>
+                    }
                   </span>
                 </div>
               </div>
               <div class="flex gap-2 pt-2 border-t border-pink-100">
-                <button type="button" class="btn-coquette btn-outline-pink flex-1 py-2 text-xs font-bold" (click)="copyTrackingLink(order)">🔗 Copiar link</button>
-                <button type="button" class="btn-coquette btn-pink flex-1 py-2 text-xs font-bold" (click)="openShareDialog(order)">💬 Compartir</button>
+                <button type="button" class="btn-coquette btn-outline-pink flex-1 py-2 text-xs font-bold" (click)="copyTrackingLink(order)">
+                  <app-icon name="link" [size]="14" />
+                  Copiar link
+                </button>
+                <button type="button" class="btn-coquette btn-pink flex-1 py-2 text-xs font-bold" (click)="openShareDialog(order)">
+                  <app-icon name="message-circle" [size]="14" />
+                  Compartir
+                </button>
               </div>
             </article>
           }
@@ -333,14 +405,20 @@
   @if (showNewProductModal()) {
     <div class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4" (click)="showNewProductModal.set(false)">
       <div class="bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl border border-pink-200 space-y-3" (click)="$event.stopPropagation()">
-        <h3 class="text-base font-black text-pink-900">Nuevo Artículo de Tanda ✨</h3>
+        <h3 class="text-base font-black text-pink-900 flex items-center gap-2">
+          <app-icon name="sparkles" [size]="17" class="text-pink-600" />
+          Nuevo Artículo de Tanda
+        </h3>
         <div>
           <label class="label-coquette text-xs">Nombre del artículo</label>
           <input type="text" class="input-coquette text-xs font-bold" [ngModel]="newProductName()" (ngModelChange)="newProductName.set($event)" />
         </div>
         <div class="grid grid-cols-2 gap-2">
           <div>
-            <label class="label-coquette text-xs">💵 Contado $</label>
+            <label class="label-coquette text-xs inline-flex items-center gap-1">
+              <app-icon name="banknote" [size]="13" />
+              Contado $
+            </label>
             <input type="number" class="input-coquette text-xs font-black" [ngModel]="newProductCashPrice()" (ngModelChange)="newProductCashPrice.set($event)" />
           </div>
           <div>
@@ -361,12 +439,20 @@
   @if (createdOrder(); as created) {
     <div class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4" (click)="createdOrder.set(null)">
       <div class="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-pink-200 text-center space-y-3" (click)="$event.stopPropagation()">
-        <span class="text-5xl block">🎉</span>
+        <span class="icon-tile icon-tile-lg icon-tile-emerald mx-auto" aria-hidden="true">
+          <app-icon name="check-circle" [size]="28" />
+        </span>
         <h3 class="text-xl font-black text-pink-900">¡Venta registrada!</h3>
         <p class="text-xs text-pink-700">Pedido #{{ created.orderNumber || created.id }} · {{ created.clientName }}</p>
         <div class="flex flex-col gap-2 pt-2">
-          <button type="button" class="btn-coquette btn-pink w-full py-2.5 text-xs font-black" (click)="openShareDialog(created)">💬 Enviar enlace a la clienta</button>
-          <button type="button" class="btn-coquette btn-outline-pink w-full py-2.5 text-xs font-bold" (click)="copyTrackingLink(created)">🔗 Copiar enlace</button>
+          <button type="button" class="btn-coquette btn-pink w-full py-2.5 text-xs font-black" (click)="openShareDialog(created)">
+            <app-icon name="send" [size]="15" />
+            Enviar enlace a la clienta
+          </button>
+          <button type="button" class="btn-coquette btn-outline-pink w-full py-2.5 text-xs font-bold" (click)="copyTrackingLink(created)">
+            <app-icon name="link" [size]="15" />
+            Copiar enlace
+          </button>
           <button type="button" class="text-xs text-pink-700 font-bold py-1.5" (click)="createdOrder.set(null)">Cerrar</button>
         </div>
       </div>

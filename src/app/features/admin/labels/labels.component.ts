@@ -26,6 +26,8 @@ import {
     UniversalLabelPrinterService,
     UniversalOutputAction
 } from '../../../core/services/labels/universal-label-printer.service';
+import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
+import { AppIconName } from '../../../shared/components/app-icon/app-icon.registry';
 import { LabelStudioComponent } from './label-studio.component';
 
 type LabelsTab = 'queue' | 'studio' | 'printer';
@@ -33,7 +35,7 @@ type LabelsTab = 'queue' | 'studio' | 'printer';
 @Component({
     selector: 'app-labels',
     standalone: true,
-    imports: [CommonModule, DatePipe, FormsModule, LabelStudioComponent],
+    imports: [CommonModule, DatePipe, FormsModule, LabelStudioComponent, AppIconComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     templateUrl: './labels.component.html',
     styleUrl: './labels.component.css'
@@ -156,6 +158,13 @@ export class LabelsComponent implements OnInit {
         this.loadRecentJobs();
     }
 
+    recommendedIcon(action: UniversalOutputAction): AppIconName {
+        if (action === 'share-pdf' || action === 'share-png') return 'share';
+        if (action === 'rawbt') return 'zap';
+        if (action === 'pdf') return 'file-text';
+        return 'printer';
+    }
+
     loadPackages(): void {
         this.loadingPackages.set(true);
         this.api.getAvailableLabelPackages(100).subscribe({
@@ -208,7 +217,7 @@ export class LabelsComponent implements OnInit {
             if (large) this.selectedTemplateId.set(large.id);
         }
         this.showWizard.set(false);
-        this.toast.success('¡Impresora configurada para este dispositivo! ✨');
+        this.toast.success('¡Impresora configurada para este dispositivo!');
     }
 
     profileTipForDevice(profile: GuidedPrinterProfile): string {
@@ -333,7 +342,7 @@ export class LabelsComponent implements OnInit {
                 this.api.updateLabelPrintJobStatus(job.id, { status: 'SentToSystem', output: 'BluetoothDirect' })
             ).catch(() => undefined);
             this.loadRecentJobs();
-            this.toast.success('Etiquetas enviadas directo por Bluetooth 🖨️');
+            this.toast.success('Etiquetas enviadas directo por Bluetooth.');
         } catch (err: unknown) {
             const msg = err instanceof Error ? err.message : 'No pudimos enviar por Bluetooth.';
             this.toast.error(msg);
@@ -391,13 +400,13 @@ export class LabelsComponent implements OnInit {
                 this.calibrationPreviewUrl.set(pages[0]?.canvas.toDataURL('image/png') ?? null);
             } else if (action === 'print') {
                 await this.printer.printPages(pages, 'Prueba de calibración · Nenis App');
-                this.toast.success('Prueba enviada a tu impresora 🧪');
+                this.toast.success('Prueba enviada a tu impresora.');
             } else if (action === 'pdf') {
                 this.printer.downloadPdf(pages, 'prueba-calibracion-etiqueta');
-                this.toast.success('PDF sin pérdida de calibración descargado 📄');
+                this.toast.success('PDF sin pérdida de calibración descargado.');
             } else {
                 await this.printer.sharePages(pages, 'prueba-calibracion-etiqueta', 'pdf');
-                this.toast.success('PDF de calibración listo para compartir 📲');
+                this.toast.success('PDF de calibración listo para compartir.');
             }
         } catch (err) {
             this.toast.error(err instanceof Error ? err.message : 'No pudimos generar la prueba de calibración.');
@@ -410,28 +419,28 @@ export class LabelsComponent implements OnInit {
         const countText = `${result.labelCount} ${result.labelCount === 1 ? 'etiqueta' : 'etiquetas'}`;
         switch (result.deliveredVia) {
             case 'zip-download':
-                this.toast.success(`Paquete .ZIP con ${result.pageCount} imágenes PNG descargado 🗜️`);
+                this.toast.success(`Paquete .ZIP con ${result.pageCount} imágenes PNG descargado.`);
                 break;
             case 'png-download':
-                this.toast.success('Imagen PNG descargada 🖼️');
+                this.toast.success('Imagen PNG descargada.');
                 break;
             case 'pdf-download':
-                this.toast.success(`PDF exacto (${countText}, ${result.pageCount} pág.) descargado 📄`);
+                this.toast.success(`PDF exacto (${countText}, ${result.pageCount} pág.) descargado.`);
                 break;
             case 'pdf-viewer':
-                this.toast.success(`PDF abierto (${result.pageCount} pág.) listo para imprimir / AirPrint 🖨️`);
+                this.toast.success(`PDF abierto (${result.pageCount} pág.) listo para imprimir / AirPrint.`);
                 break;
             case 'rawbt':
-                this.toast.success(`${countText} enviadas directo a RawBT ⚡`);
+                this.toast.success(`${countText} enviadas directo a RawBT.`);
                 break;
             case 'shared':
-                this.toast.success(`Listo para imprimir desde tu app (${countText}) 📲`);
+                this.toast.success(`Listo para imprimir desde tu app (${countText}).`);
                 break;
             case 'raw-download':
-                this.toast.success(`Archivo térmico .${action.toUpperCase()} listo ⚡`);
+                this.toast.success(`Archivo térmico .${action.toUpperCase()} listo.`);
                 break;
             default:
-                this.toast.success(`${countText} enviadas a impresión 🖨️`);
+                this.toast.success(`${countText} enviadas a impresión.`);
                 break;
         }
     }

@@ -1,11 +1,15 @@
-<div class="reports-shell space-y-4 sm:space-y-6">
+<div class="reports-shell page-shell space-y-4 sm:space-y-6">
   <!-- ══ HEADER COMPACTO ══ -->
-  <header class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-    <div class="min-w-0">
-      <h1 class="text-2xl font-black tracking-tight text-pink-950 sm:text-3xl">📊 Reportes</h1>
-      <p class="mt-0.5 text-xs font-semibold text-pink-600 sm:text-sm">
-        {{ headerSubtitle() }}
-      </p>
+  <header class="page-header">
+    <div class="page-title-group">
+      <div class="icon-tile">
+        <app-icon name="bar-chart" [size]="22" />
+      </div>
+      <div class="min-w-0">
+        <p class="page-eyebrow">Analítica y Cobranza</p>
+        <h1 class="page-title">Reportes</h1>
+        <p class="page-subtitle">{{ headerSubtitle() }}</p>
+      </div>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
@@ -14,9 +18,11 @@
               [disabled]="exportingExcel()"
               (click)="exportToExcel()">
         @if (exportingExcel()) {
-          <span>⏳ Generando…</span>
+          <app-icon name="clock" [size]="15" />
+          <span>Generando…</span>
         } @else {
-          <span>📥 Exportar Excel</span>
+          <app-icon name="download" [size]="15" />
+          <span>Exportar Excel</span>
         }
       </button>
 
@@ -25,9 +31,11 @@
               [disabled]="loading() || !data() || loadingInsights()"
               (click)="openGeminiModal()">
         @if (loadingInsights()) {
-          <span>✨ Analizando…</span>
+          <app-icon name="sparkles" [size]="15" />
+          <span>Analizando…</span>
         } @else {
-          <span>🧠 Análisis IA</span>
+          <app-icon name="brain" [size]="15" />
+          <span>Análisis IA</span>
         }
       </button>
     </div>
@@ -42,7 +50,7 @@
               [class.report-tab-btn--inactive]="activeTab() !== tab.id"
               [attr.aria-current]="activeTab() === tab.id ? 'page' : null"
               (click)="selectTab(tab.id)">
-        <span aria-hidden="true">{{ tab.icon }}</span>
+        <app-icon [name]="tab.icon" [size]="15" />
         <span>{{ tab.label }}</span>
         @if (tab.id === 'porCobrar' && unpaidOrders().length > 0) {
           <span class="rounded-full px-1.5 py-0.5 text-[10px] font-black leading-none"
@@ -70,10 +78,11 @@
             </button>
           }
           <button type="button"
-                  class="preset-chip"
+                  class="preset-chip inline-flex items-center gap-1.5"
                   [class.preset-chip--active]="showCustomDates() || activePreset() === 'custom'"
                   (click)="toggleCustomDates()">
-            📅 Fechas
+            <app-icon name="calendar" [size]="13" />
+            <span>Fechas</span>
           </button>
         </div>
 
@@ -83,7 +92,7 @@
                 aria-label="Actualizar datos"
                 title="Actualizar datos"
                 (click)="refreshAll()">
-          <span [class.animate-spin]="loading()">↻</span>
+          <app-icon name="refresh" [size]="16" [class.animate-spin]="loading()" />
         </button>
       </div>
 
@@ -91,7 +100,10 @@
         <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
           @if (salesPeriods().length > 0) {
             <label class="block min-w-0">
-              <span class="label-coquette mb-1 block text-[10px]">✂️ Corte de Venta</span>
+              <span class="label-coquette mb-1 inline-flex items-center gap-1.5 text-[10px]">
+                <app-icon name="scissors" [size]="12" />
+                <span>Corte de Venta</span>
+              </span>
               <select class="input-coquette ios-field min-h-11 w-full bg-white"
                       [ngModel]="selectedPeriodId()"
                       (ngModelChange)="onSalesPeriodChange($event)">
@@ -139,7 +151,10 @@
                 [class.ring-pink-400]="unpaidStatusFilter() === 'todos'"
                 (click)="unpaidStatusFilter.set('todos')">
           <div class="kpi-accent bg-pink-500"></div>
-          <p class="text-[10px] font-black uppercase tracking-wider text-pink-600">💸 Total por cobrar</p>
+          <p class="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-pink-600">
+            <app-icon name="wallet" [size]="13" />
+            <span>Total por cobrar</span>
+          </p>
           <div class="mt-1 flex items-baseline justify-between gap-2">
             <p class="text-2xl font-black text-pink-950">
               {{ unpaidTotal() | currency:'MXN':'symbol-narrow':'1.0-0' }}
@@ -157,7 +172,10 @@
                 [class.bg-rose-50/80]="unpaidDeliveredCount() > 0"
                 (click)="unpaidStatusFilter.set('entregados')">
           <div class="kpi-accent bg-rose-500"></div>
-          <p class="text-[10px] font-black uppercase tracking-wider text-rose-600">⚠️ Entregados sin cobrar</p>
+          <p class="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-rose-600">
+            <app-icon name="alert-triangle" [size]="13" />
+            <span>Entregados sin cobrar</span>
+          </p>
           <div class="mt-1 flex items-baseline justify-between gap-2">
             <p class="text-2xl font-black text-rose-700">
               {{ unpaidDeliveredAmount() | currency:'MXN':'symbol-narrow':'1.0-0' }}
@@ -175,7 +193,10 @@
                 [class.ring-amber-400]="unpaidStatusFilter() === 'proceso'"
                 (click)="unpaidStatusFilter.set('proceso')">
           <div class="kpi-accent bg-amber-400"></div>
-          <p class="text-[10px] font-black uppercase tracking-wider text-amber-700">⏳ En proceso / por entregar</p>
+          <p class="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-amber-700">
+            <app-icon name="clock" [size]="13" />
+            <span>En proceso / por entregar</span>
+          </p>
           <div class="mt-1 flex items-baseline justify-between gap-2">
             <p class="text-2xl font-black text-amber-900">
               {{ unpaidInProgressAmount() | currency:'MXN':'symbol-narrow':'1.0-0' }}
@@ -190,20 +211,25 @@
       <!-- Barra de búsqueda, corte y orden -->
       <div class="card-coquette space-y-3 border border-pink-100 bg-white/85 p-3.5 sm:p-4">
         <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto]">
-          <input type="search"
-                 class="input-coquette ios-field min-h-11 w-full"
-                 placeholder="🔍 Buscar clienta, teléfono o #pedido…"
-                 [ngModel]="searchUnpaid()"
-                 (ngModelChange)="searchUnpaid.set($event)" />
+          <div class="relative min-w-0">
+            <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-pink-400">
+              <app-icon name="search" [size]="16" />
+            </span>
+            <input type="search"
+                   class="input-coquette ios-field min-h-11 w-full !pl-10"
+                   placeholder="Buscar clienta, teléfono o #pedido…"
+                   [ngModel]="searchUnpaid()"
+                   (ngModelChange)="searchUnpaid.set($event)" />
+          </div>
 
           <div class="grid grid-cols-2 gap-2">
             <select class="input-coquette ios-field min-h-11 w-full bg-white"
                     aria-label="Ordenar cuentas por cobrar"
                     [ngModel]="unpaidSort()"
                     (ngModelChange)="unpaidSort.set($event)">
-              <option value="urgentes">🔥 Urgentes primero</option>
-              <option value="mayor">💰 Mayor saldo</option>
-              <option value="antiguos">🕒 Más antiguos</option>
+              <option value="urgentes">Urgentes primero</option>
+              <option value="mayor">Mayor saldo</option>
+              <option value="antiguos">Más antiguos</option>
             </select>
 
             @if (salesPeriods().length > 0) {
@@ -211,7 +237,7 @@
                       aria-label="Filtrar por corte de venta"
                       [ngModel]="unpaidPeriodId()"
                       (ngModelChange)="onUnpaidPeriodChange($event)">
-                <option [ngValue]="null">✂️ Todos los cortes</option>
+                <option [ngValue]="null">Todos los cortes</option>
                 @for (period of salesPeriods(); track period.id) {
                   <option [ngValue]="period.id">{{ period.name }}</option>
                 }
@@ -221,7 +247,8 @@
                       class="btn-coquette min-h-11 border border-pink-200 bg-white px-3 text-xs font-extrabold text-pink-700"
                       [disabled]="loadingUnpaid()"
                       (click)="loadUnpaid()">
-                {{ loadingUnpaid() ? '⏳…' : '↻ Actualizar' }}
+                <app-icon name="refresh" [size]="14" [class.animate-spin]="loadingUnpaid()" />
+                <span>{{ loadingUnpaid() ? 'Cargando…' : 'Actualizar' }}</span>
               </button>
             }
           </div>
@@ -231,7 +258,8 @@
                     class="btn-coquette min-h-11 border border-pink-200 bg-white px-4 text-xs font-extrabold text-pink-700"
                     [disabled]="loadingUnpaid()"
                     (click)="loadUnpaid()">
-              {{ loadingUnpaid() ? '⏳…' : '↻ Actualizar' }}
+              <app-icon name="refresh" [size]="14" [class.animate-spin]="loadingUnpaid()" />
+              <span>{{ loadingUnpaid() ? 'Cargando…' : 'Actualizar' }}</span>
             </button>
           }
         </div>
@@ -239,7 +267,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-pink-600">
           <span>
             Mostrando <strong>{{ filteredUnpaid().length }}</strong> de {{ unpaidOrders().length }} pedidos con saldo ·
-            Toca <strong>✅ Cobrar</strong> para registrar el pago al instante.
+            Toca <strong>Cobrar</strong> para registrar el pago al instante.
           </span>
           @if (searchUnpaid() || unpaidStatusFilter() !== 'todos' || unpaidPeriodId() !== null) {
             <button type="button"
@@ -260,12 +288,14 @@
         </div>
       } @else if (filteredUnpaid().length === 0) {
         <div class="card-coquette bg-white/85 px-6 py-14 text-center">
-          <div class="text-5xl">🎉</div>
+          <div class="icon-tile icon-tile-lg icon-tile-emerald mx-auto">
+            <app-icon [name]="unpaidOrders().length === 0 ? 'check-circle' : 'search'" [size]="28" />
+          </div>
           <h2 class="mt-3 text-xl font-black text-pink-950">
             {{ unpaidOrders().length === 0 ? '¡Sin saldos pendientes!' : 'Ningún pedido coincide con tu filtro' }}
           </h2>
           <p class="mt-1 text-xs font-medium text-pink-600 sm:text-sm">
-            {{ unpaidOrders().length === 0 ? 'Todas tus clientas están al corriente con sus pagos 💖' : 'Prueba limpiando la búsqueda o cambiando el estado.' }}
+            {{ unpaidOrders().length === 0 ? 'Todas tus clientas están al corriente con sus pagos.' : 'Prueba limpiando la búsqueda o cambiando el estado.' }}
           </p>
         </div>
       } @else {
@@ -290,22 +320,33 @@
                       {{ getFolio(order) }}
                     </span>
                   </div>
-                  <p class="mt-0.5 text-[11px] font-semibold text-pink-500">
-                    {{ order.createdAt | date:'dd MMM yyyy' }}
+                  <p class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-semibold text-pink-500">
+                    <span>{{ order.createdAt | date:'dd MMM yyyy' }}</span>
                     @if (order.salesPeriodName) {
-                      <span> · ✂️ {{ order.salesPeriodName }}</span>
+                      <span class="inline-flex items-center gap-1">
+                        <app-icon name="scissors" [size]="11" />
+                        {{ order.salesPeriodName }}
+                      </span>
                     }
                     @if (order.clientPhone) {
-                      <span> · 📞 {{ order.clientPhone }}</span>
+                      <span class="inline-flex items-center gap-1">
+                        <app-icon name="phone" [size]="11" />
+                        {{ order.clientPhone }}
+                      </span>
                     }
                   </p>
                 </div>
 
-                <span class="shrink-0 rounded-full px-2.5 py-1 text-[10px] font-black"
+                <span class="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-black"
                       [class]="isDeliveredUnpaid(order)
                         ? 'bg-rose-500 text-white'
                         : 'bg-amber-100 text-amber-800'">
-                  {{ isDeliveredUnpaid(order) ? '⚠️ Entregado' : getStatusLabel(order.status) }}
+                  @if (isDeliveredUnpaid(order)) {
+                    <app-icon name="alert-triangle" [size]="11" />
+                    <span>Entregado</span>
+                  } @else {
+                    <span>{{ getStatusLabel(order.status) }}</span>
+                  }
                 </span>
               </div>
 
@@ -336,7 +377,8 @@
                 <button type="button"
                         class="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 text-sm font-black text-white shadow-sm active:scale-[0.98]"
                         (click)="openQuickCollect(order)">
-                  <span>✅ Cobrar</span>
+                  <app-icon name="check-circle" [size]="16" />
+                  <span>Cobrar</span>
                   <span class="rounded-full bg-white/20 px-2 py-0.5 text-xs">
                     {{ order.balanceDue | currency:'MXN':'symbol-narrow':'1.0-2' }}
                   </span>
@@ -347,22 +389,26 @@
                   <button type="button"
                           class="flex min-h-11 items-center justify-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-2 text-[11px] font-black text-emerald-800 active:scale-95"
                           (click)="remindPayment(order)">
-                    💬 Avisar
+                    <app-icon name="message-circle" [size]="14" />
+                    <span>Avisar</span>
                   </button>
                   <button type="button"
                           class="flex min-h-11 items-center justify-center gap-1 rounded-xl border border-pink-200 bg-white px-2 text-[11px] font-extrabold text-pink-700 active:scale-95"
                           (click)="copyOrderLink(order)">
-                    🔗 Link
+                    <app-icon name="link" [size]="14" />
+                    <span>Link</span>
                   </button>
                   <button type="button"
                           class="flex min-h-11 items-center justify-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-2 text-[11px] font-extrabold text-amber-800 active:scale-95"
                           (click)="requestOrderAction('cancel', order)">
-                    🚫 Canc.
+                    <app-icon name="ban" [size]="14" />
+                    <span>Canc.</span>
                   </button>
                   <button type="button"
                           class="flex min-h-11 items-center justify-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2 text-[11px] font-extrabold text-rose-700 active:scale-95"
                           (click)="requestOrderAction('delete', order)">
-                    🗑️ Borrar
+                    <app-icon name="trash" [size]="14" />
+                    <span>Borrar</span>
                   </button>
                 </div>
               </div>
@@ -402,23 +448,34 @@
                           {{ getFolio(order) }}
                         </span>
                       </div>
-                      <p class="mt-0.5 text-[11px] text-pink-500">
-                        {{ order.createdAt | date:'dd MMM yyyy' }}
+                      <p class="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-pink-500">
+                        <span>{{ order.createdAt | date:'dd MMM yyyy' }}</span>
                         @if (order.salesPeriodName) {
-                          <span> · ✂️ {{ order.salesPeriodName }}</span>
+                          <span class="inline-flex items-center gap-1">
+                            <app-icon name="scissors" [size]="11" />
+                            {{ order.salesPeriodName }}
+                          </span>
                         }
                         @if (order.clientPhone) {
-                          <span> · 📞 {{ order.clientPhone }}</span>
+                          <span class="inline-flex items-center gap-1">
+                            <app-icon name="phone" [size]="11" />
+                            {{ order.clientPhone }}
+                          </span>
                         }
                       </p>
                     </td>
 
                     <td class="px-3 py-3">
-                      <span class="inline-flex rounded-full px-2.5 py-1 text-[11px] font-black"
+                      <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-black"
                             [class]="isDeliveredUnpaid(order)
                               ? 'bg-rose-500 text-white'
                               : 'bg-amber-100 text-amber-800'">
-                        {{ isDeliveredUnpaid(order) ? '⚠️ Entregado sin cobrar' : getStatusLabel(order.status) }}
+                        @if (isDeliveredUnpaid(order)) {
+                          <app-icon name="alert-triangle" [size]="12" />
+                          <span>Entregado sin cobrar</span>
+                        } @else {
+                          <span>{{ getStatusLabel(order.status) }}</span>
+                        }
                       </span>
                     </td>
 
@@ -437,31 +494,36 @@
                         <button type="button"
                                 class="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 text-xs font-black text-white shadow-sm hover:bg-emerald-700 active:scale-95"
                                 (click)="openQuickCollect(order)">
-                          ✅ Cobrar
+                          <app-icon name="check-circle" [size]="14" />
+                          <span>Cobrar</span>
                         </button>
                         <button type="button"
-                                class="inline-flex min-h-10 items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
+                                class="inline-flex min-h-10 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
                                 title="Enviar recordatorio de pago"
+                                aria-label="Enviar recordatorio de pago"
                                 (click)="remindPayment(order)">
-                          💬
+                          <app-icon name="message-circle" [size]="15" />
                         </button>
                         <button type="button"
                                 class="inline-flex min-h-10 items-center justify-center rounded-xl border border-pink-200 bg-white px-2.5 text-xs font-bold text-pink-700 hover:bg-pink-50"
                                 title="Copiar enlace del pedido"
+                                aria-label="Copiar enlace del pedido"
                                 (click)="copyOrderLink(order)">
-                          🔗
+                          <app-icon name="link" [size]="15" />
                         </button>
                         <button type="button"
                                 class="inline-flex min-h-10 items-center justify-center rounded-xl border border-amber-200 bg-amber-50 px-2.5 text-xs font-bold text-amber-800 hover:bg-amber-100"
                                 title="Cancelar pedido"
+                                aria-label="Cancelar pedido"
                                 (click)="requestOrderAction('cancel', order)">
-                          🚫
+                          <app-icon name="ban" [size]="15" />
                         </button>
                         <button type="button"
                                 class="inline-flex min-h-10 items-center justify-center rounded-xl border border-rose-200 bg-rose-50 px-2.5 text-xs font-bold text-rose-700 hover:bg-rose-100"
                                 title="Eliminar pedido"
+                                aria-label="Eliminar pedido"
                                 (click)="requestOrderAction('delete', order)">
-                          🗑️
+                          <app-icon name="trash" [size]="15" />
                         </button>
                       </div>
                     </td>
@@ -517,16 +579,22 @@
             <button type="button"
                     class="flex w-full items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50/90 px-4 py-3 text-left transition-colors hover:bg-rose-100/80 active:scale-[0.99]"
                     (click)="goToUnpaidDelivered()">
-              <div class="min-w-0">
-                <p class="text-xs font-black text-rose-800 sm:text-sm">
-                  ⚠️ Tienes {{ unpaidDeliveredCount() }} pedido{{ unpaidDeliveredCount() === 1 ? '' : 's' }} entregado{{ unpaidDeliveredCount() === 1 ? '' : 's' }} sin cobrar
-                </p>
-                <p class="mt-0.5 text-[11px] font-semibold text-rose-600">
-                  {{ unpaidDeliveredAmount() | currency:'MXN':'symbol-narrow':'1.0-0' }} pendientes — toca aquí para cobrar rápido
-                </p>
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="icon-tile icon-tile-sm icon-tile-rose">
+                  <app-icon name="alert-triangle" [size]="16" />
+                </span>
+                <div class="min-w-0">
+                  <p class="text-xs font-black text-rose-800 sm:text-sm">
+                    Tienes {{ unpaidDeliveredCount() }} pedido{{ unpaidDeliveredCount() === 1 ? '' : 's' }} entregado{{ unpaidDeliveredCount() === 1 ? '' : 's' }} sin cobrar
+                  </p>
+                  <p class="mt-0.5 text-[11px] font-semibold text-rose-600">
+                    {{ unpaidDeliveredAmount() | currency:'MXN':'symbol-narrow':'1.0-0' }} pendientes — toca aquí para cobrar rápido
+                  </p>
+                </div>
               </div>
-              <span class="shrink-0 rounded-full bg-rose-500 px-3 py-1.5 text-xs font-black text-white">
-                Cobrar →
+              <span class="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-500 px-3 py-1.5 text-xs font-black text-white">
+                <span>Cobrar</span>
+                <app-icon name="arrow-right" [size]="13" />
               </span>
             </button>
           }
@@ -535,16 +603,20 @@
           <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <article class="kpi-card">
               <div class="kpi-accent bg-pink-500"></div>
-              <p class="text-[10px] font-black uppercase tracking-wider text-pink-500">💰 Vendido</p>
+              <p class="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-pink-500">
+                <app-icon name="coins" [size]="13" />
+                <span>Vendido</span>
+              </p>
               <p class="mt-1.5 text-xl font-black tracking-tight text-pink-950 sm:text-2xl">
                 {{ r.totalRevenue | currency:'MXN':'symbol-narrow':'1.0-0' }}
               </p>
               <div class="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
                 <span class="text-pink-500">{{ r.deliveredOrders }} entregados</span>
                 @if (revenueGrowth() !== 0) {
-                  <span class="rounded-full px-1.5 py-0.5 text-[10px] font-black"
+                  <span class="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-black"
                         [class]="revenueGrowth() > 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'">
-                    {{ revenueGrowth() > 0 ? '↑ +' : '↓ ' }}{{ revenueGrowth() | number:'1.0-1' }}%
+                    <app-icon [name]="revenueGrowth() > 0 ? 'trending-up' : 'trending-down'" [size]="11" />
+                    <span>{{ revenueGrowth() > 0 ? '+' : '' }}{{ revenueGrowth() | number:'1.0-1' }}%</span>
                   </span>
                 }
               </div>
@@ -552,7 +624,10 @@
 
             <article class="kpi-card">
               <div class="kpi-accent bg-emerald-500"></div>
-              <p class="text-[10px] font-black uppercase tracking-wider text-emerald-600">💸 Cobrado real</p>
+              <p class="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-emerald-600">
+                <app-icon name="wallet" [size]="13" />
+                <span>Cobrado real</span>
+              </p>
               <p class="mt-1.5 text-xl font-black tracking-tight text-emerald-800 sm:text-2xl">
                 {{ r.totalCollected | currency:'MXN':'symbol-narrow':'1.0-0' }}
               </p>
@@ -570,7 +645,10 @@
 
             <article class="kpi-card">
               <div class="kpi-accent bg-amber-500"></div>
-              <p class="text-[10px] font-black uppercase tracking-wider text-amber-600">📦 Inversión y gastos</p>
+              <p class="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-amber-600">
+                <app-icon name="package" [size]="13" />
+                <span>Inversión y gastos</span>
+              </p>
               <p class="mt-1.5 text-xl font-black tracking-tight text-amber-900 sm:text-2xl">
                 {{ (r.totalInvestment + r.totalExpenses) | currency:'MXN':'symbol-narrow':'1.0-0' }}
               </p>
@@ -581,7 +659,10 @@
 
             <article class="kpi-card">
               <div class="kpi-accent" [class]="r.cashBalance >= 0 ? 'bg-indigo-500' : 'bg-rose-500'"></div>
-              <p class="text-[10px] font-black uppercase tracking-wider text-indigo-600">💎 Utilidad en mano</p>
+              <p class="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-indigo-600">
+                <app-icon name="gem" [size]="13" />
+                <span>Utilidad en mano</span>
+              </p>
               <p class="mt-1.5 text-xl font-black tracking-tight sm:text-2xl"
                  [class]="r.cashBalance >= 0 ? 'text-indigo-900' : 'text-rose-700'">
                 {{ r.cashBalance | currency:'MXN':'symbol-narrow':'1.0-0' }}
@@ -596,13 +677,17 @@
           <div class="card-coquette border border-pink-100 bg-white/85 p-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="min-w-0">
-                <p class="text-xs font-black text-pink-950">🎯 Meta del periodo</p>
+                <p class="inline-flex items-center gap-1.5 text-xs font-black text-pink-950">
+                  <app-icon name="target" [size]="15" class="text-pink-600" />
+                  <span>Meta del periodo</span>
+                </p>
                 @if (monthlyGoal() > 0 && !editingGoal()) {
-                  <p class="mt-0.5 text-[11px] font-semibold text-pink-600">
+                  <p class="mt-0.5 inline-flex items-center gap-1.5 text-[11px] font-semibold text-pink-600">
                     @if (goalProgress().achieved) {
-                      🎉 ¡Meta alcanzada! Cobraste {{ r.totalCollected | currency:'MXN':'symbol-narrow':'1.0-0' }} de {{ monthlyGoal() | currency:'MXN':'symbol-narrow':'1.0-0' }}
+                      <app-icon name="party" [size]="13" class="text-emerald-600" />
+                      <span>¡Meta alcanzada! Cobraste {{ r.totalCollected | currency:'MXN':'symbol-narrow':'1.0-0' }} de {{ monthlyGoal() | currency:'MXN':'symbol-narrow':'1.0-0' }}</span>
                     } @else {
-                      Te faltan {{ goalProgress().remaining | currency:'MXN':'symbol-narrow':'1.0-0' }} para tu meta de {{ monthlyGoal() | currency:'MXN':'symbol-narrow':'1.0-0' }}
+                      <span>Te faltan {{ goalProgress().remaining | currency:'MXN':'symbol-narrow':'1.0-0' }} para tu meta de {{ monthlyGoal() | currency:'MXN':'symbol-narrow':'1.0-0' }}</span>
                     }
                   </p>
                 } @else if (!editingGoal()) {
@@ -614,9 +699,10 @@
 
               @if (!editingGoal()) {
                 <button type="button"
-                        class="min-h-9 rounded-full border border-pink-200 bg-pink-50 px-3 text-[11px] font-black text-pink-700 hover:bg-pink-100"
+                        class="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-pink-200 bg-pink-50 px-3 text-[11px] font-black text-pink-700 hover:bg-pink-100"
                         (click)="startEditingGoal()">
-                  {{ monthlyGoal() > 0 ? '✏️ Editar meta' : '+ Poner meta' }}
+                  <app-icon [name]="monthlyGoal() > 0 ? 'edit' : 'plus'" [size]="13" />
+                  <span>{{ monthlyGoal() > 0 ? 'Editar meta' : 'Poner meta' }}</span>
                 </button>
               }
             </div>
@@ -664,7 +750,12 @@
           <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <div class="card-coquette border border-pink-100 bg-white/90 p-4 sm:p-5">
               <div class="mb-3 flex items-center justify-between gap-2">
-                <h2 class="text-sm font-black text-pink-950 sm:text-base">📈 Ventas por día</h2>
+                <h2 class="inline-flex items-center gap-2 text-sm font-black text-pink-950 sm:text-base">
+                  <span class="icon-tile icon-tile-sm">
+                    <app-icon name="trending-up" [size]="15" />
+                  </span>
+                  <span>Ventas por día</span>
+                </h2>
                 <span class="rounded-full bg-pink-50 px-2.5 py-1 text-[10px] font-black text-pink-600">
                   {{ r.totalOrders }} pedidos
                 </span>
@@ -680,7 +771,12 @@
 
             <div class="card-coquette border border-pink-100 bg-white/90 p-4 sm:p-5">
               <div class="mb-3 flex items-center justify-between gap-2">
-                <h2 class="text-sm font-black text-pink-950 sm:text-base">💳 Métodos de cobro</h2>
+                <h2 class="inline-flex items-center gap-2 text-sm font-black text-pink-950 sm:text-base">
+                  <span class="icon-tile icon-tile-sm icon-tile-emerald">
+                    <app-icon name="credit-card" [size]="15" />
+                  </span>
+                  <span>Métodos de cobro</span>
+                </h2>
                 <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-black text-emerald-700">
                   {{ r.totalCollected | currency:'MXN':'symbol-narrow':'1.0-0' }}
                 </span>
@@ -700,11 +796,13 @@
       <!-- ── TAB 2: FINANZAS ── -->
       @if (activeTab() === 'financiero') {
         <section class="tab-panel-enter space-y-4 sm:space-y-5" aria-label="Detalle financiero">
-          <!-- Alerta de fugas accionable (AHORA SÍ NAVEGA A POR COBRAR → ENTREGADOS) -->
+          <!-- Alerta de fugas accionable -->
           @if (r.unassignedPaymentOrders > 0) {
             <div class="flex flex-col gap-3 rounded-3xl border border-rose-200 bg-rose-50/90 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
               <div class="flex items-start gap-3">
-                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-rose-500 text-xl text-white">⚠️</span>
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-rose-500 text-white">
+                  <app-icon name="alert-triangle" [size]="20" />
+                </span>
                 <div>
                   <h2 class="text-sm font-black text-rose-900 sm:text-base">
                     {{ r.unassignedPaymentOrders }} pedidos entregados sin liquidar en este periodo
@@ -717,7 +815,8 @@
               <button type="button"
                       class="btn-coquette min-h-11 shrink-0 bg-rose-600 px-4 text-xs font-black text-white shadow-sm active:scale-95"
                       (click)="goToUnpaidDelivered()">
-                Rastrear y cobrar →
+                <span>Rastrear y cobrar</span>
+                <app-icon name="arrow-right" [size]="14" />
               </button>
             </div>
           }
@@ -727,7 +826,12 @@
             <!-- Desglose por método -->
             <div class="card-coquette space-y-3 border border-pink-100 bg-white/90 p-4 sm:p-5">
               <div class="flex items-center justify-between">
-                <h2 class="text-sm font-black text-pink-950 sm:text-base">💳 Ingresos por método</h2>
+                <h2 class="inline-flex items-center gap-2 text-sm font-black text-pink-950 sm:text-base">
+                  <span class="icon-tile icon-tile-sm">
+                    <app-icon name="credit-card" [size]="15" />
+                  </span>
+                  <span>Ingresos por método</span>
+                </h2>
                 <span class="text-xs font-black text-emerald-700">
                   {{ r.totalCollected | currency:'MXN':'symbol-narrow':'1.0-2' }}
                 </span>
@@ -736,7 +840,10 @@
               @for (item of paymentBreakdown(); track item.label) {
                 <div class="rounded-2xl border border-pink-100/80 bg-pink-50/35 p-3">
                   <div class="flex items-center justify-between gap-2 text-xs sm:text-sm">
-                    <span class="font-extrabold text-pink-950">{{ item.icon }} {{ item.label }}</span>
+                    <span class="inline-flex items-center gap-1.5 font-extrabold text-pink-950">
+                      <app-icon [name]="item.icon" [size]="15" class="text-pink-600" />
+                      <span>{{ item.label }}</span>
+                    </span>
                     <strong class="font-black text-pink-950">
                       {{ item.amount | currency:'MXN':'symbol-narrow':'1.0-2' }}
                     </strong>
@@ -754,7 +861,12 @@
 
             <!-- Facturado vs Cobrado vs Inversión -->
             <div class="card-coquette border border-pink-100 bg-white/90 p-4 sm:p-5">
-              <h2 class="mb-3 text-sm font-black text-pink-950 sm:text-base">📊 Comparativa financiera</h2>
+              <h2 class="mb-3 inline-flex items-center gap-2 text-sm font-black text-pink-950 sm:text-base">
+                <span class="icon-tile icon-tile-sm icon-tile-violet">
+                  <app-icon name="bar-chart" [size]="15" />
+                </span>
+                <span>Comparativa financiera</span>
+              </h2>
               <div echarts [options]="billedVsCollectedOption" class="report-chart-box"></div>
             </div>
           </div>
@@ -762,7 +874,12 @@
           <!-- Inversiones por proveedor -->
           <div class="card-coquette border border-pink-100 bg-white/90 p-4 sm:p-5">
             <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 class="text-sm font-black text-pink-950 sm:text-base">🛍️ Inversiones a proveedores</h2>
+              <h2 class="inline-flex items-center gap-2 text-sm font-black text-pink-950 sm:text-base">
+                <span class="icon-tile icon-tile-sm icon-tile-amber">
+                  <app-icon name="shopping-bag" [size]="15" />
+                </span>
+                <span>Inversiones a proveedores</span>
+              </h2>
               <span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-black text-amber-800">
                 Total: {{ r.totalInvestment | currency:'MXN':'symbol-narrow':'1.0-2' }}
               </span>
@@ -802,36 +919,57 @@
           <!-- Contadores por estatus -->
           <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
             <div class="kpi-card text-center">
-              <p class="text-[10px] font-black uppercase text-pink-500">📦 Totales</p>
+              <p class="inline-flex items-center justify-center gap-1 text-[10px] font-black uppercase text-pink-500">
+                <app-icon name="package" [size]="12" />
+                <span>Totales</span>
+              </p>
               <p class="mt-1 text-2xl font-black text-pink-950">{{ r.totalOrders }}</p>
             </div>
             <div class="kpi-card text-center">
-              <p class="text-[10px] font-black uppercase text-emerald-600">✅ Entregados</p>
+              <p class="inline-flex items-center justify-center gap-1 text-[10px] font-black uppercase text-emerald-600">
+                <app-icon name="check-circle" [size]="12" />
+                <span>Entregados</span>
+              </p>
               <p class="mt-1 text-2xl font-black text-emerald-700">{{ r.deliveredOrders }}</p>
             </div>
             <div class="kpi-card text-center">
-              <p class="text-[10px] font-black uppercase text-amber-600">⏳ Pendientes</p>
+              <p class="inline-flex items-center justify-center gap-1 text-[10px] font-black uppercase text-amber-600">
+                <app-icon name="clock" [size]="12" />
+                <span>Pendientes</span>
+              </p>
               <p class="mt-1 text-2xl font-black text-amber-700">{{ r.pendingOrders }}</p>
             </div>
             <div class="kpi-card text-center">
-              <p class="text-[10px] font-black uppercase text-sky-600">🚗 En ruta</p>
+              <p class="inline-flex items-center justify-center gap-1 text-[10px] font-black uppercase text-sky-600">
+                <app-icon name="truck" [size]="12" />
+                <span>En ruta</span>
+              </p>
               <p class="mt-1 text-2xl font-black text-sky-700">{{ r.inRouteOrders }}</p>
             </div>
             <div class="kpi-card text-center">
-              <p class="text-[10px] font-black uppercase text-rose-600">❌ Fallidos</p>
+              <p class="inline-flex items-center justify-center gap-1 text-[10px] font-black uppercase text-rose-600">
+                <app-icon name="x-circle" [size]="12" />
+                <span>Fallidos</span>
+              </p>
               <p class="mt-1 text-2xl font-black text-rose-700">{{ r.notDeliveredOrders }}</p>
             </div>
             <div class="kpi-card text-center">
-              <p class="text-[10px] font-black uppercase text-slate-500">🚫 Cancelados</p>
+              <p class="inline-flex items-center justify-center gap-1 text-[10px] font-black uppercase text-slate-500">
+                <app-icon name="ban" [size]="12" />
+                <span>Cancelados</span>
+              </p>
               <p class="mt-1 text-2xl font-black text-slate-700">{{ r.canceledOrders }}</p>
             </div>
           </div>
 
           <!-- Eficiencia + Velocidad + Tipo de entrega -->
           <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            <!-- Anillo de efectividad (CORREGIDO: color rosa visible) -->
+            <!-- Anillo de efectividad -->
             <div class="card-coquette flex flex-col items-center justify-center border border-pink-100 bg-white/90 p-5 text-center">
-              <p class="text-[11px] font-black uppercase tracking-wider text-pink-600">🎯 Efectividad de entregas</p>
+              <p class="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-pink-600">
+                <app-icon name="target" [size]="14" />
+                <span>Efectividad de entregas</span>
+              </p>
               <div class="relative mt-3 flex h-32 w-32 items-center justify-center">
                 <svg class="h-32 w-32 -rotate-90" viewBox="0 0 120 120" aria-hidden="true">
                   <circle cx="60" cy="60" r="50" fill="none" stroke="#fce7f3" stroke-width="11" />
@@ -850,17 +988,29 @@
 
             <!-- Tiempos promedio -->
             <div class="card-coquette flex flex-col justify-between gap-2.5 border border-pink-100 bg-white/90 p-5">
-              <p class="text-[11px] font-black uppercase tracking-wider text-pink-600">⏱️ Tiempos promedio</p>
+              <p class="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-pink-600">
+                <app-icon name="clock" [size]="14" />
+                <span>Tiempos promedio</span>
+              </p>
               <div class="flex items-center justify-between rounded-2xl bg-pink-50/70 px-3.5 py-3">
-                <span class="text-xs font-bold text-pink-800">⚡ Tiempo por entrega</span>
+                <span class="inline-flex items-center gap-1.5 text-xs font-bold text-pink-800">
+                  <app-icon name="zap" [size]="14" class="text-pink-600" />
+                  <span>Tiempo por entrega</span>
+                </span>
                 <strong class="text-sm font-black text-pink-950">{{ formatMinutes(r.avgDeliveryTimeMinutes) }}</strong>
               </div>
               <div class="flex items-center justify-between rounded-2xl bg-indigo-50/70 px-3.5 py-3">
-                <span class="text-xs font-bold text-indigo-800">🗺️ Duración de ruta</span>
+                <span class="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-800">
+                  <app-icon name="map" [size]="14" class="text-indigo-600" />
+                  <span>Duración de ruta</span>
+                </span>
                 <strong class="text-sm font-black text-indigo-950">{{ formatMinutes(r.avgRouteTimeMinutes) }}</strong>
               </div>
               <div class="flex items-center justify-between rounded-2xl bg-emerald-50/70 px-3.5 py-3">
-                <span class="text-xs font-bold text-emerald-800">🚪 Tiempo en puerta</span>
+                <span class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800">
+                  <app-icon name="door" [size]="14" class="text-emerald-600" />
+                  <span>Tiempo en puerta</span>
+                </span>
                 <strong class="text-sm font-black text-emerald-950">{{ formatMinutes(r.avgDoorTimeMinutes) }}</strong>
               </div>
             </div>
@@ -868,11 +1018,17 @@
             <!-- Domicilio vs PickUp -->
             <div class="card-coquette flex flex-col justify-between border border-pink-100 bg-white/90 p-5">
               <div>
-                <p class="text-[11px] font-black uppercase tracking-wider text-pink-600">🚚 Modalidad de entrega</p>
+                <p class="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-pink-600">
+                  <app-icon name="truck" [size]="14" />
+                  <span>Modalidad de entrega</span>
+                </p>
                 <div class="mt-3 space-y-3">
                   <div>
                     <div class="flex justify-between text-xs font-extrabold text-pink-950">
-                      <span>🚗 Envío a domicilio</span>
+                      <span class="inline-flex items-center gap-1.5">
+                        <app-icon name="truck" [size]="13" class="text-pink-600" />
+                        <span>Envío a domicilio</span>
+                      </span>
                       <span>{{ r.deliveryOrders }} ({{ deliverySharePct() }}%)</span>
                     </div>
                     <div class="mt-1 h-2.5 overflow-hidden rounded-full bg-pink-100">
@@ -881,7 +1037,10 @@
                   </div>
                   <div>
                     <div class="flex justify-between text-xs font-extrabold text-indigo-950">
-                      <span>🏪 Recoger (Pick Up)</span>
+                      <span class="inline-flex items-center gap-1.5">
+                        <app-icon name="store" [size]="13" class="text-indigo-600" />
+                        <span>Recoger (Pick Up)</span>
+                      </span>
                       <span>{{ r.pickUpOrders }} ({{ pickupSharePct() }}%)</span>
                     </div>
                     <div class="mt-1 h-2.5 overflow-hidden rounded-full bg-indigo-100">
@@ -890,15 +1049,21 @@
                   </div>
                 </div>
               </div>
-              <div class="mt-4 rounded-2xl bg-amber-50 px-3.5 py-2.5 text-xs font-bold text-amber-900">
-                ⛽ Gasto en rutas: <strong>{{ r.totalDriverExpenses | currency:'MXN':'symbol-narrow':'1.0-2' }}</strong>
+              <div class="mt-4 inline-flex items-center gap-1.5 rounded-2xl bg-amber-50 px-3.5 py-2.5 text-xs font-bold text-amber-900">
+                <app-icon name="fuel" [size]="14" class="text-amber-700" />
+                <span>Gasto en rutas: <strong>{{ r.totalDriverExpenses | currency:'MXN':'symbol-narrow':'1.0-2' }}</strong></span>
               </div>
             </div>
           </div>
 
           <!-- Gráfica de volumen diario -->
           <div class="card-coquette border border-pink-100 bg-white/90 p-4 sm:p-5">
-            <h2 class="mb-3 text-sm font-black text-pink-950 sm:text-base">📅 Ritmo diario de pedidos</h2>
+            <h2 class="mb-3 inline-flex items-center gap-2 text-sm font-black text-pink-950 sm:text-base">
+              <span class="icon-tile icon-tile-sm">
+                <app-icon name="calendar" [size]="15" />
+              </span>
+              <span>Ritmo diario de pedidos</span>
+            </h2>
             @if (r.ordersByDay.length === 0) {
               <p class="py-10 text-center text-xs font-semibold text-pink-400">Sin pedidos en este rango.</p>
             } @else {
@@ -914,15 +1079,24 @@
           <!-- KPIs de clientas -->
           <div class="grid grid-cols-3 gap-2.5 sm:gap-3">
             <div class="kpi-card text-center">
-              <p class="text-[10px] font-black uppercase text-pink-500">💖 Activas</p>
+              <p class="inline-flex items-center justify-center gap-1 text-[10px] font-black uppercase text-pink-500">
+                <app-icon name="heart" [size]="12" />
+                <span>Activas</span>
+              </p>
               <p class="mt-1 text-2xl font-black text-pink-950">{{ r.activeClients }}</p>
             </div>
             <div class="kpi-card text-center">
-              <p class="text-[10px] font-black uppercase text-emerald-600">🌱 Nuevas</p>
+              <p class="inline-flex items-center justify-center gap-1 text-[10px] font-black uppercase text-emerald-600">
+                <app-icon name="sprout" [size]="12" />
+                <span>Nuevas</span>
+              </p>
               <p class="mt-1 text-2xl font-black text-emerald-700">{{ r.newClients }}</p>
             </div>
             <div class="kpi-card text-center">
-              <p class="text-[10px] font-black uppercase text-violet-600">👑 Frecuentes</p>
+              <p class="inline-flex items-center justify-center gap-1 text-[10px] font-black uppercase text-violet-600">
+                <app-icon name="crown" [size]="12" />
+                <span>Frecuentes</span>
+              </p>
               <p class="mt-1 text-2xl font-black text-violet-700">{{ r.frequentClients }}</p>
             </div>
           </div>
@@ -931,7 +1105,12 @@
             <!-- Top Clientas VIP -->
             <div class="card-coquette border border-pink-100 bg-white/90 p-4 sm:p-5">
               <div class="mb-3 flex items-center justify-between">
-                <h2 class="text-sm font-black text-pink-950 sm:text-base">👑 Top Clientas VIP</h2>
+                <h2 class="inline-flex items-center gap-2 text-sm font-black text-pink-950 sm:text-base">
+                  <span class="icon-tile icon-tile-sm icon-tile-amber">
+                    <app-icon name="crown" [size]="15" />
+                  </span>
+                  <span>Top Clientas VIP</span>
+                </h2>
                 <span class="text-[11px] font-bold text-pink-500">Por compras entregadas</span>
               </div>
 
@@ -946,7 +1125,13 @@
                       <div class="flex min-w-0 items-center gap-2.5">
                         <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-black"
                               [class]="i === 0 ? 'bg-amber-400 text-amber-950' : i === 1 ? 'bg-slate-200 text-slate-800' : i === 2 ? 'bg-orange-200 text-orange-900' : 'bg-pink-100 text-pink-700'">
-                          {{ i < 3 ? (i === 0 ? '🥇' : i === 1 ? '🥈' : '🥉') : (i + 1) }}
+                          @if (i === 0) {
+                            <app-icon name="trophy" [size]="15" />
+                          } @else if (i < 3) {
+                            <app-icon name="medal" [size]="15" />
+                          } @else {
+                            {{ i + 1 }}
+                          }
                         </span>
                         <div class="min-w-0">
                           @if (client.clientId) {
@@ -974,7 +1159,12 @@
             <!-- Top Productos -->
             <div class="card-coquette border border-pink-100 bg-white/90 p-4 sm:p-5">
               <div class="mb-3 flex items-center justify-between">
-                <h2 class="text-sm font-black text-pink-950 sm:text-base">🛍️ Productos más vendidos</h2>
+                <h2 class="inline-flex items-center gap-2 text-sm font-black text-pink-950 sm:text-base">
+                  <span class="icon-tile icon-tile-sm">
+                    <app-icon name="shopping-bag" [size]="15" />
+                  </span>
+                  <span>Productos más vendidos</span>
+                </h2>
                 <span class="text-[11px] font-bold text-pink-500">Top 10</span>
               </div>
 
@@ -1036,7 +1226,10 @@
 
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
-          <p class="text-[11px] font-black uppercase tracking-widest text-emerald-600">✅ Registrar cobro rápido</p>
+          <p class="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-widest text-emerald-600">
+            <app-icon name="check-circle" [size]="13" />
+            <span>Registrar cobro rápido</span>
+          </p>
           <h2 id="quick-collect-title" class="mt-0.5 truncate text-lg font-black text-pink-950">
             {{ order.clientName }} · {{ getFolio(order) }}
           </h2>
@@ -1048,27 +1241,29 @@
           </p>
         </div>
         <button type="button"
-                class="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full bg-pink-50 text-base font-bold text-pink-700 hover:bg-pink-100"
+                class="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full bg-pink-50 text-pink-700 hover:bg-pink-100"
                 aria-label="Cerrar ventana de cobro"
                 [disabled]="savingPayment()"
                 (click)="closeQuickCollect()">
-          ✕
+          <app-icon name="x" [size]="18" />
         </button>
       </div>
 
       <!-- Selector rápido: Liquidar todo vs Abono parcial -->
       <div class="mt-4 grid grid-cols-2 gap-2 rounded-2xl bg-pink-50/80 p-1">
         <button type="button"
-                class="min-h-11 rounded-xl text-xs font-black transition-all"
+                class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-xs font-black transition-all"
                 [class]="collectMode() === 'full' ? 'bg-white text-emerald-700 shadow-sm' : 'text-pink-700'"
                 (click)="setCollectMode('full')">
-          💚 Liquidar todo
+          <app-icon name="check-circle" [size]="14" />
+          <span>Liquidar todo</span>
         </button>
         <button type="button"
-                class="min-h-11 rounded-xl text-xs font-black transition-all"
+                class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-xs font-black transition-all"
                 [class]="collectMode() === 'partial' ? 'bg-white text-pink-900 shadow-sm' : 'text-pink-700'"
                 (click)="setCollectMode('partial')">
-          ✏️ Monto / Fecha
+          <app-icon name="edit" [size]="14" />
+          <span>Monto / Fecha</span>
         </button>
       </div>
 
@@ -1107,7 +1302,7 @@
                       ? 'border-emerald-500 bg-emerald-50 text-emerald-800 ring-2 ring-emerald-200'
                       : 'border-pink-100 bg-white text-pink-800 hover:bg-pink-50'"
                     (click)="collectMethod.set(method.value)">
-              <span aria-hidden="true">{{ method.emoji }}</span>
+              <app-icon [name]="method.icon" [size]="16" />
               <span>{{ method.label }}</span>
             </button>
           }
@@ -1124,8 +1319,9 @@
                [(ngModel)]="collectNotes" />
       </label>
 
-      <p class="mt-3 rounded-xl bg-pink-50/70 px-3 py-2 text-[11px] font-semibold text-pink-700">
-        💡 Se guarda en el historial de pagos del pedido (100% sincronizado con <strong>Pedidos</strong>).
+      <p class="mt-3 flex items-center gap-2 rounded-xl bg-pink-50/70 px-3 py-2 text-[11px] font-semibold text-pink-700">
+        <app-icon name="lightbulb" [size]="14" class="shrink-0 text-pink-600" />
+        <span>Se guarda en el historial de pagos del pedido (100% sincronizado con <strong>Pedidos</strong>).</span>
       </p>
 
       <div class="mt-4 flex flex-col-reverse gap-2 sm:flex-row">
@@ -1140,9 +1336,11 @@
                 [disabled]="savingPayment() || !canConfirmQuickCollect()"
                 (click)="confirmQuickCollect()">
           @if (savingPayment()) {
-            <span>⏳ Guardando…</span>
+            <app-icon name="clock" [size]="15" />
+            <span>Guardando…</span>
           } @else {
-            <span>✅ Confirmar {{ effectiveCollectAmount() | currency:'MXN':'symbol-narrow':'1.0-2' }}</span>
+            <app-icon name="check-circle" [size]="15" />
+            <span>Confirmar {{ effectiveCollectAmount() | currency:'MXN':'symbol-narrow':'1.0-2' }}</span>
           }
         </button>
       </div>
@@ -1161,9 +1359,10 @@
              role="dialog"
              aria-modal="true"
              (click)="$event.stopPropagation()">
-      <p class="text-xs font-black uppercase tracking-widest"
+      <p class="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-widest"
          [class]="action.type === 'delete' ? 'text-rose-500' : 'text-amber-600'">
-        {{ action.type === 'delete' ? '🗑️ Eliminar pedido' : '🚫 Cancelar pedido' }}
+        <app-icon [name]="action.type === 'delete' ? 'trash' : 'ban'" [size]="14" />
+        <span>{{ action.type === 'delete' ? 'Eliminar pedido' : 'Cancelar pedido' }}</span>
       </p>
       <h2 class="mt-1 text-xl font-black text-pink-950">
         {{ action.type === 'delete' ? '¿Eliminar ' : '¿Cancelar ' }}{{ getFolio(action.order) }} de {{ action.order.clientName }}?
@@ -1208,22 +1407,29 @@
              aria-labelledby="gemini-modal-title"
              (click)="$event.stopPropagation()">
       <div class="flex items-center justify-between gap-3 border-b border-violet-100 bg-gradient-to-r from-violet-600 to-indigo-600 px-5 py-4 text-white">
-        <div class="min-w-0">
-          <h2 id="gemini-modal-title" class="truncate text-base font-black sm:text-lg">🧠 Consejos de Gemini</h2>
-          <p class="text-[11px] font-semibold text-violet-100">Análisis directo de tus números en este periodo</p>
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/15">
+            <app-icon name="brain" [size]="20" />
+          </span>
+          <div class="min-w-0">
+            <h2 id="gemini-modal-title" class="truncate text-base font-black sm:text-lg">Consejos de Gemini</h2>
+            <p class="text-[11px] font-semibold text-violet-100">Análisis directo de tus números en este periodo</p>
+          </div>
         </div>
         <button type="button"
-                class="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full bg-white/15 text-base font-bold text-white hover:bg-white/25"
+                class="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
                 aria-label="Cerrar análisis IA"
                 (click)="showGeminiModal.set(false)">
-          ✕
+          <app-icon name="x" [size]="18" />
         </button>
       </div>
 
       <div class="flex-1 space-y-3 overflow-y-auto p-4 sm:p-5">
         @if (loadingInsights()) {
           <div class="space-y-3 py-6 text-center">
-            <div class="text-4xl animate-bounce">🧠</div>
+            <div class="icon-tile icon-tile-lg icon-tile-violet mx-auto animate-pulse">
+              <app-icon name="brain" [size]="26" />
+            </div>
             <p class="text-sm font-black text-violet-900">Analizando tus ventas y cobranza…</p>
             <div class="shimmer h-20 rounded-2xl"></div>
             <div class="shimmer h-20 rounded-2xl"></div>
@@ -1232,7 +1438,9 @@
           @for (item of insights()!; track item.title) {
             <article class="rounded-2xl border border-violet-100 bg-violet-50/40 p-4">
               <div class="flex items-start gap-3">
-                <span class="text-2xl shrink-0" aria-hidden="true">{{ item.icon || '✨' }}</span>
+                <span class="icon-tile icon-tile-sm icon-tile-violet shrink-0">
+                  <app-icon [name]="getInsightIcon(item.category)" [size]="17" />
+                </span>
                 <div class="min-w-0">
                   <span class="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-black uppercase text-violet-700">
                     {{ item.category }}
@@ -1240,8 +1448,9 @@
                   <h3 class="mt-1 text-sm font-black text-violet-950 sm:text-base">{{ item.title }}</h3>
                   <p class="mt-1 text-xs leading-relaxed text-slate-700 sm:text-sm">{{ item.description }}</p>
                   @if (item.actionableAdvice) {
-                    <p class="mt-2 rounded-xl bg-white px-3 py-2 text-xs font-bold text-violet-900 border border-violet-100">
-                      💡 {{ item.actionableAdvice }}
+                    <p class="mt-2 flex items-start gap-2 rounded-xl border border-violet-100 bg-white px-3 py-2 text-xs font-bold text-violet-900">
+                      <app-icon name="lightbulb" [size]="14" class="mt-0.5 shrink-0 text-violet-600" />
+                      <span>{{ item.actionableAdvice }}</span>
                     </p>
                   }
                 </div>
@@ -1260,7 +1469,8 @@
                 class="btn-coquette min-h-11 border border-violet-200 bg-white px-4 text-xs font-black text-violet-700"
                 [disabled]="loadingInsights()"
                 (click)="askGemini()">
-          🔄 Re-analizar
+          <app-icon name="refresh" [size]="14" [class.animate-spin]="loadingInsights()" />
+          <span>Re-analizar</span>
         </button>
         <button type="button"
                 class="btn-coquette min-h-11 bg-violet-600 px-5 text-xs font-black text-white"

@@ -18,6 +18,8 @@ import {
 } from '../../../core/utils/message-sharing.util';
 import { buildPaymentReminderMessage } from '../../../core/utils/order-message.util';
 import { MessageShareDialogComponent } from '../../../shared/components/message-share-dialog/message-share-dialog.component';
+import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
+import { AppIconName } from '../../../shared/components/app-icon/app-icon.registry';
 import { OldOrdersReportComponent } from './old-orders-report.component';
 import {
   applyQuickPaymentToOrder,
@@ -60,7 +62,8 @@ interface PendingOrderAction {
     DatePipe,
     NgxEchartsDirective,
     MessageShareDialogComponent,
-    OldOrdersReportComponent
+    OldOrdersReportComponent,
+    AppIconComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './reports.component.html',
@@ -73,13 +76,13 @@ export class ReportsComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly tabs: ReadonlyArray<{ id: ReportTabId; label: string; icon: string }> = [
-    { id: 'resumen', label: 'Resumen', icon: '💎' },
-    { id: 'porCobrar', label: 'Por Cobrar', icon: '💸' },
-    { id: 'financiero', label: 'Finanzas', icon: '💰' },
-    { id: 'operativo', label: 'Operativo', icon: '🚚' },
-    { id: 'clientes', label: 'Clientas', icon: '👑' },
-    { id: 'antiguos', label: 'Antiguos', icon: '🧹' }
+  readonly tabs: ReadonlyArray<{ id: ReportTabId; label: string; icon: AppIconName }> = [
+    { id: 'resumen', label: 'Resumen', icon: 'gem' },
+    { id: 'porCobrar', label: 'Por Cobrar', icon: 'wallet' },
+    { id: 'financiero', label: 'Finanzas', icon: 'coins' },
+    { id: 'operativo', label: 'Operativo', icon: 'truck' },
+    { id: 'clientes', label: 'Clientas', icon: 'crown' },
+    { id: 'antiguos', label: 'Antiguos', icon: 'broom' }
   ];
 
   readonly datePresets = DATE_PRESETS;
@@ -204,14 +207,21 @@ export class ReportsComponent implements OnInit {
     return total > 0 ? Math.max(0, 100 - this.deliverySharePct()) : 0;
   });
 
-  readonly paymentBreakdown = computed(() => {
+  readonly paymentBreakdown = computed((): ReadonlyArray<{
+    label: string;
+    icon: AppIconName;
+    amount: number;
+    count: number;
+    pct: number;
+    barClass: string;
+  }> => {
     const d = this.data();
     if (!d) return [];
     const total = d.totalCollected > 0 ? d.totalCollected : 1;
     return [
       {
         label: 'Efectivo',
-        icon: '💵',
+        icon: 'banknote',
         amount: d.cashAmount,
         count: d.cashOrders,
         pct: Math.round((d.cashAmount / total) * 100),
@@ -219,7 +229,7 @@ export class ReportsComponent implements OnInit {
       },
       {
         label: 'Transferencia',
-        icon: '🏦',
+        icon: 'landmark',
         amount: d.transferAmount,
         count: d.transferOrders,
         pct: Math.round((d.transferAmount / total) * 100),
@@ -227,7 +237,7 @@ export class ReportsComponent implements OnInit {
       },
       {
         label: 'Tarjeta, depósito y otros',
-        icon: '💳',
+        icon: 'credit-card',
         amount: d.depositAmount,
         count: d.depositOrders,
         pct: Math.round((d.depositAmount / total) * 100),
@@ -498,13 +508,13 @@ export class ReportsComponent implements OnInit {
 
           if (fullyPaid) {
             this.unpaidOrders.update(list => list.filter(item => item.id !== order.id));
-            this.toast.success(`✅ ${order.clientName} liquidó ${this.getFolio(order)} (${method})`);
+            this.toast.success(`${order.clientName} liquidó ${this.getFolio(order)} (${method})`);
           } else {
             this.unpaidOrders.update(list =>
               list.map(item => (item.id === order.id ? updatedOrder : item))
             );
             this.toast.success(
-              `💰 Abono registrado · Restan $${updatedOrder.balanceDue.toLocaleString('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
+              `Abono registrado · Restan $${updatedOrder.balanceDue.toLocaleString('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
             );
           }
 
@@ -545,7 +555,7 @@ export class ReportsComponent implements OnInit {
     try {
       if (channel === 'whatsapp') {
         openWhatsAppShare(request.phone, request.message);
-        this.toast.info('WhatsApp listo con el recordatorio 💬');
+        this.toast.info('WhatsApp listo con el recordatorio');
         return;
       }
 
@@ -554,13 +564,13 @@ export class ReportsComponent implements OnInit {
         if (result === 'shared') {
           this.toast.success('Mensaje compartido desde las opciones del teléfono.');
         } else {
-          this.toast.success('Texto copiado para pegar en Messenger 💬');
+          this.toast.success('Texto copiado para pegar en Messenger');
         }
         return;
       }
 
       await copyMessageToClipboard(request.message);
-      this.toast.success('Recordatorio copiado al portapapeles 📋');
+      this.toast.success('Recordatorio copiado al portapapeles');
     } catch {
       this.toast.error('No se pudo preparar el mensaje.');
     }
@@ -569,7 +579,7 @@ export class ReportsComponent implements OnInit {
   async copyOrderLink(order: OrderSummaryDto): Promise<void> {
     try {
       await copyMessageToClipboard(this.getPublicOrderLink(order));
-      this.toast.success(`Enlace de ${this.getFolio(order)} copiado 🔗`);
+      this.toast.success(`Enlace de ${this.getFolio(order)} copiado`);
     } catch {
       this.toast.error('No se pudo copiar el enlace.');
     }
@@ -600,8 +610,8 @@ export class ReportsComponent implements OnInit {
           this.unpaidOrders.update(list => list.filter(o => o.id !== action.order.id));
           this.toast.success(
             action.type === 'delete'
-              ? `Pedido ${this.getFolio(action.order)} eliminado 🗑️`
-              : `Pedido ${this.getFolio(action.order)} cancelado 🚫`
+              ? `Pedido ${this.getFolio(action.order)} eliminado`
+              : `Pedido ${this.getFolio(action.order)} cancelado`
           );
           this.executingOrderAction.set(false);
           this.pendingOrderAction.set(null);
@@ -636,7 +646,7 @@ export class ReportsComponent implements OnInit {
       // Ignora si el almacenamiento está restringido en modo privado
     }
     if (clean > 0) {
-      this.toast.success('Meta actualizada 🎯');
+      this.toast.success('Meta actualizada');
     }
   }
 
@@ -673,7 +683,7 @@ export class ReportsComponent implements OnInit {
           link.remove();
           window.setTimeout(() => URL.revokeObjectURL(url), 1500);
           this.exportingExcel.set(false);
-          this.toast.success('Excel descargado 📥');
+          this.toast.success('Excel descargado');
         },
         error: err => {
           this.exportingExcel.set(false);
@@ -733,6 +743,17 @@ export class ReportsComponent implements OnInit {
     return formatMinutesLabel(minutes);
   }
 
+  getInsightIcon(category: string): AppIconName {
+    switch (category) {
+      case 'Finanzas': return 'coins';
+      case 'Ventas': return 'trending-up';
+      case 'Clientas': return 'crown';
+      case 'Riesgo': return 'alert-triangle';
+      case 'Operación': return 'truck';
+      default: return 'sparkles';
+    }
+  }
+
   getProductBarPct(revenue: number): number {
     const max = this.data()?.topProducts?.[0]?.revenue ?? 0;
     if (max <= 0) return 0;
@@ -759,7 +780,10 @@ export class ReportsComponent implements OnInit {
     const amounts = r.ordersByDay.map(d => d.amount);
     const counts = r.ordersByDay.map(d => d.count);
 
+    const chartFont = 'Quicksand, system-ui, sans-serif';
+
     this.ordersTendencyOption = {
+      textStyle: { fontFamily: chartFont },
       tooltip: { trigger: 'axis' },
       grid: { left: 8, right: 12, top: 18, bottom: 8, containLabel: true },
       xAxis: {
@@ -794,6 +818,7 @@ export class ReportsComponent implements OnInit {
     };
 
     this.paymentPieOption = {
+      textStyle: { fontFamily: chartFont },
       tooltip: { trigger: 'item', formatter: '{b}: ${c} ({d}%)' },
       legend: { bottom: 0, textStyle: { color: '#831843', fontSize: 11 } },
       series: [{
@@ -812,6 +837,7 @@ export class ReportsComponent implements OnInit {
     };
 
     this.billedVsCollectedOption = {
+      textStyle: { fontFamily: chartFont },
       tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
       grid: { left: 8, right: 12, top: 18, bottom: 8, containLabel: true },
       xAxis: {
@@ -837,6 +863,7 @@ export class ReportsComponent implements OnInit {
     };
 
     this.operationalLineOption = {
+      textStyle: { fontFamily: chartFont },
       tooltip: { trigger: 'axis' },
       legend: { bottom: 0, textStyle: { color: '#831843', fontSize: 11 } },
       grid: { left: 8, right: 12, top: 18, bottom: 32, containLabel: true },
@@ -881,6 +908,7 @@ export class ReportsComponent implements OnInit {
 
     const topReversed = [...r.topProducts].reverse();
     this.topProductsOption = {
+      textStyle: { fontFamily: chartFont },
       tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
       grid: { left: 8, right: 20, top: 10, bottom: 10, containLabel: true },
       xAxis: {
@@ -903,6 +931,7 @@ export class ReportsComponent implements OnInit {
     };
 
     this.supplierChartOption = {
+      textStyle: { fontFamily: chartFont },
       tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
       grid: { left: 8, right: 12, top: 18, bottom: 8, containLabel: true },
       xAxis: {

@@ -14,37 +14,38 @@ import {
     RaffleDrawDto
 } from '../../../../core/models';
 import { RaffleAnimationComponent } from '../raffle-animation/raffle-animation.component';
+import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { gsap } from 'gsap';
 @Component({
     selector: 'app-raffle-detail',
     standalone: true,
-    imports: [CommonModule, FormsModule, RaffleAnimationComponent],
+    imports: [CommonModule, FormsModule, AppIconComponent, RaffleAnimationComponent],
     template: `
         <div class="relative min-w-0 overflow-hidden -m-4 lg:-m-8 p-4 lg:p-8">
-            <div class="absolute inset-0 pointer-events-none z-[-1] overflow-hidden">
-                <div class="absolute inset-0 bg-gradient-to-br from-pink-50/50 via-purple-50/50 to-rose-50/50"></div>
-                <div class="absolute top-[10%] left-[5%] text-6xl animate-pulse-slow blur-[1px]">🎉</div>
-                <div class="absolute top-[20%] right-[20%] text-4xl animate-float-delayed">🎀</div>
-                <div class="absolute top-[75%] left-[15%] text-5xl animate-bounce-slow blur-[1px]">💖</div>
+            <div class="absolute inset-0 pointer-events-none z-[-1] overflow-hidden" aria-hidden="true">
+                <div class="absolute inset-0 bg-gradient-to-br from-pink-50/60 via-purple-50/40 to-rose-50/60"></div>
+                <div class="absolute -top-20 -left-16 h-64 w-64 rounded-full bg-pink-200/35 blur-3xl"></div>
+                <div class="absolute top-1/4 -right-16 h-72 w-72 rounded-full bg-purple-200/30 blur-3xl"></div>
+                <div class="absolute bottom-10 left-1/4 h-56 w-56 rounded-full bg-rose-200/30 blur-3xl"></div>
             </div>
             
             <div class="space-y-6 relative z-10 max-w-7xl mx-auto">
-                <div class="flex items-center justify-between mb-8 animate-slide-down">
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-8 animate-slide-down">
                     <div class="flex items-center gap-2">
-                        <button (click)="goBack()" class="btn-coquette bg-white/50 backdrop-blur-md text-pink-600 px-4 py-2 rounded-xl border-white/60 hover:bg-pink-100 transition-colors flex items-center gap-2">
-                            ← Volver
+                        <button (click)="goBack()" class="btn-coquette min-h-11 bg-white/80 backdrop-blur-md text-pink-700 px-4 py-2 rounded-xl border border-pink-100 hover:bg-pink-50 transition-colors flex items-center gap-2">
+                            <app-icon name="arrow-left" [size]="16" /> Volver
                         </button>
                         
                         @if (!isNew() && raffle()) {
-                            <a [href]="'/live/' + raffle()!.id" target="_blank" class="btn-coquette bg-gradient-to-r from-pink-500 to-rose-500 text-white px-4 py-2 rounded-xl font-bold flex items-center gap-2 hover:scale-105 transition-transform">
-                                📺 Live
+                            <a [href]="'/live/' + raffle()!.id" target="_blank" class="btn-coquette min-h-11 bg-gradient-to-r from-pink-500 to-rose-500 text-white px-4 py-2 rounded-xl font-bold flex items-center gap-2 hover:scale-105 transition-transform">
+                                <app-icon name="tv" [size]="16" /> Live
                             </a>
                         }
                     </div>
                     
                     @if (!isNew() && raffle()?.status === 'Draft') {
-                        <button (click)="activateRaffle()" class="btn-coquette bg-green-500 text-white px-6 py-2 rounded-xl font-bold flex items-center gap-2 hover:bg-green-600 transition-colors">
-                            🚀 Activar Sorteo
+                        <button (click)="activateRaffle()" class="btn-coquette min-h-11 bg-emerald-500 text-white px-6 py-2 rounded-xl font-bold flex items-center gap-2 hover:bg-emerald-600 transition-colors">
+                            <app-icon name="rocket" [size]="16" /> Activar Sorteo
                         </button>
                     }
                     
@@ -76,16 +77,21 @@ import { gsap } from 'gsap';
                         <div id="step-1" class="wizard-step" [class.hidden]="currentStep() !== 1">
                             <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:gap-8">
                                 <div class="card-coquette min-w-0 p-4 space-y-6 bg-white/60 backdrop-blur-xl border-white shadow-2xl sm:p-8">
-                                    <div class="space-y-1">
-                                        <h2 class="text-3xl font-black text-pink-900 font-display">Prepara tu Sorteo ✨</h2>
-                                        <p class="text-pink-500 font-medium text-sm italic">Define el nombre y el premio espectacular que entregarás</p>
+                                    <div class="flex items-center gap-3.5">
+                                        <span class="icon-tile" aria-hidden="true">
+                                            <app-icon name="sparkles" [size]="20" />
+                                        </span>
+                                        <div>
+                                            <h2 class="text-2xl sm:text-3xl font-extrabold text-pink-900">Prepara tu Sorteo</h2>
+                                            <p class="text-pink-500 font-medium text-sm">Define el nombre y el premio especial que entregarás</p>
+                                        </div>
                                     </div>
 
                                     <div class="space-y-5">
                                         <div class="group">
-                                            <label class="label-coquette text-pink-800 font-black mb-2 block tracking-wide">Nombre del Evento</label>
-                                            <input class="input-coquette text-lg py-4 border-2 border-pink-50 focus:border-pink-300 transition-all bg-white/80" 
-                                                   [(ngModel)]="form.name" name="name" placeholder="Ej: Gran Sorteo VIP de Primavera 🌸" />
+                                            <label class="label-coquette text-pink-800 font-extrabold mb-2 block tracking-wide">Nombre del Evento</label>
+                                            <input class="input-coquette text-[16px] py-3.5 border-2 border-pink-100 focus:border-pink-300 transition-all bg-white/90" 
+                                                   [(ngModel)]="form.name" name="name" placeholder="Ej: Gran Sorteo VIP de Primavera" />
                                         </div>
 
                                         <div class="group">
@@ -108,36 +114,40 @@ import { gsap } from 'gsap';
                                     </div>
                                     
                                     <div class="pt-6">
-                                        <button (click)="goToStep(2)" class="btn-coquette w-full bg-pink-500 text-white py-4 rounded-2xl shadow-xl shadow-pink-200 font-black text-lg hover:bg-pink-600 transition-colors">
-                                            Siguiente: Definir Calificación ➔
+                                        <button (click)="goToStep(2)" class="btn-coquette btn-pink w-full min-h-12 py-3.5 rounded-2xl font-extrabold text-base">
+                                            <span>Siguiente: Definir Calificación</span>
+                                            <app-icon name="arrow-right" [size]="18" />
                                         </button>
                                     </div>
                                 </div>
 
                                 <div class="space-y-6">
-                                    <div class="card-coquette min-w-0 p-4 bg-gradient-to-br from-pink-50 to-purple-50 border-white shadow-xl relative overflow-hidden group sm:p-8">
-                                        <div class="absolute -top-10 -right-10 text-9xl opacity-10 group-hover:rotate-12 transition-transform duration-700">🖼️</div>
-                                        <h3 class="text-xl font-black text-pink-900 mb-6 flex items-center gap-2">
-                                            <span>📸</span> Visuales del Sorteo
+                                    <div class="card-coquette min-w-0 p-4 bg-gradient-to-br from-pink-50/90 to-purple-50/90 relative overflow-hidden group sm:p-8">
+                                        <div class="pointer-events-none absolute -top-6 -right-6 text-pink-300 opacity-20 group-hover:rotate-6 transition-transform duration-700" aria-hidden="true">
+                                            <app-icon name="image" [size]="120" />
+                                        </div>
+                                        <h3 class="text-xl font-extrabold text-pink-900 mb-6 flex items-center gap-3">
+                                            <span class="icon-tile icon-tile-sm"><app-icon name="camera" [size]="16" /></span>
+                                            Visuales del Sorteo
                                         </h3>
                                         
                                         <div class="space-y-4">
                                             <div class="group">
-                                                <label class="label-coquette text-pink-400 font-bold mb-1 block text-[10px] uppercase tracking-widest">URL Imagen Principal</label>
-                                                <input class="input-coquette py-2 text-sm" [(ngModel)]="form.imageUrl" name="imageUrl" placeholder="https://..." />
+                                                <label class="label-coquette text-pink-500 font-bold mb-1 block text-[11px] uppercase tracking-wider">URL Imagen Principal</label>
+                                                <input class="input-coquette py-2.5 text-[16px]" [(ngModel)]="form.imageUrl" name="imageUrl" placeholder="https://..." />
                                             </div>
                                             <div class="group">
-                                                <label class="label-coquette text-pink-400 font-bold mb-1 block text-[10px] uppercase tracking-widest">URL Imagen Social Share</label>
-                                                <input class="input-coquette py-2 text-sm" [(ngModel)]="form.socialShareImageUrl" name="socialShareImageUrl" placeholder="https://..." />
+                                                <label class="label-coquette text-pink-500 font-bold mb-1 block text-[11px] uppercase tracking-wider">URL Imagen Social Share</label>
+                                                <input class="input-coquette py-2.5 text-[16px]" [(ngModel)]="form.socialShareImageUrl" name="socialShareImageUrl" placeholder="https://..." />
                                             </div>
                                             
-                                            <div class="aspect-video w-full rounded-2xl bg-white/40 border-2 border-dashed border-pink-200 overflow-hidden flex items-center justify-center relative">
+                                            <div class="aspect-video w-full rounded-2xl bg-white/60 border-2 border-dashed border-pink-200 overflow-hidden flex items-center justify-center relative">
                                                 @if (form.imageUrl) {
                                                     <img [src]="form.imageUrl" class="w-full h-full object-cover" />
                                                 } @else {
                                                     <div class="text-center p-6">
-                                                        <span class="text-4xl block mb-2 opacity-30">🎁</span>
-                                                        <p class="text-xs font-bold text-pink-300">Vista previa del sorteo</p>
+                                                        <span class="icon-tile icon-tile-lg mx-auto mb-2.5"><app-icon name="gift" [size]="28" /></span>
+                                                        <p class="text-xs font-bold text-pink-400">Vista previa del sorteo</p>
                                                     </div>
                                                 }
                                             </div>
@@ -150,96 +160,109 @@ import { gsap } from 'gsap';
                         <!-- STEP 2: ELIGIBILITY & REAL-TIME PREVIEW -->
                         <div id="step-2" class="wizard-step" [class.hidden]="currentStep() !== 2">
                             <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:gap-8">
-                                <div class="card-coquette min-w-0 p-4 space-y-6 bg-white/60 backdrop-blur-xl border-white shadow-2xl sm:p-8">
-                                    <div class="space-y-1">
-                                        <h2 class="text-3xl font-black text-pink-900 font-display">Reglas de Calificación 📏</h2>
-                                        <p class="text-pink-500 font-medium text-sm italic">Define quiénes tienen la oportunidad de ganar</p>
+                                <div class="card-coquette min-w-0 p-4 space-y-6 sm:p-8">
+                                    <div class="flex items-center gap-3.5">
+                                        <span class="icon-tile icon-tile-violet" aria-hidden="true">
+                                            <app-icon name="sliders" [size]="20" />
+                                        </span>
+                                        <div>
+                                            <h2 class="text-2xl sm:text-3xl font-extrabold text-pink-900">Reglas de Calificación</h2>
+                                            <p class="text-pink-500 font-medium text-sm">Define quiénes tienen la oportunidad de ganar</p>
+                                        </div>
                                     </div>
 
-                                    <div class="space-y-6 pt-4">
-                                        <div class="p-4 rounded-2xl bg-pink-50/50 border border-pink-100">
-                                            <label class="label-coquette text-pink-800 font-black mb-4 block tracking-wide flex items-center gap-2">
-                                                <span>📅</span> Rango de fechas de compra
+                                    <div class="space-y-6 pt-2">
+                                        <div class="p-4 rounded-2xl bg-pink-50/60 border border-pink-100">
+                                            <label class="label-coquette text-pink-800 font-extrabold mb-4 tracking-wide flex items-center gap-2">
+                                                <app-icon name="calendar" [size]="15" /> Rango de fechas de compra
                                             </label>
                                             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                                 <div>
-                                                    <label class="text-[10px] font-black text-pink-400 uppercase tracking-widest mb-1 block">Desde</label>
-                                                    <input class="input-coquette py-2 text-sm" type="datetime-local" [(ngModel)]="form.dateRangeStart" name="dateRangeStart" (change)="evalParticipantsPreview()" />
+                                                    <label class="text-[10px] font-extrabold text-pink-500 uppercase tracking-wider mb-1 block">Desde</label>
+                                                    <input class="input-coquette py-2 text-[16px]" type="datetime-local" [(ngModel)]="form.dateRangeStart" name="dateRangeStart" (change)="evalParticipantsPreview()" />
                                                 </div>
                                                 <div>
-                                                    <label class="text-[10px] font-black text-pink-400 uppercase tracking-widest mb-1 block">Hasta</label>
-                                                    <input class="input-coquette py-2 text-sm" type="datetime-local" [(ngModel)]="form.dateRangeEnd" name="dateRangeEnd" (change)="evalParticipantsPreview()" />
+                                                    <label class="text-[10px] font-extrabold text-pink-500 uppercase tracking-wider mb-1 block">Hasta</label>
+                                                    <input class="input-coquette py-2 text-[16px]" type="datetime-local" [(ngModel)]="form.dateRangeEnd" name="dateRangeEnd" (change)="evalParticipantsPreview()" />
                                                 </div>
                                             </div>
                                         </div>
 
                                         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6">
                                             <div class="group">
-                                                <label class="label-coquette text-pink-800 font-black mb-2 block tracking-wide">Monto Mínimo ($)</label>
-                                                <input class="input-coquette py-3" type="number" min="0" step="0.01" [(ngModel)]="form.minOrderTotal" name="minOrderTotal" (change)="evalParticipantsPreview()" />
+                                                <label class="label-coquette text-pink-800 font-extrabold mb-2 block tracking-wide">Monto Mínimo ($)</label>
+                                                <input class="input-coquette py-3 text-[16px]" type="number" min="0" step="0.01" [(ngModel)]="form.minOrderTotal" name="minOrderTotal" (change)="evalParticipantsPreview()" />
                                             </div>
                                             <div class="group">
-                                                <label class="label-coquette text-pink-800 font-black mb-2 block tracking-wide">Compras Req.</label>
-                                                <input class="input-coquette py-3" type="number" min="1" [(ngModel)]="form.requiredPurchases" name="requiredPurchases" (change)="evalParticipantsPreview()" />
+                                                <label class="label-coquette text-pink-800 font-extrabold mb-2 block tracking-wide">Compras Req.</label>
+                                                <input class="input-coquette py-3 text-[16px]" type="number" min="1" [(ngModel)]="form.requiredPurchases" name="requiredPurchases" (change)="evalParticipantsPreview()" />
                                             </div>
                                         </div>
 
                                         <div class="group">
-                                            <label class="label-coquette text-pink-800 font-black mb-2 block tracking-wide">Segmento de Clientas</label>
-                                            <select class="input-coquette py-3 bg-white/80" [(ngModel)]="form.clientFilter" name="clientFilter" (change)="evalParticipantsPreview()">
-                                                <option value="all">💖 Todas las clientas</option>
-                                                <option value="new">🌟 Solo clientas nuevas</option>
-                                                <option value="frequent">🔄 Solo clientas frecuentes</option>
-                                                <option value="newAndFrequent">💕 Nuevas + Frecuentes</option>
-                                                <option value="vip">👑 Solo VIP</option>
+                                            <label class="label-coquette text-pink-800 font-extrabold mb-2 block tracking-wide">Segmento de Clientas</label>
+                                            <select class="input-coquette py-3 text-[16px] bg-white/90" [(ngModel)]="form.clientFilter" name="clientFilter" (change)="evalParticipantsPreview()">
+                                                <option value="all">Todas las clientas</option>
+                                                <option value="new">Solo clientas nuevas</option>
+                                                <option value="frequent">Solo clientas frecuentes</option>
+                                                <option value="newAndFrequent">Nuevas + Frecuentes</option>
+                                                <option value="vip">Solo VIP</option>
                                             </select>
                                         </div>
                                     </div>
                                     
-                                    <div class="flex gap-4 pt-6">
-                                        <button (click)="goToStep(1)" class="btn-coquette bg-pink-100 text-pink-600 px-6 py-4 rounded-2xl font-black">
+                                    <div class="flex gap-3 pt-4">
+                                        <button (click)="goToStep(1)" class="btn-coquette min-h-12 bg-pink-100 text-pink-700 px-6 py-3.5 rounded-2xl font-extrabold">
                                             Volver
                                         </button>
-                                        <button (click)="goToStep(3)" class="btn-coquette flex-1 bg-pink-500 text-white py-4 rounded-2xl shadow-xl shadow-pink-200 font-black text-lg">
-                                            Siguiente: Animación ➔
+                                        <button (click)="goToStep(3)" class="btn-coquette btn-pink flex-1 min-h-12 py-3.5 rounded-2xl font-extrabold text-base">
+                                            <span>Siguiente: Animación</span>
+                                            <app-icon name="arrow-right" [size]="18" />
                                         </button>
                                     </div>
                                 </div>
 
                                 <div class="space-y-6">
-                                    <div class="card-coquette min-w-0 p-4 bg-gradient-to-br from-purple-50 to-pink-50 border-white shadow-xl relative overflow-hidden group sm:p-8">
-                                        <div class="absolute -top-10 -right-10 text-9xl opacity-10 group-hover:rotate-12 transition-transform duration-700">🔍</div>
-                                        <h3 class="text-xl font-black text-pink-900 mb-6 flex items-center gap-2">
-                                            <span>💫</span> Impacto en Tiempo Real
+                                    <div class="card-coquette min-w-0 p-4 bg-gradient-to-br from-purple-50/90 to-pink-50/90 relative overflow-hidden group sm:p-8">
+                                        <div class="pointer-events-none absolute -top-6 -right-6 text-purple-300 opacity-20 group-hover:rotate-6 transition-transform duration-700" aria-hidden="true">
+                                            <app-icon name="search" [size]="120" />
+                                        </div>
+                                        <h3 class="text-xl font-extrabold text-pink-900 mb-6 flex items-center gap-3">
+                                            <span class="icon-tile icon-tile-sm icon-tile-violet"><app-icon name="sparkles" [size]="16" /></span>
+                                            Impacto en Tiempo Real
                                         </h3>
                                         
                                         <div class="text-center py-10 space-y-4">
                                             @if (evaluatingPreview()) {
                                                 <div class="animate-pulse flex flex-col items-center gap-4">
-                                                    <div class="w-32 h-32 rounded-full bg-pink-200 flex items-center justify-center text-4xl">🔄</div>
-                                                    <p class="font-black text-pink-400 text-xl tracking-tighter">Analizando base de datos...</p>
+                                                    <div class="w-28 h-28 rounded-full bg-pink-100 text-pink-600 flex items-center justify-center">
+                                                        <app-icon name="refresh" [size]="36" class="animate-spin" />
+                                                    </div>
+                                                    <p class="font-extrabold text-pink-500 text-lg">Analizando base de datos...</p>
                                                 </div>
                                             } @else if (!raffleId || raffleId === 'new') {
                                                 <div class="relative inline-block">
-                                                    <div class="w-40 h-40 rounded-full bg-pink-50 shadow-inner flex flex-col items-center justify-center border-8 border-pink-100 overflow-hidden p-2 text-center opacity-70">
-                                                        <span class="text-4xl mb-2">💾</span>
-                                                        <span class="text-[10px] font-black text-pink-500 uppercase">Se calculará al guardar</span>
+                                                    <div class="w-40 h-40 rounded-full bg-pink-50 shadow-inner flex flex-col items-center justify-center border-8 border-pink-100 overflow-hidden p-3 text-center">
+                                                        <app-icon name="save" [size]="32" class="text-pink-400 mb-2" />
+                                                        <span class="text-[10px] font-extrabold text-pink-500 uppercase">Se calculará al guardar</span>
                                                     </div>
                                                 </div>
                                                 <div class="space-y-1 mt-4">
-                                                    <p class="text-xl font-black text-pink-900 tracking-tight">Cálculo Pendiente</p>
-                                                    <p class="text-pink-400 font-bold text-sm">Guarda el sorteo para aplicar los filtros</p>
+                                                    <p class="text-xl font-extrabold text-pink-900 tracking-tight">Cálculo Pendiente</p>
+                                                    <p class="text-pink-500 font-bold text-sm">Guarda el sorteo para aplicar los filtros</p>
                                                 </div>
                                             } @else {
                                                 <div class="relative inline-block">
-                                                    <div class="w-40 h-40 rounded-full bg-white shadow-2xl flex items-center justify-center border-8 border-pink-100 overflow-hidden">
-                                                        <span class="text-5xl font-black text-pink-600">{{ participantCountPreview() }}</span>
+                                                    <div class="w-40 h-40 rounded-full bg-white shadow-xl flex items-center justify-center border-8 border-pink-100 overflow-hidden">
+                                                        <span class="text-5xl font-extrabold text-pink-600">{{ participantCountPreview() }}</span>
                                                     </div>
-                                                    <div class="absolute -bottom-2 -right-2 w-12 h-12 rounded-full bg-green-500 text-white flex items-center justify-center text-2xl shadow-lg border-4 border-white animate-bounce">✓</div>
+                                                    <div class="absolute -bottom-2 -right-2 w-12 h-12 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-lg border-4 border-white">
+                                                        <app-icon name="check" [size]="22" />
+                                                    </div>
                                                 </div>
                                                 <div class="space-y-1 mt-4">
-                                                    <p class="text-2xl font-black text-pink-900 tracking-tight">Clientas Calificadas</p>
-                                                    <p class="text-pink-400 font-bold text-sm">Este sorteo tendrá un gran impacto en tu comunidad</p>
+                                                    <p class="text-2xl font-extrabold text-pink-900 tracking-tight">Clientas Calificadas</p>
+                                                    <p class="text-pink-500 font-bold text-sm">Este sorteo tendrá un gran impacto en tu comunidad</p>
                                                 </div>
                                             }
                                         </div>
@@ -265,58 +288,65 @@ import { gsap } from 'gsap';
                         <!-- STEP 3: ANIMATION & FINAL REVIEW -->
                         <div id="step-3" class="wizard-step" [class.hidden]="currentStep() !== 3">
                             <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:gap-8">
-                                <div class="card-coquette min-w-0 p-4 space-y-6 bg-white/60 backdrop-blur-xl border-white shadow-2xl sm:p-8">
-                                    <div class="space-y-1">
-                                        <h2 class="text-3xl font-black text-pink-900 font-display">Gran Final 🎬</h2>
-                                        <p class="text-pink-500 font-medium text-sm italic">Elige cómo se revelará la ganadora</p>
+                                <div class="card-coquette min-w-0 p-4 space-y-6 sm:p-8">
+                                    <div class="flex items-center gap-3.5">
+                                        <span class="icon-tile icon-tile-rose" aria-hidden="true">
+                                            <app-icon name="clapperboard" [size]="20" />
+                                        </span>
+                                        <div>
+                                            <h2 class="text-2xl sm:text-3xl font-extrabold text-pink-900">Gran Final</h2>
+                                            <p class="text-pink-500 font-medium text-sm">Elige cómo se revelará la ganadora</p>
+                                        </div>
                                     </div>
 
-                                    <div class="space-y-6 pt-4">
-                                        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-                                            <button (click)="form.animationType = 'roulette'" 
-                                                     class="p-4 rounded-2xl border-2 transition-all duration-300 text-center space-y-2 group"
-                                                     [class]="form.animationType === 'roulette' ? 'border-pink-500 bg-pink-50 shadow-lg' : 'border-pink-50 bg-white/50 grayscale hover:grayscale-0 hover:border-pink-200'">
-                                                 <span class="text-4xl block group-hover:scale-110 transition-transform">🎡</span>
-                                                 <span class="text-[10px] font-black text-pink-900 uppercase">Ruleta</span>
+                                    <div class="space-y-6 pt-2">
+                                        <div class="grid grid-cols-2 md:grid-cols-4 gap-3.5">
+                                            <button type="button" (click)="form.animationType = 'roulette'" 
+                                                     class="min-h-24 p-4 rounded-2xl border-2 transition-all duration-300 flex flex-col items-center justify-center gap-2 group"
+                                                     [class]="form.animationType === 'roulette' ? 'border-pink-500 bg-pink-50 text-pink-700 shadow-md' : 'border-pink-100 bg-white/80 text-pink-400 hover:border-pink-300 hover:text-pink-600'">
+                                                 <app-icon name="disc" [size]="28" class="group-hover:scale-110 transition-transform" />
+                                                 <span class="text-[11px] font-extrabold text-pink-900 uppercase">Ruleta</span>
                                              </button>
-                                             <button (click)="form.animationType = 'slot'" 
-                                                     class="p-4 rounded-2xl border-2 transition-all duration-300 text-center space-y-2 group"
-                                                     [class]="form.animationType === 'slot' ? 'border-purple-500 bg-purple-50 shadow-lg' : 'border-pink-50 bg-white/50 grayscale hover:grayscale-0 hover:border-pink-200'">
-                                                 <span class="text-4xl block group-hover:scale-110 transition-transform">🎰</span>
-                                                 <span class="text-[10px] font-black text-pink-900 uppercase">Slot</span>
+                                             <button type="button" (click)="form.animationType = 'slot'" 
+                                                     class="min-h-24 p-4 rounded-2xl border-2 transition-all duration-300 flex flex-col items-center justify-center gap-2 group"
+                                                     [class]="form.animationType === 'slot' ? 'border-purple-500 bg-purple-50 text-purple-700 shadow-md' : 'border-pink-100 bg-white/80 text-pink-400 hover:border-purple-300 hover:text-purple-600'">
+                                                 <app-icon name="sparkles" [size]="28" class="group-hover:scale-110 transition-transform" />
+                                                 <span class="text-[11px] font-extrabold text-pink-900 uppercase">Slot</span>
                                              </button>
-                                             <button (click)="form.animationType = 'elimination'" 
-                                                     class="p-4 rounded-2xl border-2 transition-all duration-300 text-center space-y-2 group"
-                                                     [class]="form.animationType === 'elimination' ? 'border-blue-500 bg-blue-50 shadow-lg' : 'border-pink-50 bg-white/50 grayscale hover:grayscale-0 hover:border-pink-200'">
-                                                 <span class="text-4xl block group-hover:scale-110 transition-transform">⚡</span>
-                                                 <span class="text-[10px] font-black text-pink-900 uppercase">Elimina</span>
+                                             <button type="button" (click)="form.animationType = 'elimination'" 
+                                                     class="min-h-24 p-4 rounded-2xl border-2 transition-all duration-300 flex flex-col items-center justify-center gap-2 group"
+                                                     [class]="form.animationType === 'elimination' ? 'border-sky-500 bg-sky-50 text-sky-700 shadow-md' : 'border-pink-100 bg-white/80 text-pink-400 hover:border-sky-300 hover:text-sky-600'">
+                                                 <app-icon name="zap" [size]="28" class="group-hover:scale-110 transition-transform" />
+                                                 <span class="text-[11px] font-extrabold text-pink-900 uppercase">Elimina</span>
                                              </button>
-                                             <button (click)="form.animationType = 'confetti'" 
-                                                     class="p-4 rounded-2xl border-2 transition-all duration-300 text-center space-y-2 group"
-                                                     [class]="form.animationType === 'confetti' ? 'border-rose-500 bg-rose-50 shadow-lg' : 'border-pink-50 bg-white/50 grayscale hover:grayscale-0 hover:border-pink-200'">
-                                                 <span class="text-4xl block group-hover:scale-110 transition-transform">🎊</span>
-                                                 <span class="text-[10px] font-black text-pink-900 uppercase">Regalo</span>
+                                             <button type="button" (click)="form.animationType = 'confetti'" 
+                                                     class="min-h-24 p-4 rounded-2xl border-2 transition-all duration-300 flex flex-col items-center justify-center gap-2 group"
+                                                     [class]="form.animationType === 'confetti' ? 'border-rose-500 bg-rose-50 text-rose-700 shadow-md' : 'border-pink-100 bg-white/80 text-pink-400 hover:border-rose-300 hover:text-rose-600'">
+                                                 <app-icon name="gift" [size]="28" class="group-hover:scale-110 transition-transform" />
+                                                 <span class="text-[11px] font-extrabold text-pink-900 uppercase">Regalo</span>
                                              </button>
                                         </div>
 
-                                        <div class="card-coquette p-6 bg-white/40 border-pink-100 flex items-center justify-between">
-                                            <div>
-                                                <p class="text-xl font-black text-pink-900">{{ form.name || 'Sorteo sin nombre' }}</p>
-                                                <p class="text-sm font-bold text-pink-400">{{ participantCountPreview() }} participantes listos</p>
+                                        <div class="card-coquette p-5 bg-pink-50/40 border-pink-100 flex items-center justify-between gap-3">
+                                            <div class="min-w-0">
+                                                <p class="text-lg font-extrabold text-pink-900 truncate">{{ form.name || 'Sorteo sin nombre' }}</p>
+                                                <p class="text-sm font-bold text-pink-500">{{ participantCountPreview() }} participantes listos</p>
                                             </div>
-                                            <span class="text-4xl">🪄</span>
+                                            <span class="icon-tile" aria-hidden="true">
+                                                <app-icon name="wand" [size]="22" />
+                                            </span>
                                         </div>
                                     </div>
                                     
-                                    <div class="flex gap-4 pt-6">
-                                        <button (click)="goToStep(2)" class="btn-coquette bg-pink-100 text-pink-600 px-6 py-4 rounded-2xl font-black">
+                                    <div class="flex gap-3 pt-4">
+                                        <button (click)="goToStep(2)" class="btn-coquette min-h-12 bg-pink-100 text-pink-700 px-6 py-3.5 rounded-2xl font-extrabold">
                                             Volver
                                         </button>
-                                        <button (click)="saveRaffle()" [disabled]="saving()" class="btn-coquette flex-1 bg-gradient-to-r from-pink-500 to-rose-500 text-white py-4 rounded-2xl shadow-xl shadow-pink-200 font-black text-lg">
+                                        <button (click)="saveRaffle()" [disabled]="saving()" class="btn-coquette btn-pink flex-1 min-h-12 py-3.5 rounded-2xl font-extrabold text-base">
                                             @if (saving()) {
-                                                <span class="animate-spin inline-block">⏳</span> Creando...
+                                                <app-icon name="hourglass" [size]="18" class="animate-spin" /> Creando...
                                             } @else {
-                                                <span>✨</span> Finalizar y Guardar
+                                                <app-icon name="sparkles" [size]="18" /> Finalizar y Guardar
                                             }
                                         </button>
                                     </div>
@@ -358,17 +388,18 @@ import { gsap } from 'gsap';
                             
                             <!-- Participant Management -->
                             <div class="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-8">
-                                <div class="card-coquette min-w-0 p-4 bg-white/40 backdrop-blur-md border-white sm:p-8">
-                                    <div class="flex items-center justify-between mb-4">
-                                        <h2 class="text-2xl font-black text-pink-900 font-display flex items-center gap-3">
-                                            <span class="text-3xl">👥</span> Participantes
+                                <div class="card-coquette min-w-0 p-4 sm:p-8">
+                                    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                                        <h2 class="text-2xl font-extrabold text-pink-900 flex items-center gap-3">
+                                            <span class="icon-tile icon-tile-sm"><app-icon name="users" [size]="18" /></span>
+                                            Participantes
                                         </h2>
                                         <button (click)="evaluateRaffle()" [disabled]="evaluating()"
-                                                class="btn-coquette bg-purple-500 text-white px-6 py-2 rounded-full shadow-lg shadow-purple-200">
+                                                class="btn-coquette btn-purple min-h-11 px-5 py-2 rounded-full">
                                             @if (evaluating()) {
-                                                <span class="animate-spin inline-block">⏳</span> Analizando...
+                                                <app-icon name="hourglass" [size]="15" class="animate-spin" /> Analizando...
                                             } @else {
-                                                <span>🔍</span> Actualizar Lista
+                                                <app-icon name="refresh" [size]="15" /> Actualizar Lista
                                             }
                                         </button>
                                     </div>
@@ -379,39 +410,41 @@ import { gsap } from 'gsap';
                                                [value]="searchTerm()"
                                                (input)="onSearchChange($event)"
                                                placeholder="Buscar clienta por nombre..." 
-                                               class="w-full pl-12 pr-4 py-3 bg-white/60 border border-white/80 rounded-2xl focus:ring-2 focus:ring-pink-300 focus:border-pink-300 outline-none transition-all font-medium text-pink-900 placeholder:text-pink-300">
-                                        <span class="absolute left-4 top-1/2 -translate-y-1/2 text-xl opacity-40">🔎</span>
+                                               class="input-coquette min-h-11 pl-11 text-[16px]">
+                                        <span class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-pink-400">
+                                            <app-icon name="search" [size]="16" />
+                                        </span>
                                     </div>
 
                                     @if (participants().length === 0) {
-                                        <div class="py-20 text-center space-y-4">
-                                            <span class="text-6xl block opacity-30">📪</span>
-                                            <p class="text-pink-400 font-bold uppercase tracking-widest text-xs">Sin participantes calificados</p>
+                                        <div class="py-16 text-center space-y-3">
+                                            <span class="icon-tile icon-tile-lg mx-auto"><app-icon name="inbox" [size]="28" /></span>
+                                            <p class="text-pink-500 font-bold uppercase tracking-wider text-xs">Sin participantes calificados</p>
                                         </div>
                                     } @else {
                                         <div class="space-y-3 max-h-[500px] overflow-y-auto pr-2 custom-scrollbar">
                                             @for (p of filteredParticipants(); track p.clientId) {
-                                                <div class="group flex items-center justify-between p-4 rounded-2xl bg-white/40 border border-white/60 hover:border-pink-200 hover:bg-pink-50/30 transition-all duration-300"
-                                                     [class.bg-yellow-50]="p.isWinner"
-                                                     [class.bg-pink-50/50]="isPreselected(p.clientId)">
-                                                    <div class="flex items-center gap-4">
-                                                        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-pink-100 to-purple-100 flex items-center justify-center text-xl shadow-sm group-hover:scale-110 transition-transform">
-                                                            {{ p.isWinner ? '🏆' : '👑' }}
-                                                        </div>
-                                                        <div>
-                                                            <p class="font-black text-pink-900 transition-all">
-                                                               {{ p.client.name }}
+                                                <div class="group flex items-center justify-between p-4 rounded-2xl bg-white/75 border border-pink-100 hover:border-pink-200 hover:bg-pink-50/40 transition-all duration-200"
+                                                     [class.bg-amber-50]="p.isWinner"
+                                                     [class.bg-pink-50]="isPreselected(p.clientId)">
+                                                    <div class="flex items-center gap-3.5 min-w-0">
+                                                        <span class="icon-tile" [class.icon-tile-amber]="p.isWinner" aria-hidden="true">
+                                                            <app-icon [name]="p.isWinner ? 'trophy' : 'crown'" [size]="20" />
+                                                        </span>
+                                                        <div class="min-w-0">
+                                                            <p class="font-extrabold text-pink-900 flex items-center gap-1 truncate">
+                                                               <span class="truncate">{{ p.client.name }}</span>
                                                                @if (isPreselected(p.clientId)) {
-                                                                   <span class="text-[8px] text-pink-300 ml-1">✨</span>
+                                                                   <app-icon name="sparkles" [size]="12" class="text-pink-500" />
                                                                }
                                                             </p>
-                                                            <p class="text-[10px] font-bold text-pink-400 uppercase">{{ p.qualifyingOrders }} compras calificadas</p>
+                                                            <p class="text-[11px] font-bold text-pink-500 uppercase">{{ p.qualifyingOrders }} compras calificadas</p>
                                                         </div>
                                                     </div>
                                                     
-                                                    <div class="flex items-center gap-3">
+                                                    <div class="flex items-center gap-3 shrink-0">
                                                         @if (p.isWinner) {
-                                                            <span class="px-3 py-1 bg-yellow-200 text-yellow-800 rounded-lg text-[10px] font-black uppercase tracking-tighter">GANADORA</span>
+                                                            <span class="px-3 py-1 bg-amber-100 text-amber-800 rounded-lg text-[10px] font-extrabold uppercase">GANADORA</span>
                                                         }
                                                         
                                                         <label class="relative inline-flex items-center cursor-pointer group/check">
@@ -419,8 +452,8 @@ import { gsap } from 'gsap';
                                                                    class="sr-only peer" 
                                                                    [checked]="isPreselected(p.clientId)"
                                                                    (change)="togglePreselected(p.clientId)">
-                                                            <div class="w-10 h-10 bg-white/60 border-2 border-white peer-checked:bg-pink-500 peer-checked:border-pink-200 rounded-xl flex items-center justify-center transition-all shadow-sm group-hover/check:scale-110 group-hover/check:border-pink-200">
-                                                                <span class="text-white text-lg opacity-0 peer-checked:opacity-100 transition-opacity">✨</span>
+                                                            <div class="w-11 h-11 bg-white border-2 border-pink-200 peer-checked:bg-pink-500 peer-checked:border-pink-500 rounded-xl flex items-center justify-center transition-all shadow-sm group-hover/check:border-pink-300">
+                                                                <app-icon name="check" [size]="18" class="text-white opacity-0 peer-checked:opacity-100 transition-opacity" />
                                                             </div>
                                                         </label>
                                                     </div>
@@ -431,9 +464,11 @@ import { gsap } from 'gsap';
                                 </div>
 
                                 <div class="card-coquette min-w-0 p-4 bg-gradient-to-br from-pink-600 to-rose-600 text-white border-transparent shadow-pink-200 shadow-2xl relative overflow-hidden sm:p-8">
-                                    <div class="absolute -top-20 -right-20 text-[15rem] opacity-10 pointer-events-none">🎰</div>
-                                    <h2 class="text-2xl font-black font-display mb-8 flex items-center gap-3">
-                                        <span class="text-3xl">🏁</span> Ejecutar Sorteo
+                                    <div class="pointer-events-none absolute -top-12 -right-12 text-white opacity-10" aria-hidden="true">
+                                        <app-icon name="disc" [size]="200" />
+                                    </div>
+                                    <h2 class="text-2xl font-extrabold mb-8 flex items-center gap-3 text-white">
+                                        <app-icon name="flag" [size]="24" /> Ejecutar Sorteo
                                     </h2>
 
                                     @if (participants().length === 0) {
@@ -442,45 +477,49 @@ import { gsap } from 'gsap';
                                         <div class="space-y-6 relative z-10">
                                             @if (allWinners().length > 0) {
                                                 <div class="bg-white/10 backdrop-blur-md p-6 rounded-3xl border border-white/20 space-y-4">
-                                                    <p class="text-xs font-black uppercase tracking-[0.2em] text-pink-200 text-center">Ganadoras Seleccionadas</p>
+                                                    <p class="text-xs font-extrabold uppercase tracking-[0.2em] text-pink-200 text-center">Ganadoras Seleccionadas</p>
                                                     <div class="space-y-2">
                                                         @for (w of allWinners(); track w.id) {
                                                             <div class="flex items-center gap-3 p-3 bg-white/20 rounded-2xl border border-white/30">
-                                                                <span class="text-2xl">👑</span>
-                                                                <span class="font-black text-lg">{{ w.client.name }}</span>
+                                                                <app-icon name="crown" [size]="20" class="text-amber-300" />
+                                                                <span class="font-extrabold text-lg">{{ w.client.name }}</span>
                                                             </div>
                                                         }
                                                     </div>
                                                     
                                                     @if (raffle()?.status === 'Active') {
-                                                        <div class="space-y-4 mt-6">
-                                                            <button (click)="announceWinner()" [disabled]="announcing()" class="w-full bg-yellow-400 text-yellow-900 py-4 rounded-2xl font-black text-lg hover:bg-yellow-300 transition-colors shadow-xl shadow-yellow-900/20">
+                                                        <div class="space-y-3.5 mt-6">
+                                                            <button (click)="announceWinner()" [disabled]="announcing()" class="w-full min-h-12 inline-flex items-center justify-center gap-2 bg-amber-300 text-amber-950 py-3.5 rounded-2xl font-extrabold text-lg hover:bg-amber-200 transition-colors shadow-xl shadow-amber-900/20">
                                                                 @if (announcing()) {
-                                                                    <span class="animate-spin inline-block">⏳</span> Anunciando...
+                                                                    <app-icon name="hourglass" [size]="18" class="animate-spin" /> Anunciando...
                                                                 } @else {
-                                                                    <span>📢</span> Finalizar y Anunciar
+                                                                    <app-icon name="megaphone" [size]="18" /> Finalizar y Anunciar
                                                                 }
                                                             </button>
 
-                                                            <button (click)="generateAndDownload()" class="w-full bg-white/20 border border-white/40 text-white py-3 rounded-2xl font-bold hover:bg-white/30 transition-all">
-                                                                📸 Generar Imagen para Historias
+                                                            <button (click)="generateAndDownload()" class="w-full min-h-11 inline-flex items-center justify-center gap-2 bg-white/20 border border-white/40 text-white py-3 rounded-2xl font-bold hover:bg-white/30 transition-all">
+                                                                <app-icon name="camera" [size]="17" /> Generar Imagen para Historias
                                                             </button>
                                                         </div>
                                                     } @else {
-                                                        <div class="mt-6 p-4 bg-green-500/20 border border-green-500/40 rounded-2xl text-center">
-                                                            <p class="text-sm font-black text-green-200 uppercase tracking-widest mb-2">Sorteo Finalizado ✨</p>
-                                                            <button (click)="generateAndDownload()" class="text-xs font-bold text-white underline decoration-pink-500 underline-offset-4">Descargar imagen de ganadoras</button>
+                                                        <div class="mt-6 p-4 bg-emerald-500/20 border border-emerald-400/40 rounded-2xl text-center">
+                                                            <p class="inline-flex items-center justify-center gap-1.5 text-sm font-extrabold text-emerald-100 uppercase tracking-widest mb-2">
+                                                                <app-icon name="check-circle" [size]="16" /> Sorteo Finalizado
+                                                            </p>
+                                                            <div>
+                                                                <button (click)="generateAndDownload()" class="text-xs font-bold text-white underline decoration-pink-300 underline-offset-4">Descargar imagen de ganadoras</button>
+                                                            </div>
                                                         </div>
                                                     }
                                                 </div>
                                             } @else {
                                                 <div class="text-center p-6 bg-white/10 rounded-3xl border border-white/20">
-                                                    <p class="text-4xl font-black mb-2">{{ participantCountPreview() }}</p>
+                                                    <p class="text-4xl font-extrabold mb-2">{{ participantCountPreview() }}</p>
                                                     <p class="text-xs font-bold text-pink-200 uppercase tracking-widest">Clientas listas para el azar</p>
                                                 </div>
 
-                                                <a [href]="'/live/' + raffleId" target="_blank" class="block w-full bg-white text-pink-600 py-6 rounded-[2rem] font-black text-2xl text-center hover:scale-105 transition-all shadow-2xl shadow-pink-900/40">
-                                                    📺 IR A LIVE
+                                                <a [href]="'/live/' + raffleId" target="_blank" class="flex items-center justify-center gap-3 w-full min-h-14 bg-white text-pink-600 py-5 rounded-3xl font-extrabold text-xl text-center hover:scale-[1.02] transition-all shadow-2xl shadow-pink-900/40">
+                                                    <app-icon name="tv" [size]="24" /> IR A LIVE
                                                 </a>
                                             }
                                         </div>
@@ -490,16 +529,21 @@ import { gsap } from 'gsap';
 
                             <!-- Social Canvas Section (Only if completed) -->
                             @if (showImageCanvas()) {
-                                <div class="card-coquette p-10 bg-white/40 backdrop-blur-md border-white animate-slide-up">
-                                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-                                        <div class="space-y-6">
-                                            <h2 class="text-4xl font-black text-pink-900 font-display">Arte de Victoria 🎨</h2>
-                                            <p class="text-pink-500 font-medium">Hemos generado una imagen espectacular para que la compartas en tus redes sociales. El diseño es automático y de primer nivel.</p>
-                                            <div class="flex gap-4">
-                                                <button (click)="downloadSocialImage()" class="btn-coquette bg-pink-500 text-white px-8 py-4 rounded-2xl shadow-xl shadow-pink-200 font-black flex items-center gap-3">
-                                                    <span>📥</span> Descargar para Instagram
+                                <div class="card-coquette p-6 sm:p-10 animate-slide-up">
+                                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-10 items-center">
+                                        <div class="space-y-5">
+                                            <div class="flex items-center gap-3.5">
+                                                <span class="icon-tile icon-tile-lg" aria-hidden="true">
+                                                    <app-icon name="palette" [size]="26" />
+                                                </span>
+                                                <h2 class="text-3xl font-extrabold text-pink-900">Arte de Victoria</h2>
+                                            </div>
+                                            <p class="text-pink-600 font-medium">Hemos generado una imagen lista para compartir en tus redes sociales con el estilo de tu boutique.</p>
+                                            <div class="flex flex-wrap gap-3">
+                                                <button (click)="downloadSocialImage()" class="btn-coquette btn-pink min-h-12 px-7 py-3.5 rounded-2xl font-extrabold">
+                                                    <app-icon name="download" [size]="18" /> Descargar para Instagram
                                                 </button>
-                                                <button (click)="showImageCanvas.set(false)" class="btn-coquette bg-pink-100 text-pink-600 px-6 py-4 rounded-2xl font-black">
+                                                <button (click)="showImageCanvas.set(false)" class="btn-coquette min-h-12 bg-pink-100 text-pink-700 px-6 py-3.5 rounded-2xl font-extrabold">
                                                     Cerrar
                                                 </button>
                                             </div>
@@ -515,8 +559,9 @@ import { gsap } from 'gsap';
                             <!-- History Section -->
                             @if (draws().length > 0) {
                                 <div class="space-y-6">
-                                    <h3 class="text-2xl font-black text-pink-900 font-display flex items-center gap-2">
-                                        <span>📜</span> Historial de este Evento
+                                    <h3 class="text-2xl font-extrabold text-pink-900 flex items-center gap-3">
+                                        <span class="icon-tile icon-tile-sm"><app-icon name="file-text" [size]="18" /></span>
+                                        Historial de este Evento
                                     </h3>
                                     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                                         @for (d of draws(); track d.id) {
@@ -771,7 +816,7 @@ export class RaffleDetailComponent implements OnInit, AfterViewInit {
             this.raffleService.updateRaffle(this.raffleId, dto as UpdateRaffleDto).subscribe({
                 next: (updated) => {
                     this.raffle.set(updated);
-                    this.toast.success('Sorteo actualizado ✨');
+                    this.toast.success('Sorteo actualizado');
                     this.saving.set(false);
                     // Solo refrescamos si es necesario, pero intentamos no resetear todo el formulario
                     // para evitar el salto visual
@@ -1052,14 +1097,15 @@ export class RaffleDetailComponent implements OnInit, AfterViewInit {
         
         ctx.globalAlpha = 1;
 
-        // Floating elements
-        ctx.font = '60px sans-serif';
-        ctx.globalAlpha = 0.3;
-        ctx.fillText('✨', 120, 180);
-        ctx.fillText('💖', 900, 200);
-        ctx.fillText('🌸', 150, 900);
-        ctx.fillText('🎀', 880, 880);
-        ctx.globalAlpha = 1;
+        // Geometric boutique sparkles (vector, zero emoji)
+        ctx.save();
+        ctx.globalAlpha = 0.25;
+        ctx.fillStyle = '#ec4899';
+        this.drawCanvasSparkle(ctx, 130, 160, 26);
+        this.drawCanvasSparkle(ctx, 940, 190, 22);
+        this.drawCanvasSparkle(ctx, 150, 910, 20);
+        this.drawCanvasSparkle(ctx, 920, 890, 26);
+        ctx.restore();
 
         // Main card
         const cardPadding = 80;
@@ -1088,13 +1134,13 @@ export class RaffleDetailComponent implements OnInit, AfterViewInit {
         pinkGrad.addColorStop(1, '#db2777');
         
         ctx.fillStyle = pinkGrad;
-        ctx.font = 'bold 28px "Poppins", sans-serif';
+        ctx.font = '700 28px "Quicksand", sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(`✨ ${this.businessName()} ✨`, W / 2, 200);
+        ctx.fillText(this.businessName().toUpperCase(), W / 2, 200);
 
         // WINNER title
         ctx.fillStyle = '#be185d';
-        ctx.font = '900 90px "Poppins", sans-serif';
+        ctx.font = '800 90px "Quicksand", sans-serif';
         ctx.fillText('GANADORA', W / 2, 320);
 
         // Decorative line
@@ -1103,7 +1149,7 @@ export class RaffleDetailComponent implements OnInit, AfterViewInit {
 
         // Raffle name
         ctx.fillStyle = '#831843';
-        ctx.font = 'italic 500 32px "Poppins", sans-serif';
+        ctx.font = '600 32px "Quicksand", sans-serif';
         ctx.fillText(this.raffle()?.name || 'Sorteo Especial', W / 2, 420);
 
         // Winner name
@@ -1112,12 +1158,12 @@ export class RaffleDetailComponent implements OnInit, AfterViewInit {
             ctx.shadowColor = '#ec4899';
             ctx.shadowBlur = 20;
             ctx.fillStyle = '#db2777';
-            ctx.font = `900 ${winners.length <= 2 ? 80 : 60}px "Poppins", sans-serif`;
+            ctx.font = `800 ${winners.length <= 2 ? 80 : 60}px "Quicksand", sans-serif`;
             ctx.fillText(winners[0].client.name.toUpperCase(), W / 2, 550);
             ctx.shadowBlur = 0;
             
             if (winners.length > 1) {
-                ctx.font = '600 40px "Poppins", sans-serif';
+                ctx.font = '700 40px "Quicksand", sans-serif';
                 ctx.fillStyle = '#be185d';
                 winners.slice(1).forEach((w, i) => {
                     ctx.fillText(w.client.name.toUpperCase(), W / 2, 620 + i * 50);
@@ -1126,21 +1172,32 @@ export class RaffleDetailComponent implements OnInit, AfterViewInit {
         }
 
         // Footer
-        ctx.font = '600 24px "Poppins", sans-serif';
+        ctx.font = '700 24px "Quicksand", sans-serif';
         ctx.fillStyle = '#9d174d';
         ctx.fillText('Nuevo Laredo, NL', W / 2, 880);
 
-        ctx.font = '500 20px "Poppins", sans-serif';
+        ctx.font = '600 20px "Quicksand", sans-serif';
         ctx.fillStyle = '#db2777';
         ctx.fillText('#NENISAPP', W / 2, 920);
 
         // Date
-        ctx.font = '400 18px "Poppins", sans-serif';
+        ctx.font = '500 18px "Quicksand", sans-serif';
         ctx.fillStyle = '#831843';
         ctx.globalAlpha = 0.6;
         const todayText = new Date().toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' });
         ctx.fillText(todayText, W / 2, 960);
         ctx.globalAlpha = 1;
+    }
+
+    private drawCanvasSparkle(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number) {
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - r);
+        ctx.quadraticCurveTo(cx, cy, cx + r, cy);
+        ctx.quadraticCurveTo(cx, cy, cx, cy + r);
+        ctx.quadraticCurveTo(cx, cy, cx - r, cy);
+        ctx.quadraticCurveTo(cx, cy, cx, cy - r);
+        ctx.closePath();
+        ctx.fill();
     }
 
     roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
@@ -1170,9 +1227,9 @@ export class RaffleDetailComponent implements OnInit, AfterViewInit {
         const status = this.raffle()?.status;
         let msg = '¿Estás segura de eliminar este sorteo? Se borrarán TODAS las participantes, entradas y sorteos. Esta acción NO se puede deshacer.';
         if (status === 'Active') {
-            msg = '⚠️ Este sorteo está ACTIVO. Se eliminarán todas las participantes evaluadas, entradas y el sorteo. ¿Continuar?';
+            msg = 'Atención: Este sorteo está ACTIVO. Se eliminarán todas las participantes evaluadas, entradas y el sorteo. ¿Continuar?';
         } else if (status === 'Completed') {
-            msg = '🏆 Este sorteo ya tiene ganadora anunciada. Se eliminará TODO incluyendo las ganadoras seleccionadas. ¿Continuar?';
+            msg = 'Atención: Este sorteo ya tiene ganadora anunciada. Se eliminará TODO incluyendo las ganadoras seleccionadas. ¿Continuar?';
         }
         if (confirm(msg)) {
             this.deleteRaffle();
@@ -1206,10 +1263,10 @@ export class RaffleDetailComponent implements OnInit, AfterViewInit {
 
     getStatusLabel(status: string): string {
         switch (status) {
-            case 'Draft': return '📝 Borrador';
-            case 'Active': return '🟢 Activo';
-            case 'Completed': return '🏆 Completado';
-            case 'Cancelled': return '🚫 Cancelado';
+            case 'Draft': return 'Borrador';
+            case 'Active': return 'Activo';
+            case 'Completed': return 'Completado';
+            case 'Cancelled': return 'Cancelado';
             default: return status;
         }
     }

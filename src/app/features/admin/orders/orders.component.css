@@ -4,15 +4,16 @@
 }
 
 .rb-orders-shell {
-  --orders-pink: #ff5fa2;
-  --orders-deep: #bd2b70;
-  --orders-ink: #63314e;
-  --orders-muted: #93647f;
+  --orders-pink: #db2777;
+  --orders-deep: #831843;
+  --orders-ink: #5a2645;
+  --orders-muted: #93627e;
   --orders-soft: #ffe4ef;
   --orders-lilac: #e8ddff;
   min-width: 0;
   padding-bottom: env(safe-area-inset-bottom);
   color: var(--orders-ink);
+  font-family: var(--font-body, 'Quicksand', sans-serif);
 }
 
 .rb-orders-heading p,
@@ -168,6 +169,10 @@
 
 .rb-drawer-tab {
   flex: 1 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   min-height: 40px;
   padding: 6px 12px;
   border-radius: 14px;

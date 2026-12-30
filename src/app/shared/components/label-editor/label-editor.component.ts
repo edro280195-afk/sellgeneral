@@ -474,7 +474,7 @@ export class LabelEditorComponent implements OnInit {
         extraDecorations.forEach((element, index) => {
             add(this.textElement(
                 this.safeElementId(element.id),
-                element.icon === 'leaves' ? '⌁  ❧  ⌁' : element.icon === 'sparkles' ? '✦  ✦  ✦' : '♥',
+                element.icon === 'leaves' ? '⌁  ❧  ⌁' : element.icon === 'sparkles' ? '✦  ✦  ✦' : '◆  ◆  ◆',
                 17,
                 Math.min(124, 67 + index * 4),
                 67.6,

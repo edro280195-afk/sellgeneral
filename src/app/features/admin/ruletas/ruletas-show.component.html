@@ -112,7 +112,13 @@
               <ol>
                 @for (c of clientasDe(r.id); track c.id) {
                   <li [class.gano]="resultado(r, c.id)">
-                    <b>{{ estado().numeros ? c.numero : '♥' }}</b>
+                    <b>
+                      @if (estado().numeros) {
+                        {{ c.numero }}
+                      } @else {
+                        <app-icon name="heart" [size]="15" [filled]="true" />
+                      }
+                    </b>
                     <span>{{ nombre(c) }}</span>
                     @if (resultado(r, c.id); as l) {
                       <em>{{ nombreLugar(l) }}</em>
@@ -141,7 +147,13 @@
             <li [class.gano]="resultado(juego(), c.id)"
                 [class.salio]="resultado(juego(), c.id) === 0"
                 [class.aqui]="flecha()?.id === c.id">
-              <b>{{ estado().numeros ? c.numero : '♥' }}</b>
+              <b>
+                @if (estado().numeros) {
+                  {{ c.numero }}
+                } @else {
+                  <app-icon name="heart" [size]="13" [filled]="true" />
+                }
+              </b>
               <span>{{ nombre(c) }}</span>
               @if (resultado(juego(), c.id); as l) {
                 <em>{{ l }}º</em>
@@ -169,7 +181,7 @@
               <b>{{ nombre(c) }}</b>
             </div>
           } @else if (!turno()) {
-            <b>Ruleta completa ✨</b>
+            <b class="placa-done"><app-icon name="sparkles" [size]="24" /> Ruleta completa</b>
           } @else if (!salidas().length) {
             <button type="button" class="paso"
                     (click)="cambiarGiros(-1)"
@@ -221,7 +233,7 @@
             </button>
           } @else {
             <button type="button" class="ir oro" (click)="irAlFinal()" [disabled]="ocupado()">
-              Ver a las ganadoras 🏆
+              <app-icon name="trophy" [size]="20" /> Ver a las ganadoras
             </button>
           }
         </div>
@@ -270,10 +282,10 @@
 
         <div class="final-acciones">
           <button type="button" class="copiar" (click)="copiarGanadoras()">
-            📋 {{ copiado() || 'Copiar lista de ganadoras' }}
+            <app-icon name="clipboard" [size]="16" /> {{ copiado() || 'Copiar lista de ganadoras' }}
           </button>
           <button type="button" class="copiar wa" (click)="compartirWhatsapp()">
-            💬 Compartir por WhatsApp
+            <app-icon name="message-circle" [size]="16" /> Compartir por WhatsApp
           </button>
         </div>
       </div>

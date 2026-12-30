@@ -4,6 +4,7 @@ import { GoogleMapsModule, GoogleMap } from '@angular/google-maps';
 import { DragDropModule, CdkDragDrop, moveItemInArray } from '@angular/cdk/drag-drop';
 import { OrderSummaryDto } from '../../../../core/models';
 import { environment } from '../../../../../environments/environment';
+import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 
 // ─── CONFIG ────────────────────────────────────────────────────
 const GEOCODE_CONFIG = {
@@ -26,25 +27,26 @@ interface GeocodedOrder extends OrderSummaryDto {
 @Component({
     selector: 'app-route-optimizer',
     standalone: true,
-    imports: [CommonModule, GoogleMapsModule, DragDropModule],
+    imports: [CommonModule, GoogleMapsModule, DragDropModule, AppIconComponent],
     templateUrl: './route-optimizer.component.html',
     styles: [`
-    .optimizer-modal { position: fixed; inset: 0; z-index: 4000; background: rgba(0,0,0,0.6); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; padding: max(0.5rem, env(safe-area-inset-top)) max(0.5rem, env(safe-area-inset-right)) max(0.5rem, env(safe-area-inset-bottom)) max(0.5rem, env(safe-area-inset-left)); }
+    :host { font-family: var(--font-body, 'Quicksand', sans-serif); }
+    .optimizer-modal { position: fixed; inset: 0; z-index: 4000; background: rgba(90,38,69,0.52); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; padding: max(0.5rem, env(safe-area-inset-top)) max(0.5rem, env(safe-area-inset-right)) max(0.5rem, env(safe-area-inset-bottom)) max(0.5rem, env(safe-area-inset-left)); }
     @media (min-width: 768px) { .optimizer-modal { padding: 2rem; } }
     
     .fade-in { animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
     @keyframes fadeIn { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: scale(1); } }
     
-    .modal-content { background: white; width: 100%; max-width: 1300px; height: 100%; min-height: 0; border-radius: 24px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 25px 50px rgba(0,0,0,0.3); }
+    .modal-content { background: white; width: 100%; max-width: 1300px; height: 100%; min-height: 0; border-radius: 24px; border: 1px solid #fce7f3; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 25px 50px rgba(131,24,67,0.22); }
     @media (min-width: 768px) { .modal-content { height: 90vh; border-radius: 32px; } }
     
-    .modal-header { padding: 1rem; border-bottom: 1px solid #fdf2f8; display: flex; justify-content: space-between; align-items: center; background: white; z-index: 10; }
+    .modal-header { padding: 1rem; border-bottom: 1px solid #fce7f3; display: flex; justify-content: space-between; align-items: center; background: white; z-index: 10; }
     @media (min-width: 768px) { .modal-header { padding: 1.25rem 2rem; } }
     
     .modal-body { display: flex; flex: 1; min-height: 0; min-width: 0; overflow: hidden; }
     
-    .sidebar { width: 100%; min-width: 0; min-height: 0; display: flex; flex-direction: column; border-right: none; border-bottom: 1px solid #fdf2f8; background: #fafafa; z-index: 5; height: 40%; overflow-y: auto; overscroll-behavior: contain; }
-    @media (min-width: 768px) { .sidebar { width: 400px; border-right: 1px solid #fdf2f8; border-bottom: none; height: auto; } }
+    .sidebar { width: 100%; min-width: 0; min-height: 0; display: flex; flex-direction: column; border-right: none; border-bottom: 1px solid #fce7f3; background: #fff9fc; z-index: 5; height: 40%; overflow-y: auto; overscroll-behavior: contain; }
+    @media (min-width: 768px) { .sidebar { width: 400px; border-right: 1px solid #fce7f3; border-bottom: none; height: auto; } }
     
     .map-wrapper { flex: 1; min-width: 0; min-height: 0; position: relative; background: #f3f4f6; pointer-events: auto; }
     .map-overlay-controls { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 1000; width: 90%; max-width: 400px; }
@@ -108,7 +110,15 @@ export class RouteOptimizerComponent implements OnInit {
     };
 
     depotOptions: google.maps.MarkerOptions = {
-        label: { text: '🏠', fontSize: '20px' },
+        icon: {
+            path: 'M 0,-11 L 10,-2 L 7,-2 L 7,9 L -7,9 L -7,-2 L -10,-2 Z',
+            scale: 1.35,
+            fillColor: '#10b981',
+            fillOpacity: 1,
+            strokeWeight: 2,
+            strokeColor: '#ffffff'
+        } as any,
+        label: { text: '0', color: '#ffffff', fontWeight: '900', fontSize: '10px' } as any,
         title: 'Base - Tu ubicación',
         zIndex: 999
     };

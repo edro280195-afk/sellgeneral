@@ -15,6 +15,7 @@ import {
     PreapprovalSummaryDto,
     SubscriptionPricingDto,
 } from '../../../../core/models';
+import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 
 type PeriodicityKey = 'monthly' | 'quarterly' | 'annual';
 type CheckoutStatus = 'loading' | 'ready' | 'submitting' | 'success' | 'error';
@@ -35,24 +36,32 @@ const INPUTS = {
 
 @Component({
     selector: 'app-subscription-checkout',
-    imports: [DatePipe, DecimalPipe, FormsModule, RouterLink],
+    imports: [DatePipe, DecimalPipe, FormsModule, RouterLink, AppIconComponent],
     template: `
         <div class="checkout-page min-w-0 space-y-6 pb-12">
-            <header class="page-header">
-                <a routerLink="/admin/subscription" class="back-link">← Volver a "Mi Plan"</a>
-                <h1 class="font-headings text-3xl lg:text-4xl text-pink-900 mt-2">
-                    Activar tu plan <span class="font-accent text-pink-500">💳</span>
-                </h1>
-                <p class="text-pink-700/80 mt-1 max-w-2xl">
-                    Se te cobra hoy. Tu tarjeta nunca se guarda con nosotros — la maneja Mercado Pago
-                    y puedes cancelar cuando quieras.
-                </p>
+            <header class="checkout-header">
+                <a routerLink="/admin/subscription" class="back-link">
+                    <app-icon name="arrow-left" [size]="15" /> Volver a "Mi Plan"
+                </a>
+                <div class="page-title-group mt-2">
+                    <div class="icon-tile" aria-hidden="true">
+                        <app-icon name="credit-card" [size]="22" />
+                    </div>
+                    <div>
+                        <p class="page-eyebrow">Suscripción segura</p>
+                        <h1 class="checkout-title">Activar tu plan</h1>
+                        <p class="checkout-sub">
+                            Se te cobra hoy. Tu tarjeta nunca se guarda con nosotros — la maneja Mercado Pago
+                            y puedes cancelar cuando quieras.
+                        </p>
+                    </div>
+                </div>
             </header>
 
             <div class="checkout-grid">
                 <!-- ── RESUMEN ── -->
                 <aside class="summary card-coquette p-6">
-                    <p class="text-pink-500 text-xs font-bold uppercase tracking-widest">Resumen</p>
+                    <p class="text-pink-600 text-xs font-extrabold uppercase tracking-widest">Resumen</p>
 
                     <div class="summary-plan">
                         <p class="summary-name">{{ plan() }}</p>
@@ -89,7 +98,7 @@ const INPUTS = {
                     <ul class="summary-features">
                         @for (f of featuresFor(plan()); track f.key) {
                             <li [class.feat-off]="!f.enabled">
-                                <span class="feat-emoji">{{ f.emoji }}</span>
+                                <app-icon [name]="f.icon" [size]="15" class="feat-icon" />
                                 <span>{{ f.label }}</span>
                             </li>
                         }
@@ -100,7 +109,9 @@ const INPUTS = {
                 <section class="pay card-coquette p-6">
                     @if (status() === 'success') {
                         <div class="success-card">
-                            <div class="success-emoji">✨</div>
+                            <div class="success-icon icon-tile icon-tile-lg mx-auto" aria-hidden="true">
+                                <app-icon name="sparkles" [size]="30" />
+                            </div>
                             <p class="success-eyebrow">Pago confirmado</p>
                             <h2 class="success-title">¡Tu plan {{ plan() }} está activo!</h2>
                             <p class="success-sub">
@@ -117,7 +128,7 @@ const INPUTS = {
                             </div>
                         </div>
                     } @else {
-                        <p class="text-pink-500 text-xs font-bold uppercase tracking-widest">Pago</p>
+                        <p class="text-pink-600 text-xs font-extrabold uppercase tracking-widest">Pago</p>
                         <h2 class="pay-title">Datos de facturación</h2>
                         <p class="pay-sub">
                             MercadoPago tokeniza tu tarjeta en su servidor. Nosotros solo recibimos
@@ -140,7 +151,7 @@ const INPUTS = {
                             </p>
                         </div>
 
-                        <p class="text-pink-500 text-xs font-bold uppercase tracking-widest mt-2">
+                        <p class="text-pink-600 text-xs font-extrabold uppercase tracking-widest mt-2">
                             Tarjeta
                         </p>
 
@@ -193,7 +204,8 @@ const INPUTS = {
                                 @if (status() === 'submitting') {
                                     Procesando pago...
                                 } @else {
-                                    Pagar &#36;{{ price() | number: '1.2-2' }} MXN ✦
+                                    <app-icon name="lock" [size]="16" />
+                                    Pagar &#36;{{ price() | number: '1.2-2' }} MXN
                                 }
                             </button>
 
@@ -208,238 +220,56 @@ const INPUTS = {
         </div>
     `,
     styles: [`
-        :host { display: block; min-width: 0; }
-        .checkout-page { min-width: 0; }
-
-        .back-link {
-            color: #9d174d;
-            text-decoration: none;
-            font-size: 0.85rem;
-            font-weight: 700;
-        }
+        :host { display: block; min-width: 0; font-family: var(--font-body, 'Quicksand', sans-serif); }
+        .checkout-page { min-width: 0; color: var(--nenis-ink, #5a2645); }
+        .checkout-header { display: grid; gap: .35rem; }
+        .checkout-title { margin: 0; font-family: var(--font-headings, 'Quicksand', sans-serif); font-size: clamp(1.6rem, 3.2vw, 2.2rem); font-weight: 800; color: var(--nenis-ink-strong, #831843); line-height: 1.15; }
+        .checkout-sub { margin: .3rem 0 0; color: var(--nenis-muted, #93627e); font-size: .88rem; font-weight: 600; max-width: 42rem; }
+        .back-link { display: inline-flex; align-items: center; gap: .35rem; color: #be185d; text-decoration: none; font-size: .84rem; font-weight: 700; width: fit-content; }
         .back-link:hover { text-decoration: underline; }
-
-        .checkout-grid {
-            display: grid;
-            min-width: 0;
-            grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
-            gap: 1.5rem;
-            align-items: start;
-        }
-        @media (max-width: 900px) {
-            .checkout-grid { grid-template-columns: 1fr; }
-        }
-
-        .summary {
-            background: linear-gradient(135deg, #fff5f7, #fdf2f8);
-            border: 1px solid rgba(244, 114, 182, 0.2);
-            position: sticky;
-            top: 1rem;
-        }
-        .summary-plan { margin-top: 0.5rem; }
-        .summary-name {
-            font-family: var(--font-headings);
-            font-size: 2rem;
-            color: #831843;
-            font-weight: 900;
-            line-height: 1;
-        }
-        .summary-tagline { color: #9d174d; font-size: 0.85rem; margin-top: 0.25rem; }
-        .summary-row {
-            display: flex; justify-content: space-between; align-items: center;
-            padding: 0.6rem 0;
-            border-top: 1px solid rgba(244, 114, 182, 0.15);
-            color: #831843;
-            font-size: 0.9rem;
-        }
-        .summary-select {
-            background: white;
-            border: 1px solid #f9a8d4;
-            color: #9d174d;
-            padding: 0.4rem 0.6rem;
-            border-radius: 0.6rem;
-            font-weight: 700;
-            font-size: 0.85rem;
-        }
-        .summary-amount {
-            font-family: var(--font-headings);
-            font-size: 1.5rem;
-            color: #be185d;
-        }
-        .summary-save {
-            color: #15803d;
-            background: #dcfce7;
-            padding: 0.5rem 0.7rem;
-            border-radius: 0.5rem;
-            font-size: 0.8rem;
-            font-weight: 700;
-            margin-top: 0.5rem;
-        }
-        .summary-features {
-            list-style: none; padding: 0; margin: 1rem 0 0;
-            display: flex; flex-direction: column; gap: 0.4rem;
-        }
-        .summary-features li {
-            display: flex; align-items: center; gap: 0.4rem;
-            font-size: 0.85rem; color: #831843;
-        }
-        .feat-off { opacity: 0.5; text-decoration: line-through; }
-        .feat-emoji { font-size: 1rem; }
-
-        .pay { background: white; }
-        .pay-title {
-            font-family: var(--font-headings);
-            color: #831843;
-            font-size: 1.4rem;
-            margin: 0.25rem 0 0.25rem;
-        }
-        .pay-sub { color: #9d174d; font-size: 0.85rem; margin: 0 0 1rem; }
-        .field { margin-bottom: 0.75rem; }
-        .field label {
-            display: block;
-            font-weight: 700;
-            color: #9d174d;
-            font-size: 0.8rem;
-            margin-bottom: 0.3rem;
-        }
-        .text-input {
-            width: 100%;
-            padding: 0.7rem 0.9rem;
-            border: 1.5px solid #f9a8d4;
-            border-radius: 0.7rem;
-            font-size: 0.95rem;
-            color: #831843;
-            background: white;
-        }
-        .text-input:focus {
-            outline: none;
-            border-color: #ec4899;
-            box-shadow: 0 0 0 3px rgba(236, 72, 153, 0.15);
-        }
-        .field-hint { color: #be185d; font-size: 0.75rem; margin: 0.3rem 0 0; opacity: 0.8; }
-
-        .brick-form { display: flex; flex-direction: column; gap: 0.6rem; margin-top: 0.5rem; }
-        .brick-row { display: flex; gap: 0.6rem; }
+        .checkout-grid { display: grid; min-width: 0; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+        .summary { background: linear-gradient(135deg, #fff5f8, #fdf2f8); border: 1px solid var(--nenis-border, rgba(239,190,215,.65)); position: sticky; top: 1rem; }
+        .summary-plan { margin-top: .5rem; }
+        .summary-name { font-family: var(--font-headings); font-size: 1.95rem; color: #831843; font-weight: 900; line-height: 1; }
+        .summary-tagline { color: var(--nenis-muted, #93627e); font-size: .84rem; font-weight: 600; margin-top: .3rem; }
+        .summary-row { display: flex; justify-content: space-between; align-items: center; padding: .65rem 0; border-top: 1px solid rgba(244,114,182,.18); color: #831843; font-size: .88rem; font-weight: 600; }
+        .summary-select { background: #fff; border: 1.5px solid #f9a8d4; color: #9d174d; padding: .42rem .65rem; border-radius: .7rem; font: 700 .84rem var(--font-body); }
+        .summary-amount { font-family: var(--font-headings); font-size: 1.45rem; color: #be185d; }
+        .summary-save { color: #15803d; background: #dcfce7; padding: .5rem .75rem; border-radius: .65rem; font-size: .8rem; font-weight: 700; margin-top: .5rem; }
+        .summary-features { list-style: none; padding: 0; margin: 1rem 0 0; display: flex; flex-direction: column; gap: .45rem; }
+        .summary-features li { display: flex; align-items: center; gap: .5rem; font-size: .84rem; font-weight: 600; color: #5a2645; }
+        .feat-off { opacity: .48; text-decoration: line-through; }
+        .feat-icon { color: #db2777; }
+        .pay { background: var(--nenis-surface, rgba(255,252,254,.96)); }
+        .pay-title { font-family: var(--font-headings); color: #831843; font-size: 1.35rem; font-weight: 800; margin: .25rem 0; }
+        .pay-sub { color: var(--nenis-muted, #93627e); font-size: .84rem; font-weight: 600; margin: 0 0 1rem; }
+        .field { margin-bottom: .75rem; }
+        .field label { display: block; font-weight: 700; color: #831843; font-size: .8rem; margin-bottom: .3rem; }
+        .text-input { width: 100%; padding: .72rem .9rem; border: 1.5px solid #fbcfe8; border-radius: .85rem; font: 600 .94rem var(--font-body); color: #5a2645; background: #fff; }
+        .text-input:focus { outline: none; border-color: #ec4899; box-shadow: 0 0 0 3px rgba(236,72,153,.15); }
+        .field-hint { color: var(--nenis-muted, #93627e); font-size: .75rem; font-weight: 600; margin: .3rem 0 0; }
+        .brick-form { display: flex; flex-direction: column; gap: .6rem; margin-top: .5rem; }
+        .brick-row { display: flex; gap: .6rem; }
         .brick-row-2 > .brick-cell { flex: 1; }
-        .brick-cell {
-            width: 100%;
-            min-width: 0;
-            min-height: 48px;
-            padding: 0.5rem 0.6rem;
-            border: 1.5px solid #f9a8d4;
-            border-radius: 0.7rem;
-            background: white;
-        }
-        .brick-cell:focus-within {
-            border-color: #ec4899;
-            box-shadow: 0 0 0 3px rgba(236, 72, 153, 0.15);
-        }
-
-        .brick-loading { margin: 0.5rem 0; }
-
-        .brick-error {
-            background: #fff1f2;
-            border: 1px solid rgba(244, 114, 182, 0.3);
-            border-radius: 0.75rem;
-            padding: 0.85rem 1rem;
-            color: #9d174d;
-            margin: 0.5rem 0;
-        }
-
-        .pay-cta {
-            width: 100%;
-            background: linear-gradient(135deg, #ec4899, #be185d);
-            color: white;
-            border: none;
-            padding: 0.9rem 1.2rem;
-            border-radius: 0.85rem;
-            font-weight: 800;
-            font-size: 1rem;
-            margin-top: 1rem;
-            box-shadow: 0 12px 24px -10px rgba(190, 24, 93, 0.5);
-        }
-        .pay-cta:disabled {
-            opacity: 0.6;
-            cursor: not-allowed;
-            box-shadow: none;
-        }
-        .pay-foot {
-            color: #9d174d;
-            font-size: 0.75rem;
-            margin: 0.75rem 0 0;
-            line-height: 1.5;
-            opacity: 0.85;
-        }
-
-        .success-card {
-            text-align: center;
-            padding: 1.5rem 1rem;
-        }
-        .success-emoji {
-            font-size: 3.5rem;
-            margin-bottom: 0.5rem;
-            animation: pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
-        }
-        .success-eyebrow {
-            color: #16a34a;
-            font-weight: 800;
-            font-size: 0.7rem;
-            letter-spacing: 0.2em;
-            text-transform: uppercase;
-        }
-        .success-title {
-            font-family: var(--font-headings);
-            color: #831843;
-            font-size: 1.6rem;
-            margin: 0.5rem 0;
-        }
-        .success-sub { color: #9d174d; font-size: 0.9rem; }
-        .success-actions {
-            display: flex;
-            gap: 0.6rem;
-            justify-content: center;
-            flex-wrap: wrap;
-            margin-top: 1.25rem;
-        }
-        .success-primary {
-            background: linear-gradient(135deg, #ec4899, #be185d);
-            color: white;
-            padding: 0.7rem 1.2rem;
-            border-radius: 999px;
-            font-weight: 800;
-            text-decoration: none;
-        }
-        .success-secondary {
-            color: #9d174d;
-            padding: 0.7rem 1rem;
-            border-radius: 999px;
-            border: 1px solid rgba(244, 114, 182, 0.4);
-            text-decoration: none;
-            font-weight: 700;
-        }
-        @media (max-width: 900px) {
-            .summary { position: static; top: auto; }
-        }
-        @media (max-width: 640px) {
-            .checkout-page { padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
-            .checkout-grid { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
-            .checkout-page h1 { font-size: 1.8rem; line-height: 1.2; overflow-wrap: anywhere; }
-            .summary, .pay { min-width: 0; padding: 1rem; }
-            .summary-row { flex-wrap: wrap; gap: 0.4rem; }
-            .summary-amount { font-size: 1.25rem; }
-            .brick-row, .brick-row-2 { min-width: 0; }
-            .brick-row-2 { flex-wrap: wrap; }
-            .brick-row-2 > .brick-cell { flex: 1 1 calc(50% - 0.3rem); }
-            .success-actions { align-items: stretch; flex-direction: column; }
-            .success-primary, .success-secondary { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
-        }
-        @media (max-width: 359px) {
-            .brick-row-2 > .brick-cell { flex-basis: 100%; }
-        }
-        @keyframes pop {
-            from { transform: scale(0.5); opacity: 0; }
-            to { transform: scale(1); opacity: 1; }
-        }
+        .brick-cell { width: 100%; min-width: 0; min-height: 48px; padding: .5rem .6rem; border: 1.5px solid #fbcfe8; border-radius: .8rem; background: #fff; }
+        .brick-cell:focus-within { border-color: #ec4899; box-shadow: 0 0 0 3px rgba(236,72,153,.15); }
+        .brick-loading { margin: .5rem 0; }
+        .brick-error { background: #fff1f2; border: 1px solid #fecdd3; border-radius: .85rem; padding: .9rem 1rem; color: #9f1239; margin: .5rem 0; }
+        .pay-cta { width: 100%; background: linear-gradient(135deg, #f472b6, #ec4899, #db2777); color: #fff; border: none; padding: .9rem 1.2rem; border-radius: 999px; font-weight: 800; font-size: .96rem; margin-top: 1rem; box-shadow: 0 12px 24px -10px rgba(190,24,93,.5); }
+        .pay-cta:disabled { opacity: .6; cursor: not-allowed; box-shadow: none; }
+        .pay-foot { color: var(--nenis-muted, #93627e); font-size: .76rem; font-weight: 600; margin: .75rem 0 0; line-height: 1.5; }
+        .success-card { text-align: center; padding: 1.5rem 1rem; }
+        .success-icon { margin-bottom: .75rem; animation: pop .55s cubic-bezier(.34,1.56,.64,1); }
+        .success-eyebrow { color: #16a34a; font-weight: 800; font-size: .72rem; letter-spacing: .18em; text-transform: uppercase; }
+        .success-title { font-family: var(--font-headings); color: #831843; font-size: 1.55rem; font-weight: 800; margin: .45rem 0; }
+        .success-sub { color: var(--nenis-muted, #93627e); font-size: .88rem; font-weight: 600; }
+        .success-actions { display: flex; gap: .6rem; justify-content: center; flex-wrap: wrap; margin-top: 1.25rem; }
+        .success-primary { background: linear-gradient(135deg, #ec4899, #be185d); color: #fff; padding: .7rem 1.25rem; border-radius: 999px; font-weight: 800; text-decoration: none; }
+        .success-secondary { color: #9d174d; padding: .7rem 1.1rem; border-radius: 999px; border: 1.5px solid #f9a8d4; text-decoration: none; font-weight: 700; }
+        @media (max-width: 900px) { .checkout-grid { grid-template-columns: 1fr; } .summary { position: static; top: auto; } }
+        @media (max-width: 640px) { .checkout-page { padding-bottom: calc(1rem + env(safe-area-inset-bottom)); } .checkout-grid { grid-template-columns: minmax(0, 1fr); gap: 1rem; } .checkout-title { font-size: 1.65rem; overflow-wrap: anywhere; } .summary, .pay { min-width: 0; padding: 1rem; } .summary-row { flex-wrap: wrap; gap: .4rem; } .summary-amount { font-size: 1.25rem; } .brick-row, .brick-row-2 { min-width: 0; } .brick-row-2 { flex-wrap: wrap; } .brick-row-2 > .brick-cell { flex: 1 1 calc(50% - .3rem); } .success-actions { align-items: stretch; flex-direction: column; } .success-primary, .success-secondary { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; } }
+        @media (max-width: 359px) { .brick-row-2 > .brick-cell { flex-basis: 100%; } }
+        @keyframes pop { from { transform: scale(.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }
     `],
 })
 export class SubscriptionCheckoutComponent implements OnInit, OnDestroy {

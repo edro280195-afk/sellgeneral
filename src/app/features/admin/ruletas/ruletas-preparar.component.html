@@ -1,10 +1,15 @@
 <div class="prep">
   <header class="prep-hero">
-    <div>
-      <p class="eyebrow">🔒 Pantalla privada de preparación</p>
-      <h1>Diseña tu Gala de Ruletas 🎡</h1>
-      <p class="sub">Aquí sí se ven montos de compra. Configura cuántas ruletas quieres, cuántas clientas y ganadoras van en cada una, y congela la lista antes de abrir el Show en Vivo.</p>
+    <div class="prep-hero-head">
+      <span class="icon-tile icon-tile-lg" aria-hidden="true">
+        <app-icon name="disc" [size]="28" />
+      </span>
+      <div>
+        <p class="eyebrow"><app-icon name="lock" [size]="12" /> Pantalla privada de preparación</p>
+        <h1>Diseña tu Gala de Ruletas</h1>
+      </div>
     </div>
+    <p class="sub">Aquí sí se ven montos de compra. Configura cuántas ruletas quieres, cuántas clientas y ganadoras van en cada una, y congela la lista antes de abrir el Show en Vivo.</p>
   </header>
 
   @if (!rifa.seGuarda()) {
@@ -90,8 +95,12 @@
       <div class="field-block">
         <label>Ordenar mejores clientas por</label>
         <div class="seg">
-          <button type="button" [attr.aria-pressed]="estado().criterioRanking === 'monto'" [disabled]="cerrada()" (click)="cambiarCriterio('monto')">💰 Monto comprado</button>
-          <button type="button" [attr.aria-pressed]="estado().criterioRanking === 'pedidos'" [disabled]="cerrada()" (click)="cambiarCriterio('pedidos')">📦 Cantidad pedidos</button>
+          <button type="button" [attr.aria-pressed]="estado().criterioRanking === 'monto'" [disabled]="cerrada()" (click)="cambiarCriterio('monto')">
+            <app-icon name="coins" [size]="15" /> Monto comprado
+          </button>
+          <button type="button" [attr.aria-pressed]="estado().criterioRanking === 'pedidos'" [disabled]="cerrada()" (click)="cambiarCriterio('pedidos')">
+            <app-icon name="package" [size]="15" /> Cantidad pedidos
+          </button>
         </div>
       </div>
     </div>
@@ -121,7 +130,9 @@
                    (input)="cambiarNombreRuleta(r.id, $any($event.target).value)"
                    [attr.aria-label]="'Nombre de la ruleta ' + (i + 1)" />
             @if (estado().ruletas.length > 1 && !cerrada() && girosHechos() === 0) {
-              <button type="button" class="btn-del" (click)="eliminarRuleta(r.id)" title="Eliminar esta ruleta" aria-label="Eliminar ruleta">✕</button>
+              <button type="button" class="btn-del" (click)="eliminarRuleta(r.id)" title="Eliminar esta ruleta" aria-label="Eliminar ruleta">
+                <app-icon name="x" [size]="16" />
+              </button>
             }
           </div>
 
@@ -147,9 +158,15 @@
 
           <!-- Origen de clientas -->
           <div class="seg seg-3 mini-seg">
-            <button type="button" [attr.aria-pressed]="r.fuente === 'compras'" [disabled]="cerrada()" (click)="cambiarFuente(r.id, 'compras')">🏆 Compras</button>
-            <button type="button" [attr.aria-pressed]="r.fuente === 'tandas'" [disabled]="cerrada()" (click)="cambiarFuente(r.id, 'tandas')">🤝 Tandas</button>
-            <button type="button" [attr.aria-pressed]="r.fuente === 'manual'" [disabled]="cerrada()" (click)="cambiarFuente(r.id, 'manual')">✍️ Manual</button>
+            <button type="button" [attr.aria-pressed]="r.fuente === 'compras'" [disabled]="cerrada()" (click)="cambiarFuente(r.id, 'compras')">
+              <app-icon name="trophy" [size]="13" /> Compras
+            </button>
+            <button type="button" [attr.aria-pressed]="r.fuente === 'tandas'" [disabled]="cerrada()" (click)="cambiarFuente(r.id, 'tandas')">
+              <app-icon name="handshake" [size]="13" /> Tandas
+            </button>
+            <button type="button" [attr.aria-pressed]="r.fuente === 'manual'" [disabled]="cerrada()" (click)="cambiarFuente(r.id, 'manual')">
+              <app-icon name="edit" [size]="13" /> Manual
+            </button>
           </div>
 
           <!-- Tamaño de ruleta -->
@@ -242,8 +259,12 @@
       <fieldset>
         <legend>Ritmo</legend>
         <div class="seg">
-          <button type="button" [attr.aria-pressed]="estado().ritmo === 'show'" (click)="opcion({ ritmo: 'show' })">🎬 Show de Gala</button>
-          <button type="button" [attr.aria-pressed]="estado().ritmo === 'rapido'" (click)="opcion({ ritmo: 'rapido' })">⚡ Rápido (ensayo)</button>
+          <button type="button" [attr.aria-pressed]="estado().ritmo === 'show'" (click)="opcion({ ritmo: 'show' })">
+            <app-icon name="clapperboard" [size]="15" /> Show de Gala
+          </button>
+          <button type="button" [attr.aria-pressed]="estado().ritmo === 'rapido'" (click)="opcion({ ritmo: 'rapido' })">
+            <app-icon name="zap" [size]="15" /> Rápido (ensayo)
+          </button>
         </div>
       </fieldset>
       <fieldset>
@@ -269,10 +290,14 @@
       <h2>4. Participantes · {{ periodLabel() || ('Año ' + estado().anio) }}</h2>
       @if (cerrada()) {
         @if (!girosHechos()) {
-          <button type="button" class="suave" (click)="rehacerLista()">🔓 Reabrir y editar lista</button>
+          <button type="button" class="suave" (click)="rehacerLista()">
+            <app-icon name="unlock" [size]="15" /> Reabrir y editar lista
+          </button>
         }
       } @else {
-        <button type="button" class="suave" (click)="cargar()" [disabled]="cargando()">↻ Actualizar ranking</button>
+        <button type="button" class="suave" (click)="cargar()" [disabled]="cargando()">
+          <app-icon name="refresh" [size]="15" /> Actualizar ranking
+        </button>
       }
     </div>
 
@@ -286,7 +311,9 @@
     </p>
 
     @if (cargando()) {
-      <p class="aviso" role="status">Calculando el ranking de tus mejores clientas... ✨</p>
+      <p class="aviso aviso-inline" role="status">
+        <app-icon name="sparkles" [size]="16" /> Calculando el ranking de tus mejores clientas...
+      </p>
     }
     @if (error()) {
       <p class="aviso fuerte" role="alert">{{ error() }}</p>
@@ -369,7 +396,9 @@
         <p class="mini-label">Quitadas de la rifa:</p>
         <div class="chips">
           @for (c of quitadas(); track c.id) {
-            <button type="button" class="suave" (click)="regresar(c.id)">↩ Regresar a {{ c.nombre }}</button>
+            <button type="button" class="suave" (click)="regresar(c.id)">
+              <app-icon name="undo" [size]="14" /> Regresar a {{ c.nombre }}
+            </button>
           }
         </div>
       </div>
@@ -385,7 +414,11 @@
       }
     </p>
     <button type="button" class="ir" (click)="abrirShow()" [disabled]="!puedeAbrirShow()">
-      {{ cerrada() ? '🎬 Abrir el Show en Vivo' : '🔒 Congelar lista y abrir Show 🎬' }}
+      @if (cerrada()) {
+        <app-icon name="clapperboard" [size]="19" /> Abrir el Show en Vivo
+      } @else {
+        <app-icon name="lock" [size]="18" /> Congelar lista y abrir Show
+      }
     </button>
   </footer>
 </div>

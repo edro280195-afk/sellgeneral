@@ -17,7 +17,7 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
             if (error.status === 401) {
                 if (!req.url.includes('/auth/')) {
                     auth.logout();
-                    toast.show('Tu sesion expiro. Vuelve a entrar 🎀', 'error');
+                    toast.show('Tu sesión expiró. Vuelve a iniciar sesión.', 'error');
                 }
             } else if (error.status === 403) {
                 toast.show(error.error?.message || 'No tienes permiso para eso', 'error');

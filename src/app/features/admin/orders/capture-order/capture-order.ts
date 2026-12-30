@@ -16,6 +16,7 @@ import {
 } from '../../../../core/utils/message-sharing.util';
 import { ClientResolverComponent, ClientResolveResult } from './client-resolver/client-resolver.component';
 import { MessageShareDialogComponent } from '../../../../shared/components/message-share-dialog/message-share-dialog.component';
+import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { describeBagsOutcome, MAX_BAGS_PER_ORDER } from '../order-bags.util';
 
 interface TurboQueueItem {
@@ -37,7 +38,7 @@ function normalizeForMatch(text: string): string {
 @Component({
   selector: 'app-capture-order',
   standalone: true,
-  imports: [CommonModule, FormsModule, CurrencyPipe, ClientResolverComponent, MessageShareDialogComponent],
+  imports: [CommonModule, FormsModule, CurrencyPipe, ClientResolverComponent, MessageShareDialogComponent, AppIconComponent],
   templateUrl: './capture-order.html',
   styleUrl: './capture-order.css'
 })
@@ -200,10 +201,10 @@ export class CaptureOrderComponent implements OnInit {
         this.uploading.set(false);
         this.selectedFile.set(null);
         if (this.fileInput?.nativeElement) this.fileInput.nativeElement.value = '';
-        this.toast.success(`¡Listo! ${res.ordersCreated} pedidos mágicamente creados ✨`);
+        this.toast.success(`¡Listo! ${res.ordersCreated} pedidos creados.`);
       },
       error: (err) => {
-        this.error.set(err.error?.message || 'Error desconocido al subir Excel 😿');
+        this.error.set(err.error?.message || 'Error desconocido al subir Excel.');
         this.uploading.set(false);
       }
     });
@@ -273,7 +274,7 @@ export class CaptureOrderComponent implements OnInit {
       this.manualType = (candidate.ordersCount >= 1) ? 'Frecuente' : (candidate.type || 'Nueva');
       this.manualAlternativeAddress.set(candidate.address ?? '');
       this.manualAddressOnlyForOrder.set(false);
-      this.toast.success(`Identificada: ${candidate.name} 💖`);
+      this.toast.success(`Identificada: ${candidate.name}`);
     }
   }
 
@@ -283,7 +284,7 @@ export class CaptureOrderComponent implements OnInit {
 
   addCurrentItem() {
     if (!this.currentItem.productName.trim() || this.currentItem.unitPrice <= 0 || this.currentItem.quantity <= 0) {
-      this.toast.warning('Llena todos los datos del artículo (cantidad y precio > 0) 🌸');
+      this.toast.warning('Llena todos los datos del artículo (cantidad y precio > 0).');
       return;
     }
 
@@ -359,15 +360,15 @@ export class CaptureOrderComponent implements OnInit {
 
   async createManual() {
     if (!this.manualClient().trim()) {
-      this.toast.warning('¿A quién le vendemos? Falta la clienta 💁‍♀️');
+      this.toast.warning('¿A quién le vendemos? Falta la clienta.');
       return;
     }
     if (!this.manualType) {
-      this.toast.warning('¿Es nueva o frecuente? Selecciona su tipo 🎀');
+      this.toast.warning('¿Es nueva o frecuente? Selecciona su tipo.');
       return;
     }
     if (this.manualItems.length === 0) {
-      this.toast.warning('¡No hay artículos en el carrito! 🛒');
+      this.toast.warning('¡No hay artículos en el carrito!');
       return;
     }
 
@@ -402,8 +403,8 @@ export class CaptureOrderComponent implements OnInit {
         this.uploading.set(false);
         const bagsNote = describeBagsOutcome(requestedBags, res.packageCount);
         const actionMsg = decision.targetOrderId
-          ? `Artículos sumados al pedido #${res.orderNumber || res.id} de ${res.clientName} 💖`
-          : `Pedido #${res.orderNumber || res.id} creado para ${res.clientName} 💖`;
+          ? `Artículos sumados al pedido #${res.orderNumber || res.id} de ${res.clientName}`
+          : `Pedido #${res.orderNumber || res.id} creado para ${res.clientName}`;
         this.toast.success(bagsNote ? `${actionMsg} · ${bagsNote}` : actionMsg);
 
         // Reset manual form securely
@@ -427,7 +428,7 @@ export class CaptureOrderComponent implements OnInit {
       },
       error: (err) => {
         this.uploading.set(false);
-        this.error.set(err.error?.message || 'Hubo un error al crear el pedido manual 🥺');
+        this.error.set(err.error?.message || 'Hubo un error al crear el pedido manual.');
       }
     });
   }
@@ -555,7 +556,7 @@ export class CaptureOrderComponent implements OnInit {
       this.addItemToQueue(clientName, productName, 1, pin.price, isExisting);
     } else {
       const parsed = this.parseTurboFreeText(input);
-      if (!parsed) { this.toast.warning('Formato: Nombre, Artículo, Precio 💡'); return; }
+      if (!parsed) { this.toast.warning('Formato: Nombre, Artículo, Precio'); return; }
       const matched = this.findBestClientMatch(parsed.clientName);
       this.addItemToQueue(matched ? matched.name : parsed.clientName, parsed.productName, parsed.quantity, parsed.unitPrice, !!matched);
     }
@@ -638,7 +639,7 @@ export class CaptureOrderComponent implements OnInit {
     };
     this.turboQueue.update(q => [item, ...q]);
     this.lastAdded.set(item);
-    this.toast.success(`${clientName} → ${productName} ✨`);
+    this.toast.success(`${clientName} · ${productName}`);
     setTimeout(() => { if (this.lastAdded()?.id === item.id) this.lastAdded.set(null); }, 3000);
   }
 
@@ -676,7 +677,7 @@ export class CaptureOrderComponent implements OnInit {
         ? { ...i, resolvedClientId: cid, isExistingClient: true, clientName: canonicalName }
         : i
     ));
-    this.toast.success(`Grupo identificado: ${canonicalName} 💖`);
+    this.toast.success(`Grupo identificado: ${canonicalName}`);
   }
 
   removeFromQueue(id: string) {
@@ -737,7 +738,7 @@ export class CaptureOrderComponent implements OnInit {
       if (idx >= orders.length) {
         this.uploading.set(false);
         this.turboProgress.set('');
-        this.toast.success(`¡${successCount} pedidos creados! 💖`);
+        this.toast.success(`¡${successCount} pedidos creados!`);
         this.result.set({ ordersCreated: successCount, clientsCreated: 0, warnings: [], orders: finalResults });
         this.turboQueue.set([]);
         this.turboResolvedClients.set(new Map());
@@ -764,7 +765,7 @@ export class CaptureOrderComponent implements OnInit {
           finalResults.push({ id: res.id, clientName: res.clientName, total: res.total, orderType: res.orderType, link: res.link, items: res.items.map(i => ({ id: i.id, productName: i.productName, quantity: i.quantity })) });
           process(idx + 1);
         },
-        error: () => { this.toast.error(`Error con ${o.clientName} 😿`); process(idx + 1); }
+        error: () => { this.toast.error(`Error con ${o.clientName}`); process(idx + 1); }
       });
     };
     process(0);
@@ -775,7 +776,7 @@ export class CaptureOrderComponent implements OnInit {
     if (!this.result()) return;
     const text = this.result()!.orders.map(order => `¡Hola bonita! Aquí está el ticket de tu pedido (total: $${order.total.toFixed(2)}): \n${order.link}`).join('\n\n');
     copyMessageToClipboard(text).then(
-      () => this.toast.success('¡Todos los enlaces copiados! 📋'),
+      () => this.toast.success('¡Todos los enlaces copiados!'),
       () => this.toast.error('No pudimos copiar los enlaces.')
     );
   }
@@ -783,7 +784,7 @@ export class CaptureOrderComponent implements OnInit {
   copyLink(input: HTMLInputElement) {
     input.select();
     document.execCommand('copy');
-    this.toast.success('Enlace copiado al portapapeles ✨');
+    this.toast.success('Enlace copiado al portapapeles.');
   }
 
   shareOrder(order: ExcelUploadResultDto['orders'][number]): void {
@@ -820,7 +821,7 @@ export class CaptureOrderComponent implements OnInit {
       } else {
         await copyMessageToClipboard(request.message);
         prepared = true;
-        this.toast.success(`Mensaje de ${request.recipientName} copiado 💬`);
+        this.toast.success(`Mensaje de ${request.recipientName} copiado.`);
       }
     } catch {
       this.toast.error('No pudimos preparar el pedido para compartir.');

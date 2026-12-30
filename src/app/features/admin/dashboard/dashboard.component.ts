@@ -4,14 +4,16 @@ import { RouterLink } from '@angular/router';
 import { ApiService } from '../../../core/services/api.service';
 import { DashboardDto } from '../../../core/models';
 import { ThemeService } from '../../../core/services/theme.service';
+import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
+import { AppIconName } from '../../../shared/components/app-icon/app-icon.registry';
 import { Chart, registerables } from 'chart.js';
 Chart.register(...registerables);
 
 @Component({
   selector: 'app-dashboard',
-  imports: [CurrencyPipe, RouterLink, DatePipe, DecimalPipe],
+  imports: [CurrencyPipe, RouterLink, DatePipe, DecimalPipe, AppIconComponent],
   template: `
-    <div class="dashboard-container min-w-0 space-y-6 pb-10 lg:space-y-8">
+    <div class="dashboard-container page-shell space-y-6 lg:space-y-8">
       <!-- Hero del tenant con banner + nombre -->
       @if (theme.bannerUrl() || theme.name()) {
         <section class="tenant-hero card-coquette overflow-hidden">
@@ -32,13 +34,18 @@ Chart.register(...registerables);
         </section>
       }
 
-      <!-- Title -->
-      <div class="dashboard-header">
-        <h1 class="text-2xl lg:text-3xl font-bold" style="color: var(--brand-primary-900, #831843);">
-          Dashboard
-          <span class="text-2xl lg:text-3xl font-accent" style="color: var(--brand-primary-500, #ec4899);"> ✨ Resumen General</span>
-        </h1>
-      </div>
+      <!-- Header -->
+      <header class="page-header">
+        <div class="page-title-group">
+          <div class="icon-tile">
+            <app-icon name="sparkles" [size]="22" />
+          </div>
+          <div class="min-w-0">
+            <p class="page-eyebrow">Resumen General</p>
+            <h1 class="page-title">Dashboard</h1>
+          </div>
+        </div>
+      </header>
 
       @if (loading()) {
         <!-- Loading Shimmer -->
@@ -54,29 +61,39 @@ Chart.register(...registerables);
           <div class="kpi-card card-coquette p-5 relative overflow-hidden group">
             <div class="absolute top-0 right-0 w-20 h-20 bg-pink-100 rounded-full -translate-y-6 translate-x-6 group-hover:scale-150 transition-transform duration-500"></div>
             <div class="relative">
-              <div class="flex items-center gap-2 mb-3">
-                <span class="w-10 h-10 rounded-xl bg-pink-100 flex items-center justify-center text-xl">📦</span>
-                <span class="text-xs font-semibold text-pink-800 uppercase tracking-wider">Pedidos Totales</span>
+              <div class="flex items-center gap-2.5 mb-3">
+                <span class="icon-tile icon-tile-sm">
+                  <app-icon name="package" [size]="18" />
+                </span>
+                <span class="text-xs font-bold text-pink-800 uppercase tracking-wider">Pedidos Totales</span>
               </div>
               <p class="text-3xl font-bold text-pink-900 flex items-baseline gap-1 sm:text-4xl">
                 <span>{{ data()?.totalOrders | number:'1.0-0' }}</span>
               </p>
-              <div class="flex gap-3 mt-2 text-xs">
-                <span class="text-green-800">✅ {{ data()!.deliveredOrders }} entregados</span>
-                <span class="text-amber-800">⏳ {{ data()!.pendingOrders }} pendientes</span>
+              <div class="flex flex-wrap gap-3 mt-2 text-xs font-semibold">
+                <span class="inline-flex items-center gap-1 text-emerald-700">
+                  <app-icon name="check-circle" [size]="13" />
+                  {{ data()!.deliveredOrders }} entregados
+                </span>
+                <span class="inline-flex items-center gap-1 text-amber-700">
+                  <app-icon name="clock" [size]="13" />
+                  {{ data()!.pendingOrders }} pendientes
+                </span>
               </div>
             </div>
           </div>
 
           <!-- Revenue Today -->
           <div class="kpi-card card-coquette p-5 relative overflow-hidden group">
-            <div class="absolute top-0 right-0 w-20 h-20 bg-green-100 rounded-full -translate-y-6 translate-x-6 group-hover:scale-150 transition-transform duration-500"></div>
+            <div class="absolute top-0 right-0 w-20 h-20 bg-emerald-100 rounded-full -translate-y-6 translate-x-6 group-hover:scale-150 transition-transform duration-500"></div>
             <div class="relative">
-              <div class="flex items-center gap-2 mb-3">
-                <span class="w-10 h-10 rounded-xl bg-green-100 flex items-center justify-center text-xl">💵</span>
-                <span class="text-xs font-semibold text-green-800 uppercase tracking-wider">Ingresos Hoy</span>
+              <div class="flex items-center gap-2.5 mb-3">
+                <span class="icon-tile icon-tile-sm icon-tile-emerald">
+                  <app-icon name="banknote" [size]="18" />
+                </span>
+                <span class="text-xs font-bold text-emerald-800 uppercase tracking-wider">Ingresos Hoy</span>
               </div>
-              <p class="text-3xl font-bold text-green-700 flex items-baseline gap-1 sm:text-4xl">
+              <p class="text-3xl font-bold text-emerald-700 flex items-baseline gap-1 sm:text-4xl">
                 <span class="text-2xl font-medium">$</span>
                 <span>{{ data()?.revenueToday | number:'1.0-0' }}</span>
               </p>
@@ -85,13 +102,15 @@ Chart.register(...registerables);
 
           <!-- Revenue Month -->
           <div class="kpi-card card-coquette p-5 relative overflow-hidden group">
-            <div class="absolute top-0 right-0 w-20 h-20 bg-purple-100 rounded-full -translate-y-6 translate-x-6 group-hover:scale-150 transition-transform duration-500"></div>
+            <div class="absolute top-0 right-0 w-20 h-20 bg-violet-100 rounded-full -translate-y-6 translate-x-6 group-hover:scale-150 transition-transform duration-500"></div>
             <div class="relative">
-              <div class="flex items-center gap-2 mb-3">
-                <span class="w-10 h-10 rounded-xl bg-purple-100 flex items-center justify-center text-xl">💰</span>
-                <span class="text-xs font-semibold text-purple-800 uppercase tracking-wider">Ingresos del Mes</span>
+              <div class="flex items-center gap-2.5 mb-3">
+                <span class="icon-tile icon-tile-sm icon-tile-violet">
+                  <app-icon name="coins" [size]="18" />
+                </span>
+                <span class="text-xs font-bold text-violet-800 uppercase tracking-wider">Ingresos del Mes</span>
               </div>
-              <p class="text-3xl font-bold text-purple-700 flex items-baseline gap-1 sm:text-4xl">
+              <p class="text-3xl font-bold text-violet-700 flex items-baseline gap-1 sm:text-4xl">
                 <span class="text-2xl font-medium">$</span>
                 <span>{{ data()?.revenueMonth | number:'1.0-0' }}</span>
               </p>
@@ -102,29 +121,39 @@ Chart.register(...registerables);
           <div class="kpi-card card-coquette p-5 relative overflow-hidden group">
             <div class="absolute top-0 right-0 w-20 h-20 bg-rose-100 rounded-full -translate-y-6 translate-x-6 group-hover:scale-150 transition-transform duration-500"></div>
             <div class="relative">
-              <div class="flex items-center gap-2 mb-3">
-                <span class="w-10 h-10 rounded-xl bg-rose-100 flex items-center justify-center text-xl">👩‍💼</span>
-                <span class="text-xs font-semibold text-rose-800 uppercase tracking-wider">Total Clientas</span>
+              <div class="flex items-center gap-2.5 mb-3">
+                <span class="icon-tile icon-tile-sm icon-tile-rose">
+                  <app-icon name="users" [size]="18" />
+                </span>
+                <span class="text-xs font-bold text-rose-800 uppercase tracking-wider">Total Clientas</span>
               </div>
               <p class="text-3xl font-bold text-rose-700 flex items-baseline gap-1 sm:text-4xl">
                 <span>{{ data()?.totalClients | number:'1.0-0' }}</span>
               </p>
-              <div class="flex gap-3 mt-2 text-xs">
-                <span class="text-pink-700">🌸 {{ data()!.clientsNueva }} nuevas</span>
-                <span class="text-purple-800">👑 {{ data()!.clientsFrecuente }} frecuentes</span>
+              <div class="flex flex-wrap gap-3 mt-2 text-xs font-semibold">
+                <span class="inline-flex items-center gap-1 text-pink-700">
+                  <app-icon name="flower" [size]="13" />
+                  {{ data()!.clientsNueva }} nuevas
+                </span>
+                <span class="inline-flex items-center gap-1 text-violet-800">
+                  <app-icon name="crown" [size]="13" />
+                  {{ data()!.clientsFrecuente }} frecuentes
+                </span>
               </div>
             </div>
           </div>
 
           <!-- Active Routes -->
           <div class="kpi-card card-coquette p-5 relative overflow-hidden group">
-            <div class="absolute top-0 right-0 w-20 h-20 bg-blue-100 rounded-full -translate-y-6 translate-x-6 group-hover:scale-150 transition-transform duration-500"></div>
+            <div class="absolute top-0 right-0 w-20 h-20 bg-sky-100 rounded-full -translate-y-6 translate-x-6 group-hover:scale-150 transition-transform duration-500"></div>
             <div class="relative">
-              <div class="flex items-center gap-2 mb-3">
-                <span class="w-10 h-10 rounded-xl bg-blue-100 flex items-center justify-center text-xl">🚗</span>
-                <span class="text-xs font-semibold text-blue-800 uppercase tracking-wider">Rutas Activas</span>
+              <div class="flex items-center gap-2.5 mb-3">
+                <span class="icon-tile icon-tile-sm icon-tile-sky">
+                  <app-icon name="truck" [size]="18" />
+                </span>
+                <span class="text-xs font-bold text-sky-800 uppercase tracking-wider">Rutas Activas</span>
               </div>
-              <p class="text-3xl font-bold text-blue-700 flex items-baseline gap-1 sm:text-4xl">
+              <p class="text-3xl font-bold text-sky-700 flex items-baseline gap-1 sm:text-4xl">
                 <span>{{ data()?.activeRoutes | number:'1.0-0' }}</span>
               </p>
             </div>
@@ -135,16 +164,19 @@ Chart.register(...registerables);
              class="kpi-card card-coquette p-5 relative overflow-hidden group block cursor-pointer hover:-translate-y-1 transition-transform">
             <div class="absolute top-0 right-0 w-20 h-20 bg-amber-100 rounded-full -translate-y-6 translate-x-6 group-hover:scale-150 transition-transform duration-500"></div>
             <div class="relative">
-              <div class="flex items-center gap-2 mb-3">
-                <span class="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center text-xl">💳</span>
-                <span class="text-xs font-semibold text-amber-800 uppercase tracking-wider">Por Cobrar</span>
+              <div class="flex items-center gap-2.5 mb-3">
+                <span class="icon-tile icon-tile-sm icon-tile-amber">
+                  <app-icon name="wallet" [size]="18" />
+                </span>
+                <span class="text-xs font-bold text-amber-800 uppercase tracking-wider">Por Cobrar</span>
               </div>
               <p class="text-3xl font-bold text-amber-700 flex items-baseline gap-1 sm:text-4xl">
                 <span class="text-2xl font-medium">$</span>
                 <span>{{ data()?.pendingAmount | number:'1.0-0' }}</span>
               </p>
-              <p class="text-xs font-semibold text-amber-800 mt-2 flex items-center gap-1">
-                Ver lista para cobrar →
+              <p class="text-xs font-bold text-amber-800 mt-2 inline-flex items-center gap-1">
+                <span>Ver lista para cobrar</span>
+                <app-icon name="arrow-right" [size]="14" />
               </p>
             </div>
           </a>
@@ -154,7 +186,12 @@ Chart.register(...registerables);
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <!-- Monthly Sales Chart -->
           <div class="chart-container card-coquette p-6">
-            <h3 class="text-base font-bold text-pink-900 mb-4 flex items-center gap-2">📈 Ventas por Mes</h3>
+            <h3 class="text-base font-bold text-pink-900 mb-4 flex items-center gap-2.5">
+              <span class="icon-tile icon-tile-sm">
+                <app-icon name="trending-up" [size]="16" />
+              </span>
+              <span>Ventas por Mes</span>
+            </h3>
             <div class="relative h-64">
               <canvas #salesChart></canvas>
             </div>
@@ -163,38 +200,51 @@ Chart.register(...registerables);
           <!-- Recent Activity -->
           <div class="recent-activity-card card-coquette p-6 relative overflow-hidden">
              <!-- Background Decal -->
-             <div class="absolute -right-4 -bottom-4 text-8xl opacity-5 rotate-12 pointer-events-none">✨</div>
-             
+             <div class="absolute -right-5 -bottom-5 text-pink-400 opacity-[0.06] rotate-12 pointer-events-none">
+               <app-icon name="sparkles" [size]="112" [strokeWidth]="1.2" />
+             </div>
+
              <div class="flex items-center justify-between mb-4">
-               <h3 class="text-base font-bold text-pink-900 flex items-center gap-2">🎀 Actividad Reciente</h3>
-               <a routerLink="/admin/orders" class="text-xs font-bold text-pink-700 hover:text-pink-700 transition-colors uppercase tracking-widest">Ver todo</a>
+               <h3 class="text-base font-bold text-pink-900 flex items-center gap-2.5">
+                 <span class="icon-tile icon-tile-sm">
+                   <app-icon name="sparkles" [size]="16" />
+                 </span>
+                 <span>Actividad Reciente</span>
+               </h3>
+               <a routerLink="/admin/orders" class="inline-flex items-center gap-1 text-xs font-bold text-pink-700 hover:text-pink-600 transition-colors uppercase tracking-widest">
+                 <span>Ver todo</span>
+                 <app-icon name="chevron-right" [size]="14" />
+               </a>
              </div>
 
              <div class="recent-orders-list space-y-3">
                @for (order of data()?.recentOrders; track order.id) {
-                 <div class="recent-order-item p-3 rounded-2xl bg-white/50 border border-pink-50 hover:border-pink-200 transition-all flex items-center justify-between group">
+                 <div class="recent-order-item p-3 rounded-2xl bg-white/60 border border-pink-100/70 hover:border-pink-200 transition-all flex items-center justify-between group">
                    <div class="flex min-w-0 flex-1 items-center gap-3">
-                     <div class="w-10 h-10 rounded-xl flex items-center justify-center text-xl bg-pink-100/50 group-hover:scale-110 transition-transform">
-                       {{ getStatusEmoji(order.status) }}
+                     <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform"
+                          [class]="getStatusClass(order.status)">
+                       <app-icon [name]="getStatusIcon(order.status)" [size]="18" />
                      </div>
                      <div class="min-w-0">
                        <p class="truncate text-sm font-bold leading-tight text-pink-900">{{ order.clientName }}</p>
-                       <p class="truncate text-[10px] font-medium uppercase tracking-tighter text-pink-800">
-                         {{ order.createdAt | date:'shortTime' }} • {{ order.orderType }}
+                       <p class="truncate text-[11px] font-semibold uppercase tracking-tight text-pink-700/80">
+                         {{ order.createdAt | date:'shortTime' }} · {{ order.orderType }}
                        </p>
                      </div>
                    </div>
                    <div class="shrink-0 text-right">
                      <p class="text-sm font-black text-pink-700">{{ order.total | currency:'MXN':'symbol-narrow':'1.0-0' }}</p>
-                     <span class="text-[9px] px-2 py-0.5 rounded-full font-bold uppercase" [class]="getStatusClass(order.status)">
+                     <span class="text-[10px] px-2 py-0.5 rounded-full font-bold uppercase" [class]="getStatusClass(order.status)">
                        {{ order.status }}
                      </span>
                    </div>
                  </div>
                } @empty {
-                 <div class="flex flex-col items-center justify-center py-10 opacity-60">
-                    <span class="text-4xl mb-2">🎀</span>
-                    <p class="text-xs font-medium text-pink-800">Sin actividad reciente</p>
+                 <div class="flex flex-col items-center justify-center py-10 text-center">
+                    <div class="icon-tile icon-tile-lg mb-3 opacity-80">
+                      <app-icon name="inbox" [size]="26" />
+                    </div>
+                    <p class="text-xs font-semibold text-pink-800/70">Sin actividad reciente</p>
                  </div>
                }
              </div>
@@ -205,32 +255,52 @@ Chart.register(...registerables);
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
            <!-- Payment Methods -->
            <div class="payment-methods-card card-coquette p-6">
-            <h3 class="text-base font-bold text-pink-900 mb-4 flex items-center gap-2">💳 Métodos de Pago</h3>
+            <h3 class="text-base font-bold text-pink-900 mb-4 flex items-center gap-2.5">
+              <span class="icon-tile icon-tile-sm">
+                <app-icon name="credit-card" [size]="16" />
+              </span>
+              <span>Métodos de Pago</span>
+            </h3>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
-              <div class="text-center p-3 rounded-xl bg-green-50 border border-green-100">
-                <p class="text-2xl font-bold text-green-700">{{ data()!.totalCashOrders }}</p>
-                <p class="text-xs text-green-800 font-medium">💵 Efectivo</p>
-                <p class="text-sm font-semibold text-green-800">{{ data()!.totalCashAmount | currency:'MXN':'symbol-narrow':'1.0-0' }}</p>
+              <div class="text-center p-3.5 rounded-2xl bg-emerald-50/80 border border-emerald-100">
+                <p class="text-2xl font-bold text-emerald-700">{{ data()!.totalCashOrders }}</p>
+                <p class="text-xs text-emerald-800 font-semibold inline-flex items-center justify-center gap-1 mt-0.5">
+                  <app-icon name="banknote" [size]="14" />
+                  <span>Efectivo</span>
+                </p>
+                <p class="text-sm font-bold text-emerald-800 mt-0.5">{{ data()!.totalCashAmount | currency:'MXN':'symbol-narrow':'1.0-0' }}</p>
               </div>
-              <div class="text-center p-3 rounded-xl bg-blue-50 border border-blue-100">
-                <p class="text-2xl font-bold text-blue-700">{{ data()!.totalTransferOrders }}</p>
-                <p class="text-xs text-blue-800 font-medium">🏦 Transferencia</p>
-                <p class="text-sm font-semibold text-blue-600">{{ data()!.totalTransferAmount | currency:'MXN':'symbol-narrow':'1.0-0' }}</p>
+              <div class="text-center p-3.5 rounded-2xl bg-sky-50/80 border border-sky-100">
+                <p class="text-2xl font-bold text-sky-700">{{ data()!.totalTransferOrders }}</p>
+                <p class="text-xs text-sky-800 font-semibold inline-flex items-center justify-center gap-1 mt-0.5">
+                  <app-icon name="landmark" [size]="14" />
+                  <span>Transferencia</span>
+                </p>
+                <p class="text-sm font-bold text-sky-700 mt-0.5">{{ data()!.totalTransferAmount | currency:'MXN':'symbol-narrow':'1.0-0' }}</p>
               </div>
-              <div class="text-center p-3 rounded-xl bg-purple-50 border border-purple-100">
-                <p class="text-2xl font-bold text-purple-700">{{ data()!.totalDepositOrders }}</p>
-                <p class="text-xs text-purple-800 font-medium">💳 Otros</p>
-                <p class="text-sm font-semibold text-purple-800">{{ data()!.totalDepositAmount | currency:'MXN':'symbol-narrow':'1.0-0' }}</p>
+              <div class="text-center p-3.5 rounded-2xl bg-violet-50/80 border border-violet-100">
+                <p class="text-2xl font-bold text-violet-700">{{ data()!.totalDepositOrders }}</p>
+                <p class="text-xs text-violet-800 font-semibold inline-flex items-center justify-center gap-1 mt-0.5">
+                  <app-icon name="credit-card" [size]="14" />
+                  <span>Otros</span>
+                </p>
+                <p class="text-sm font-bold text-violet-800 mt-0.5">{{ data()!.totalDepositAmount | currency:'MXN':'symbol-narrow':'1.0-0' }}</p>
               </div>
             </div>
-            <div class="flex gap-6 justify-center pt-2 border-t border-pink-100">
+            <div class="flex gap-8 justify-center pt-3 border-t border-pink-100">
               <div class="text-center">
                 <p class="text-xl font-bold text-pink-700">{{ data()!.ordersDelivery }}</p>
-                <p class="text-xs text-pink-800">🚗 Domicilio</p>
+                <p class="text-xs text-pink-800 font-semibold inline-flex items-center gap-1">
+                  <app-icon name="truck" [size]="14" />
+                  <span>Domicilio</span>
+                </p>
               </div>
               <div class="text-center">
-                <p class="text-xl font-bold text-purple-700">{{ data()!.ordersPickUp }}</p>
-                <p class="text-xs text-purple-800">🏪 Recoger</p>
+                <p class="text-xl font-bold text-violet-700">{{ data()!.ordersPickUp }}</p>
+                <p class="text-xs text-violet-800 font-semibold inline-flex items-center gap-1">
+                  <app-icon name="store" [size]="14" />
+                  <span>Recoger</span>
+                </p>
               </div>
             </div>
           </div>
@@ -238,24 +308,32 @@ Chart.register(...registerables);
           <!-- Quick Actions -->
           <div class="grid grid-cols-2 gap-4">
             <a routerLink="/admin/orders"
-              class="quick-action card-coquette p-4 text-center hover:shadow-xl transition-all group cursor-pointer">
-              <span class="text-3xl block mb-2 group-hover:scale-110 transition-transform">📦</span>
-              <span class="text-sm font-semibold text-pink-900">Pedidos</span>
+              class="quick-action card-coquette p-5 flex flex-col items-center justify-center gap-2.5 text-center hover:shadow-xl transition-all group cursor-pointer">
+              <span class="icon-tile icon-tile-lg group-hover:scale-105 transition-transform">
+                <app-icon name="package" [size]="24" />
+              </span>
+              <span class="text-sm font-bold text-pink-900">Pedidos</span>
             </a>
             <a routerLink="/admin/clients"
-              class="quick-action card-coquette p-4 text-center hover:shadow-xl transition-all group cursor-pointer">
-              <span class="text-3xl block mb-2 group-hover:scale-110 transition-transform">👩‍💼</span>
-              <span class="text-sm font-semibold text-pink-900">Clientas</span>
+              class="quick-action card-coquette p-5 flex flex-col items-center justify-center gap-2.5 text-center hover:shadow-xl transition-all group cursor-pointer">
+              <span class="icon-tile icon-tile-lg icon-tile-rose group-hover:scale-105 transition-transform">
+                <app-icon name="users" [size]="24" />
+              </span>
+              <span class="text-sm font-bold text-pink-900">Clientas</span>
             </a>
             <a routerLink="/admin/routes"
-              class="quick-action card-coquette p-4 text-center hover:shadow-xl transition-all group cursor-pointer">
-              <span class="text-3xl block mb-2 group-hover:scale-110 transition-transform">🚗</span>
-              <span class="text-sm font-semibold text-pink-900">Rutas</span>
+              class="quick-action card-coquette p-5 flex flex-col items-center justify-center gap-2.5 text-center hover:shadow-xl transition-all group cursor-pointer">
+              <span class="icon-tile icon-tile-lg icon-tile-sky group-hover:scale-105 transition-transform">
+                <app-icon name="truck" [size]="24" />
+              </span>
+              <span class="text-sm font-bold text-pink-900">Rutas</span>
             </a>
             <a routerLink="/admin/reports"
-              class="quick-action card-coquette p-4 text-center hover:shadow-xl transition-all group cursor-pointer">
-              <span class="text-3xl block mb-2 group-hover:scale-110 transition-transform">📊</span>
-              <span class="text-sm font-semibold text-pink-900">Reportes</span>
+              class="quick-action card-coquette p-5 flex flex-col items-center justify-center gap-2.5 text-center hover:shadow-xl transition-all group cursor-pointer">
+              <span class="icon-tile icon-tile-lg icon-tile-violet group-hover:scale-105 transition-transform">
+                <app-icon name="bar-chart" [size]="24" />
+              </span>
+              <span class="text-sm font-bold text-pink-900">Reportes</span>
             </a>
           </div>
         </div>
@@ -264,6 +342,10 @@ Chart.register(...registerables);
     </div>
   `,
   styles: [`
+    :host {
+      display: block;
+      font-family: var(--font-body, 'Quicksand', sans-serif);
+    }
     .tenant-hero {
         position: relative;
         padding: 0;
@@ -321,7 +403,7 @@ Chart.register(...registerables);
         margin: 0;
     }
     .tenant-name {
-        font-family: var(--font-headings);
+        font-family: var(--font-headings, 'Quicksand', sans-serif);
         font-size: 1.6rem;
         font-weight: 900;
         margin: 0.1rem 0 0;
@@ -344,14 +426,14 @@ export class DashboardComponent implements OnInit {
     this.loadDashboard();
   }
 
-  getStatusEmoji(status: string): string {
+  getStatusIcon(status: string): AppIconName {
     switch (status) {
-      case 'Pending': return '⏳';
-      case 'Confirmed': return '💖';
-      case 'InRoute': return '🚗';
-      case 'Delivered': return '✅';
-      case 'Canceled': return '❌';
-      default: return '📦';
+      case 'Pending': return 'clock';
+      case 'Confirmed': return 'heart';
+      case 'InRoute': return 'truck';
+      case 'Delivered': return 'check-circle';
+      case 'Canceled': return 'x-circle';
+      default: return 'package';
     }
   }
 
@@ -359,10 +441,10 @@ export class DashboardComponent implements OnInit {
     switch (status) {
       case 'Pending': return 'bg-amber-100 text-amber-800';
       case 'Confirmed': return 'bg-pink-100 text-pink-700';
-      case 'InRoute': return 'bg-blue-100 text-blue-800';
-      case 'Delivered': return 'bg-green-100 text-green-800';
-      case 'Canceled': return 'bg-red-100 text-red-800';
-      default: return 'bg-gray-100 text-gray-600';
+      case 'InRoute': return 'bg-sky-100 text-sky-800';
+      case 'Delivered': return 'bg-emerald-100 text-emerald-800';
+      case 'Canceled': return 'bg-rose-100 text-rose-800';
+      default: return 'bg-pink-50 text-pink-700';
     }
   }
 
@@ -415,8 +497,8 @@ export class DashboardComponent implements OnInit {
           legend: { display: false },
           tooltip: {
             backgroundColor: '#831843',
-            titleFont: { family: 'Outfit' },
-            bodyFont: { family: 'Outfit' },
+            titleFont: { family: 'Quicksand, system-ui, sans-serif' },
+            bodyFont: { family: 'Quicksand, system-ui, sans-serif' },
             padding: 12,
             cornerRadius: 12,
             callbacks: {
@@ -427,13 +509,13 @@ export class DashboardComponent implements OnInit {
         scales: {
           x: {
             grid: { display: false },
-            ticks: { color: '#9d174d', font: { family: 'Outfit', size: 11 } }
+            ticks: { color: '#9d174d', font: { family: 'Quicksand, system-ui, sans-serif', size: 11 } }
           },
           y: {
             grid: { color: 'rgba(249, 168, 212, 0.15)' },
             ticks: {
               color: '#9d174d',
-              font: { family: 'Outfit', size: 11 },
+              font: { family: 'Quicksand, system-ui, sans-serif', size: 11 },
               callback: (v) => `$${Number(v).toLocaleString('es-MX')}`
             }
           }

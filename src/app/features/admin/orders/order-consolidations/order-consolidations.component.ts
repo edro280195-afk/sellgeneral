@@ -11,6 +11,7 @@ import {
   PagedResult
 } from '../../../../core/models';
 import { OrderConsolidationsHistoryComponent } from './order-consolidations-history.component';
+import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 
 type ConsolidationTab = 'create' | 'history';
 
@@ -27,15 +28,15 @@ interface OwnerOrderGroup {
 @Component({
   selector: 'app-order-consolidations',
   standalone: true,
-  imports: [FormsModule, CurrencyPipe, DatePipe, RouterLink, OrderConsolidationsHistoryComponent],
+  imports: [FormsModule, CurrencyPipe, DatePipe, RouterLink, OrderConsolidationsHistoryComponent, AppIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './order-consolidations.component.css',
   template: `
     <main class="consolidation-page">
       <header class="consolidation-header">
-        <a routerLink="/admin/orders" class="back-link">← Volver a pedidos</a>
+        <a routerLink="/admin/orders" class="back-link"><app-icon name="arrow-left" [size]="15" /> Volver a pedidos</a>
         <div class="hero-copy">
-          <span class="hero-sticker" aria-hidden="true">🛍️</span>
+          <span class="hero-sticker" aria-hidden="true"><app-icon name="shopping-bag" [size]="26" /></span>
           <div>
             <p class="eyebrow">Una bolsa, varias compras</p>
             <h1>Unir pedidos</h1>
@@ -44,16 +45,20 @@ interface OwnerOrderGroup {
         </div>
         <div class="step-track" aria-label="Pasos para crear una bolsa">
           <span [class.is-current]="activeTab() === 'create' && !reviewing()">1. Elegir pedidos</span>
-          <i aria-hidden="true">♡</i>
+          <i aria-hidden="true"><app-icon name="chevron-right" [size]="14" /></i>
           <span [class.is-current]="reviewing()">2. Revisar la bolsa</span>
-          <i aria-hidden="true">♡</i>
+          <i aria-hidden="true"><app-icon name="chevron-right" [size]="14" /></i>
           <span [class.is-current]="activeTab() === 'history'">3. Historial</span>
         </div>
       </header>
 
       <nav class="view-tabs" aria-label="Vistas de bolsas">
-        <button type="button" [class.is-active]="activeTab() === 'create'" (click)="showCreate()">✨ Preparar bolsa</button>
-        <button type="button" [class.is-active]="activeTab() === 'history'" (click)="showHistory()">📚 Historial @if (history().length) { <span>{{ history().length }}</span> }</button>
+        <button type="button" [class.is-active]="activeTab() === 'create'" (click)="showCreate()">
+          <app-icon name="sparkles" [size]="15" /> Preparar bolsa
+        </button>
+        <button type="button" [class.is-active]="activeTab() === 'history'" (click)="showHistory()">
+          <app-icon name="layers" [size]="15" /> Historial @if (history().length) { <span>{{ history().length }}</span> }
+        </button>
       </nav>
 
       @if (notice()) {
@@ -78,17 +83,20 @@ interface OwnerOrderGroup {
             <div class="search-row">
               <label for="consolidation-search">Buscar pedidos</label>
               <div class="search-control">
-                <span aria-hidden="true">⌕</span>
+                <span aria-hidden="true"><app-icon name="search" [size]="17" /></span>
                 <input id="consolidation-search" type="search" [(ngModel)]="searchTerm" (keydown.enter)="searchCandidates()" placeholder="Nombre, artículo o #pedido" />
                 <button type="button" class="small-button" (click)="searchCandidates()" [disabled]="loadingCandidates()">Buscar</button>
               </div>
             </div>
 
             @if (loadingCandidates()) {
-              <div class="loading-state" role="status"><span class="loading-heart">♡</span> Buscando pedidos listos para reunirse…</div>
+              <div class="loading-state" role="status">
+                <span class="loading-heart" aria-hidden="true"><app-icon name="heart" [size]="24" /></span>
+                Buscando pedidos listos para reunirse…
+              </div>
             } @else if (candidates().length === 0) {
               <div class="empty-state">
-                <span aria-hidden="true">🌷</span>
+                <span class="icon-tile icon-tile-lg" aria-hidden="true"><app-icon name="shopping-bag" [size]="26" /></span>
                 <h3>No hay pedidos disponibles con esta búsqueda</h3>
                 <p>Se muestran pedidos a domicilio pendientes o confirmados, todavía sin ruta ni otra bolsa.</p>
               </div>
@@ -97,7 +105,9 @@ interface OwnerOrderGroup {
                 @for (order of candidates(); track order.id) {
                   <label class="candidate-card" [class.is-selected]="isSelected(order.id)">
                     <input type="checkbox" [checked]="isSelected(order.id)" (change)="toggleCandidate(order)" [attr.aria-label]="(isSelected(order.id) ? 'Quitar' : 'Agregar') + ' pedido de ' + order.clientName + ', número ' + order.id" />
-                    <span class="custom-check" aria-hidden="true">{{ isSelected(order.id) ? '✓' : '+' }}</span>
+                    <span class="custom-check" aria-hidden="true">
+                      @if (isSelected(order.id)) { <app-icon name="check" [size]="14" /> }
+                    </span>
                     <span class="candidate-main">
                       <span class="candidate-topline"><strong>{{ order.clientName }}</strong><span>Pedido #{{ order.id }}</span></span>
                       <span class="candidate-meta">{{ order.itemsCount }} artículos · {{ order.createdAt | date:'d MMM, y' }} · {{ order.status === 'Confirmed' ? 'Confirmado' : 'Pendiente' }}</span>
@@ -115,9 +125,9 @@ interface OwnerOrderGroup {
 
               @if (pageCount() > 1) {
                 <div class="pagination">
-                  <button type="button" class="small-button secondary" (click)="changePage(currentPage() - 1)" [disabled]="currentPage() <= 1">← Anterior</button>
+                  <button type="button" class="small-button secondary" (click)="changePage(currentPage() - 1)" [disabled]="currentPage() <= 1"><app-icon name="arrow-left" [size]="14" /> Anterior</button>
                   <span>Página {{ currentPage() }} de {{ pageCount() }} · {{ totalCount() }} pedidos</span>
-                  <button type="button" class="small-button secondary" (click)="changePage(currentPage() + 1)" [disabled]="currentPage() >= pageCount()">Siguiente →</button>
+                  <button type="button" class="small-button secondary" (click)="changePage(currentPage() + 1)" [disabled]="currentPage() >= pageCount()">Siguiente <app-icon name="arrow-right" [size]="14" /></button>
                 </div>
               }
             }
@@ -132,17 +142,17 @@ interface OwnerOrderGroup {
             <div class="selection-footer">
               <p>Los pagos y artículos seguirán ligados a cada pedido de origen.</p>
               <button type="button" class="primary-button" (click)="startReview()" [disabled]="selectedOrders().length < 2">
-                Revisar bolsa <span aria-hidden="true">→</span>
+                Revisar bolsa <app-icon name="arrow-right" [size]="15" />
               </button>
             </div>
           </section>
         } @else {
           <section class="work-card review-view" aria-labelledby="review-title">
-            <button type="button" class="back-link button-link" (click)="backToSelection()">← Cambiar selección</button>
+            <button type="button" class="back-link button-link" (click)="backToSelection()"><app-icon name="arrow-left" [size]="15" /> Cambiar selección</button>
             <div class="section-heading review-heading">
               <div>
                 <p class="eyebrow">Todo sigue con su dueña</p>
-                <h2 id="review-title">Revisa antes de guardar 💗</h2>
+                <h2 id="review-title">Revisa antes de guardar</h2>
                 <p>Esta bolsa tendrá un solo domicilio. Cada pedido y su cuenta se mantienen separados.</p>
               </div>
               <div class="grand-total"><small>Total de la bolsa</small><strong>{{ selectedTotal() | currency:'MXN':'symbol-narrow':'1.2-2' }}</strong><span>Debe cobrarse {{ selectedBalance() | currency:'MXN':'symbol-narrow':'1.2-2' }}</span></div>
@@ -150,7 +160,7 @@ interface OwnerOrderGroup {
 
             <div class="review-grid">
               <section class="recipient-card" aria-labelledby="recipient-title">
-                <span class="recipient-icon" aria-hidden="true">📍</span>
+                <span class="recipient-icon" aria-hidden="true"><app-icon name="map-pin" [size]="18" /></span>
                 <div class="recipient-content">
                   <label for="primary-order">¿A casa de quién llevamos la bolsa?</label>
                   <select id="primary-order" [ngModel]="primaryOrderId()" (ngModelChange)="setPrimaryOrder($event)">
@@ -167,7 +177,7 @@ interface OwnerOrderGroup {
               </section>
 
               <section class="balance-card" aria-labelledby="balance-title">
-                <div class="balance-heading"><span aria-hidden="true">💌</span><div><p class="eyebrow">Cuentas por separado</p><h3 id="balance-title">Total visible por clienta</h3></div></div>
+                <div class="balance-heading"><span class="icon-tile icon-tile-sm" aria-hidden="true"><app-icon name="receipt" [size]="16" /></span><div><p class="eyebrow">Cuentas por separado</p><h3 id="balance-title">Total visible por clienta</h3></div></div>
                 @for (owner of selectedOwners(); track owner.key) {
                   <div class="owner-balance-row">
                     <strong>{{ owner.name }}</strong>
@@ -205,11 +215,11 @@ interface OwnerOrderGroup {
               }
             </section>
 
-            <aside class="next-step-note"><span aria-hidden="true">🚗</span><p><strong>La bolsa aparecerá como una sola parada al armar la ruta.</strong><br />El repartidor verá el destino compartido y cada pedido conservará su cuenta, sus artículos y su historial.</p></aside>
+            <aside class="next-step-note"><span class="icon-tile icon-tile-sm icon-tile-violet" aria-hidden="true"><app-icon name="truck" [size]="18" /></span><p><strong>La bolsa aparecerá como una sola parada al armar la ruta.</strong><br />El repartidor verá el destino compartido y cada pedido conservará su cuenta, sus artículos y su historial.</p></aside>
             <div class="review-footer">
               <button type="button" class="small-button secondary" (click)="backToSelection()">Seguir editando</button>
               <button type="button" class="primary-button" (click)="saveConsolidation()" [disabled]="saving() || !primaryAddress()">
-                @if (saving()) { Guardando… } @else { Guardar bolsa <span aria-hidden="true">♡</span> }
+                @if (saving()) { Guardando… } @else { Guardar bolsa <app-icon name="check" [size]="16" /> }
               </button>
             </div>
           </section>

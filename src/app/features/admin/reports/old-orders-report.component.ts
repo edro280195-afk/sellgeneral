@@ -6,6 +6,7 @@ import { catchError, from, map, mergeMap, of, switchMap, toArray } from 'rxjs';
 import { OrderSummaryDto } from '../../../core/models';
 import { ApiService } from '../../../core/services/api.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import { formatOrderFolio, formatOrderStatusLabel } from './reports.util';
 
 type OldOrderStatusFilter = 'todos' | 'por-entregar' | 'entregados' | 'cancelados';
@@ -13,33 +14,40 @@ type OldOrderStatusFilter = 'todos' | 'por-entregar' | 'entregados' | 'cancelado
 @Component({
   selector: 'app-old-orders-report',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, AppIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="space-y-4 sm:space-y-5" aria-labelledby="old-orders-title">
       <header class="card-coquette flex flex-col gap-4 bg-white/80 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-        <div class="min-w-0">
-          <p class="text-[11px] font-black uppercase tracking-[.16em] text-pink-500">🧹 Depuración de pedidos antiguos</p>
-          <h2 id="old-orders-title" class="mt-1 text-xl font-black tracking-tight text-pink-950 sm:text-2xl">
-            Pedidos con más de un mes
-          </h2>
-          <p class="mt-1.5 max-w-2xl text-xs font-medium leading-relaxed text-pink-700/80 sm:text-sm">
-            Corte anterior al {{ cutoffDate() | date:'d MMM y':'UTC' }}.
-            Puedes descargar respaldo CSV o seleccionar pedidos viejos para darlos de baja de forma segura.
-          </p>
+        <div class="flex items-start gap-3 min-w-0">
+          <div class="icon-tile mt-0.5">
+            <app-icon name="broom" [size]="20" />
+          </div>
+          <div class="min-w-0">
+            <p class="page-eyebrow">Depuración de pedidos antiguos</p>
+            <h2 id="old-orders-title" class="mt-0.5 text-xl font-black tracking-tight text-pink-950 sm:text-2xl">
+              Pedidos con más de un mes
+            </h2>
+            <p class="mt-1.5 max-w-2xl text-xs font-medium leading-relaxed text-pink-700/80 sm:text-sm">
+              Corte anterior al {{ cutoffDate() | date:'d MMM y':'UTC' }}.
+              Puedes descargar respaldo CSV o seleccionar pedidos viejos para darlos de baja de forma segura.
+            </p>
+          </div>
         </div>
         <div class="flex flex-wrap gap-2">
           <button type="button"
                   class="btn-coquette min-h-11 flex-1 border border-pink-200 bg-white px-4 text-xs font-bold text-pink-700 sm:flex-none sm:text-sm"
                   [disabled]="loading() || deleting()"
                   (click)="loadOrders()">
-            {{ loading() ? 'Cargando…' : '↻ Actualizar' }}
+            <app-icon name="refresh" [size]="15" [class.animate-spin]="loading()" />
+            <span>{{ loading() ? 'Cargando…' : 'Actualizar' }}</span>
           </button>
           <button type="button"
                   class="btn-coquette min-h-11 flex-1 bg-pink-500 px-4 text-xs font-black text-white shadow-sm active:scale-95 disabled:opacity-50 sm:flex-none sm:text-sm"
                   [disabled]="loading() || oldOrders().length === 0"
                   (click)="downloadCsv()">
-            ↓ Respaldo CSV
+            <app-icon name="download" [size]="15" />
+            <span>Respaldo CSV</span>
           </button>
         </div>
       </header>
@@ -131,7 +139,8 @@ type OldOrderStatusFilter = 'todos' | 'por-entregar' | 'entregados' | 'cancelado
                       class="btn-coquette min-h-11 flex-1 border border-pink-200 bg-white px-3 text-xs font-bold text-pink-700 sm:flex-none"
                       [disabled]="filteredPendingOrders().length === 0 || deleting()"
                       (click)="selectFilteredPendingOrders()">
-                ☑ Pendientes ({{ filteredPendingOrders().length }})
+                <app-icon name="check-square" [size]="14" />
+                <span>Pendientes ({{ filteredPendingOrders().length }})</span>
               </button>
               <button type="button"
                       class="btn-coquette min-h-11 border border-pink-200 bg-white px-3 text-xs font-bold text-pink-700 disabled:opacity-40"
@@ -143,7 +152,8 @@ type OldOrderStatusFilter = 'todos' | 'por-entregar' | 'entregados' | 'cancelado
                       class="btn-coquette min-h-11 flex-1 bg-rose-500 px-4 text-xs font-black text-white shadow-sm active:scale-95 disabled:opacity-40 sm:flex-none"
                       [disabled]="selectedOrders().length === 0 || deleting()"
                       (click)="requestDeleteSelected()">
-                🗑️ Dar de baja ({{ selectedOrders().length }})
+                <app-icon name="trash" [size]="14" />
+                <span>Dar de baja ({{ selectedOrders().length }})</span>
               </button>
             </div>
           </div>
@@ -151,7 +161,9 @@ type OldOrderStatusFilter = 'todos' | 'por-entregar' | 'entregados' | 'cancelado
 
         @if (filteredOrders().length === 0) {
           <div class="card-coquette bg-white/75 px-5 py-12 text-center">
-            <div class="mb-2 text-4xl">🌷</div>
+            <div class="icon-tile icon-tile-lg mx-auto mb-3">
+              <app-icon name="flower" [size]="26" />
+            </div>
             <h3 class="text-lg font-black text-pink-950">No hay pedidos antiguos aquí</h3>
             <p class="mt-1 text-xs text-pink-600 sm:text-sm">Tu historial está limpio o no coincide con el filtro actual.</p>
           </div>
@@ -164,13 +176,15 @@ type OldOrderStatusFilter = 'todos' | 'por-entregar' | 'entregados' | 'cancelado
                         class="btn-coquette min-h-10 border border-pink-200 bg-white px-3.5 text-pink-700 disabled:opacity-40"
                         [disabled]="currentPage() <= 1"
                         (click)="previousPage()">
-                  ← Anterior
+                  <app-icon name="arrow-left" [size]="14" />
+                  <span>Anterior</span>
                 </button>
                 <button type="button"
                         class="btn-coquette min-h-10 border border-pink-200 bg-white px-3.5 text-pink-700 disabled:opacity-40"
                         [disabled]="currentPage() >= pageCount()"
                         (click)="nextPage()">
-                  Siguiente →
+                  <span>Siguiente</span>
+                  <app-icon name="arrow-right" [size]="14" />
                 </button>
               </div>
             </div>
@@ -275,8 +289,9 @@ type OldOrderStatusFilter = 'todos' | 'por-entregar' | 'entregados' | 'cancelado
                   </div>
 
                   @if (getReviewReason(order)) {
-                    <p class="mt-2.5 rounded-xl bg-violet-50 px-3 py-1.5 text-[11px] font-bold text-violet-800">
-                      🔎 {{ getReviewReason(order) }} · confirmar si es registro de tanda
+                    <p class="mt-2.5 inline-flex items-center gap-1.5 rounded-xl bg-violet-50 px-3 py-1.5 text-[11px] font-bold text-violet-800">
+                      <app-icon name="search" [size]="13" />
+                      <span>{{ getReviewReason(order) }} · confirmar si es registro de tanda</span>
                     </p>
                   }
                 </article>
@@ -296,7 +311,10 @@ type OldOrderStatusFilter = 'todos' | 'por-entregar' | 'entregados' | 'cancelado
                  aria-modal="true"
                  aria-labelledby="delete-old-orders-title"
                  (click)="$event.stopPropagation()">
-          <p class="text-xs font-black uppercase tracking-widest text-rose-500">🗑️ Confirmar baja definitiva</p>
+          <p class="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-widest text-rose-500">
+            <app-icon name="trash" [size]="14" />
+            <span>Confirmar baja definitiva</span>
+          </p>
           <h3 id="delete-old-orders-title" class="mt-1.5 text-xl font-black text-rose-950 sm:text-2xl">
             ¿Dar de baja {{ selectedOrders().length }} pedidos?
           </h3>
@@ -546,7 +564,7 @@ export class OldOrdersReportComponent {
         this.currentPage.update(page => Math.min(page, this.pageCount()));
 
         if (failedIds.length === 0) {
-          this.toast.success(`Se dieron de baja ${deletedIds.size} pedidos 🧹`);
+          this.toast.success(`Se dieron de baja ${deletedIds.size} pedidos`);
         } else {
           this.toast.error(`Se eliminaron ${deletedIds.size}, pero ${failedIds.length} no se pudieron borrar (ej. están en bolsa compartida).`);
         }
@@ -590,7 +608,7 @@ export class OldOrdersReportComponent {
     link.download = `pedidos-antiguos-${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    this.toast.success('Respaldo CSV descargado 📥');
+    this.toast.success('Respaldo CSV descargado');
   }
 
   private isPendingDelivery(order: OrderSummaryDto): boolean {

@@ -1,16 +1,21 @@
-import { Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { BusinessBootstrapService } from '../../../core/services/business-bootstrap.service';
+import { AppIconComponent } from '../app-icon/app-icon.component';
 
 @Component({
     selector: 'app-subscription-banners',
-    imports: [DatePipe, RouterLink],
+    standalone: true,
+    imports: [DatePipe, RouterLink, AppIconComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         <div class="banners-stack">
             @if (showTrial()) {
                 <div class="banner banner-trial" role="status">
-                    <span class="banner-icon">✨</span>
+                    <span class="banner-icon banner-icon-trial">
+                        <app-icon name="sparkles" [size]="18" />
+                    </span>
                     <div class="banner-text">
                         <p class="banner-title">
                             Estás en prueba Pro
@@ -29,7 +34,9 @@ import { BusinessBootstrapService } from '../../../core/services/business-bootst
 
             @if (showPastDue()) {
                 <div class="banner banner-pastdue" role="alert">
-                    <span class="banner-icon">⚠️</span>
+                    <span class="banner-icon banner-icon-pastdue">
+                        <app-icon name="alert-triangle" [size]="18" />
+                    </span>
                     <div class="banner-text">
                         <p class="banner-title">
                             Pago atrasado
@@ -48,7 +55,9 @@ import { BusinessBootstrapService } from '../../../core/services/business-bootst
 
             @if (showPendingPlan()) {
                 <div class="banner banner-pending" role="status">
-                    <span class="banner-icon">⏳</span>
+                    <span class="banner-icon banner-icon-pending">
+                        <app-icon name="clock" [size]="18" />
+                    </span>
                     <div class="banner-text">
                         <p class="banner-title">
                             Cambio de plan programado
@@ -74,14 +83,24 @@ import { BusinessBootstrapService } from '../../../core/services/business-bootst
         .banner {
             display: flex;
             align-items: center;
-            gap: 1rem;
-            padding: 0.85rem 1.25rem;
-            border-radius: 1rem;
-            border: 1px solid rgba(244, 114, 182, 0.2);
+            gap: 0.9rem;
+            padding: 0.85rem 1.15rem;
+            border-radius: 1.25rem;
+            border: 1px solid rgba(244, 114, 182, 0.22);
             background: white;
             box-shadow: 0 8px 24px -12px rgba(244, 114, 182, 0.3);
         }
-        .banner-icon { font-size: 1.5rem; }
+        .banner-icon {
+            width: 38px;
+            height: 38px;
+            flex: 0 0 auto;
+            border-radius: 12px;
+            display: grid;
+            place-items: center;
+        }
+        .banner-icon-trial { background: rgba(236, 72, 153, 0.14); color: #be185d; }
+        .banner-icon-pastdue { background: rgba(245, 158, 11, 0.18); color: #b45309; }
+        .banner-icon-pending { background: rgba(59, 130, 246, 0.16); color: #1d4ed8; }
         .banner-text { flex: 1; }
         .banner-title {
             font-weight: 800;
@@ -140,7 +159,7 @@ import { BusinessBootstrapService } from '../../../core/services/business-bootst
                 gap: 0.65rem;
                 padding: 0.7rem 0.8rem;
             }
-            .banner-icon { flex: 0 0 auto; font-size: 1.2rem; }
+            .banner-icon { width: 34px; height: 34px; }
             .banner-text { min-width: 0; }
             .banner-title { font-size: 0.82rem; }
             .banner-meta { font-size: 0.73rem; }

@@ -1,11 +1,12 @@
 import {
     Component, Input, Output, EventEmitter,
     OnInit, OnDestroy, AfterViewInit,
-    ViewChild, ElementRef, signal, CUSTOM_ELEMENTS_SCHEMA
+    ViewChild, signal, CUSTOM_ELEMENTS_SCHEMA
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { GoogleMap, MapMarker } from '@angular/google-maps';
+import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 
 declare const google: any;
 
@@ -20,25 +21,30 @@ interface Suggestion {
     selector: 'app-address-editor-v2',
     standalone: true,
     schemas: [CUSTOM_ELEMENTS_SCHEMA],
-    imports: [CommonModule, FormsModule, GoogleMap, MapMarker],
+    imports: [CommonModule, FormsModule, GoogleMap, MapMarker, AppIconComponent],
     template: `
     <div class="fixed inset-0 z-[6000] bg-black/60 backdrop-blur-sm flex items-end sm:items-center sm:justify-center pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
          (click)="cancel.emit()">
-        <div class="w-full sm:max-w-5xl sm:mx-4 bg-white sm:rounded-[2rem] flex flex-col overflow-hidden shadow-2xl"
+        <div class="w-full sm:max-w-5xl sm:mx-4 bg-white sm:rounded-[2rem] flex flex-col overflow-hidden shadow-2xl border border-pink-100"
              style="height: 96dvh; height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));"
              (click)="$event.stopPropagation()">
 
             <!-- ── HEADER ── -->
-            <div class="px-4 sm:px-6 pt-4 sm:pt-5 pb-4 shrink-0 border-b border-gray-100 flex items-center justify-between gap-3">
-                <div>
-                    <h2 class="text-xl font-black text-pink-900 leading-tight">Editar ubicación</h2>
-                    @if (clientName) {
-                        <p class="text-xs text-pink-400 font-bold mt-0.5">{{ clientName }}</p>
-                    }
+            <div class="px-4 sm:px-6 pt-4 sm:pt-5 pb-4 shrink-0 border-b border-pink-100 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <span class="icon-tile icon-tile-sm">
+                        <app-icon name="map-pin" [size]="18" />
+                    </span>
+                    <div class="min-w-0">
+                        <h2 class="text-xl font-black text-pink-900 leading-tight">Editar ubicación</h2>
+                        @if (clientName) {
+                            <p class="text-xs text-pink-500 font-bold mt-0.5 truncate">{{ clientName }}</p>
+                        }
+                    </div>
                 </div>
-                <button (click)="cancel.emit()" aria-label="Cerrar editor de ubicación"
-                        class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-500 text-lg font-bold transition-all">
-                    ✕
+                <button type="button" (click)="cancel.emit()" aria-label="Cerrar editor de ubicación"
+                        class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-pink-50 hover:bg-pink-100 flex items-center justify-center text-pink-700 transition-all">
+                    <app-icon name="x" [size]="18" />
                 </button>
             </div>
 
@@ -46,20 +52,22 @@ interface Suggestion {
             <div class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
 
                 <!-- LEFT PANEL: search + details -->
-                <div class="lg:w-[360px] shrink-0 flex flex-col border-b lg:border-b-0 lg:border-r border-gray-100 overflow-y-auto">
+                <div class="lg:w-[360px] shrink-0 flex flex-col border-b lg:border-b-0 lg:border-r border-pink-100 overflow-y-auto">
 
                     <!-- Search section -->
-                    <div class="p-5 border-b border-gray-50">
-                        <p class="text-[10px] font-black text-pink-400 uppercase tracking-widest mb-3">Buscar dirección</p>
+                    <div class="p-5 border-b border-pink-50">
+                        <p class="text-[10px] font-black text-pink-500 uppercase tracking-widest mb-3">Buscar dirección</p>
 
                         <div class="relative">
-                            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-base pointer-events-none">🔍</span>
+                            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-pink-400 pointer-events-none">
+                                <app-icon name="search" [size]="16" />
+                            </span>
                             <input #searchInput type="text" [(ngModel)]="searchText"
                                    (input)="onSearchInput()"
                                    (keydown.escape)="suggestions.set([])"
                                    placeholder="Calle, colonia, lugar..."
                                    autocomplete="off"
-                                   class="w-full pl-10 pr-4 py-3 rounded-2xl bg-gray-50 border-2 border-transparent focus:border-pink-300 focus:bg-white text-sm font-medium text-pink-900 placeholder-pink-300 outline-none transition-all" />
+                                   class="w-full pl-10 pr-4 py-3 rounded-2xl bg-pink-50/40 border-2 border-transparent focus:border-pink-300 focus:bg-white text-sm font-medium text-pink-900 placeholder-pink-300 outline-none transition-all" />
                             @if (searching()) {
                                 <span class="absolute right-3.5 top-1/2 -translate-y-1/2">
                                     <span class="w-4 h-4 border-2 border-pink-100 border-t-pink-500 rounded-full animate-spin block"></span>
@@ -71,12 +79,12 @@ interface Suggestion {
                         @if (suggestions().length > 0) {
                             <div class="mt-2 bg-white rounded-2xl border border-pink-100 shadow-lg overflow-hidden">
                                 @for (s of suggestions(); track s.placeId) {
-                                    <button (click)="selectSuggestion(s)"
+                                    <button type="button" (click)="selectSuggestion(s)"
                                             class="w-full text-left px-4 py-3 hover:bg-pink-50 flex items-start gap-2.5 transition-all border-b border-pink-50/60 last:border-b-0">
-                                        <span class="text-pink-400 shrink-0 mt-0.5 text-sm">📍</span>
+                                        <app-icon name="map-pin" [size]="14" class="text-pink-500 shrink-0 mt-0.5" />
                                         <div class="min-w-0">
                                             <p class="text-xs font-bold text-pink-900 truncate">{{ s.mainText }}</p>
-                                            <p class="text-[10px] text-pink-400 truncate">{{ s.secondaryText }}</p>
+                                            <p class="text-[10px] text-pink-500 truncate">{{ s.secondaryText }}</p>
                                         </div>
                                     </button>
                                 }
@@ -84,13 +92,14 @@ interface Suggestion {
                         }
 
                         <!-- My location -->
-                        <button (click)="useMyLocation()" [disabled]="gettingLocation()"
+                        <button type="button" (click)="useMyLocation()" [disabled]="gettingLocation()"
                                 class="mt-3 w-full py-2.5 rounded-xl border-2 border-pink-200 text-pink-600 text-xs font-black hover:bg-pink-50 flex items-center justify-center gap-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed active:scale-95">
                             @if (gettingLocation()) {
                                 <span class="w-3.5 h-3.5 border-2 border-pink-200 border-t-pink-500 rounded-full animate-spin"></span>
-                                Obteniendo ubicación...
+                                <span>Obteniendo ubicación...</span>
                             } @else {
-                                🎯 Usar mi ubicación actual
+                                <app-icon name="navigation" [size]="14" />
+                                <span>Usar mi ubicación actual</span>
                             }
                         </button>
                     </div>
@@ -98,27 +107,28 @@ interface Suggestion {
                     <!-- Address details -->
                     <div class="p-5 flex-1 flex flex-col gap-4">
                         <div>
-                            <p class="text-[10px] font-black text-pink-400 uppercase tracking-widest mb-2">Dirección de entrega</p>
+                            <p class="text-[10px] font-black text-pink-500 uppercase tracking-widest mb-2">Dirección de entrega</p>
                             <textarea [(ngModel)]="addressText" rows="2"
                                       placeholder="Ej: Av Reforma 123, Col Centro, Nuevo Laredo"
-                                      class="w-full px-4 py-3 rounded-2xl bg-gray-50 border-2 border-transparent focus:border-pink-300 focus:bg-white text-sm font-medium text-pink-900 placeholder-pink-300 outline-none resize-none transition-all">
+                                      class="w-full px-4 py-3 rounded-2xl bg-pink-50/40 border-2 border-transparent focus:border-pink-300 focus:bg-white text-sm font-medium text-pink-900 placeholder-pink-300 outline-none resize-none transition-all">
                             </textarea>
-                            <button (click)="fillFromPin()" [disabled]="!markerPosition() || reverseGeocoding()"
-                                    class="mt-1.5 text-[11px] font-bold text-pink-500 hover:text-pink-700 flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+                            <button type="button" (click)="fillFromPin()" [disabled]="!markerPosition() || reverseGeocoding()"
+                                    class="mt-1.5 text-[11px] font-bold text-pink-600 hover:text-pink-700 inline-flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
                                 @if (reverseGeocoding()) {
                                     <span class="w-3 h-3 border border-pink-200 border-t-pink-500 rounded-full animate-spin"></span>
-                                    Obteniendo dirección del pin...
+                                    <span>Obteniendo dirección del pin...</span>
                                 } @else {
-                                    📝 Rellenar desde la posición del pin
+                                    <app-icon name="edit" [size]="13" />
+                                    <span>Rellenar desde la posición del pin</span>
                                 }
                             </button>
                         </div>
 
                         <div>
-                            <p class="text-[10px] font-black text-pink-400 uppercase tracking-widest mb-2">Instrucciones de entrega</p>
+                            <p class="text-[10px] font-black text-pink-500 uppercase tracking-widest mb-2">Instrucciones de entrega</p>
                             <textarea [(ngModel)]="instructions" rows="2"
                                       placeholder="Ej: Casa rosa, portón negro, tocar timbre"
-                                      class="w-full px-4 py-3 rounded-2xl bg-gray-50 border-2 border-transparent focus:border-pink-300 focus:bg-white text-sm font-medium text-pink-900 placeholder-pink-300 outline-none resize-none transition-all">
+                                      class="w-full px-4 py-3 rounded-2xl bg-pink-50/40 border-2 border-transparent focus:border-pink-300 focus:bg-white text-sm font-medium text-pink-900 placeholder-pink-300 outline-none resize-none transition-all">
                             </textarea>
                         </div>
 
@@ -127,21 +137,21 @@ interface Suggestion {
                             @if (markerPosition()) {
                                 @if (outsideNLD()) {
                                     <div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200">
-                                        <span class="text-base">⚠️</span>
+                                        <app-icon name="alert-triangle" [size]="16" class="text-amber-600 shrink-0" />
                                         <p class="text-[11px] font-bold text-amber-700">
                                             El pin está fuera de Nuevo Laredo. Verifica que la ubicación sea correcta.
                                         </p>
                                     </div>
                                 } @else {
                                     <div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200">
-                                        <span class="text-base">🎯</span>
+                                        <app-icon name="target" [size]="16" class="text-emerald-600 shrink-0" />
                                         <p class="text-[11px] font-bold text-emerald-700">Ubicación precisa en Nuevo Laredo</p>
                                     </div>
                                 }
                             } @else {
-                                <div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-gray-50 border border-gray-200">
-                                    <span class="text-base">❓</span>
-                                    <p class="text-[11px] font-bold text-gray-500">Toca el mapa o busca para fijar el pin</p>
+                                <div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-pink-50/60 border border-pink-100">
+                                    <app-icon name="help-circle" [size]="16" class="text-pink-500 shrink-0" />
+                                    <p class="text-[11px] font-bold text-pink-700">Toca el mapa o busca para fijar el pin</p>
                                 </div>
                             }
                         </div>
@@ -154,25 +164,30 @@ interface Suggestion {
                     <!-- Hint overlay when no marker -->
                     @if (!markerPosition()) {
                         <div class="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
-                            <div class="bg-white/90 backdrop-blur-md px-5 py-4 rounded-2xl shadow-xl text-center">
-                                <p class="text-sm font-black text-pink-900">🗺️ Toca el mapa para fijar el pin</p>
-                                <p class="text-[11px] text-pink-400 mt-1">o arrastra el pin una vez colocado</p>
+                            <div class="bg-white/95 backdrop-blur-md px-5 py-4 rounded-2xl shadow-xl text-center border border-pink-100">
+                                <p class="inline-flex items-center gap-1.5 text-sm font-black text-pink-900">
+                                    <app-icon name="map" [size]="16" class="text-pink-600" />
+                                    <span>Toca el mapa para fijar el pin</span>
+                                </p>
+                                <p class="text-[11px] text-pink-500 mt-1">o arrastra el pin una vez colocado</p>
                             </div>
                         </div>
                     }
 
                     <!-- Map controls -->
                     <div class="absolute top-3 right-3 z-20 flex flex-col gap-2">
-                        <button (click)="toggleMapType()"
-                                class="w-9 h-9 bg-white rounded-xl shadow-md border border-gray-100 flex items-center justify-center text-base hover:bg-gray-50 transition-all active:scale-95"
-                                [title]="isSatellite() ? 'Vista mapa' : 'Vista satélite'">
-                            {{ isSatellite() ? '🗺️' : '🛰️' }}
+                        <button type="button" (click)="toggleMapType()"
+                                class="w-10 h-10 bg-white rounded-xl shadow-md border border-pink-100 flex items-center justify-center text-pink-700 hover:bg-pink-50 transition-all active:scale-95"
+                                [title]="isSatellite() ? 'Vista mapa' : 'Vista satélite'"
+                                [attr.aria-label]="isSatellite() ? 'Cambiar a vista mapa' : 'Cambiar a vista satélite'">
+                            <app-icon [name]="isSatellite() ? 'map' : 'layers'" [size]="18" />
                         </button>
                         @if (markerPosition()) {
-                            <button (click)="centerOnMarker()"
-                                    class="w-9 h-9 bg-white rounded-xl shadow-md border border-gray-100 flex items-center justify-center text-base hover:bg-gray-50 transition-all active:scale-95"
-                                    title="Centrar en el pin">
-                                📍
+                            <button type="button" (click)="centerOnMarker()"
+                                    class="w-10 h-10 bg-white rounded-xl shadow-md border border-pink-100 flex items-center justify-center text-pink-600 hover:bg-pink-50 transition-all active:scale-95"
+                                    title="Centrar en el pin"
+                                    aria-label="Centrar en el pin">
+                                <app-icon name="target" [size]="18" />
                             </button>
                         }
                     </div>
@@ -196,27 +211,33 @@ interface Suggestion {
                             }
                         </google-map>
                     } @else {
-                        <div class="w-full h-full flex items-center justify-center bg-gray-50">
-                            <p class="text-pink-300 italic text-sm">Cargando mapa...</p>
+                        <div class="w-full h-full flex items-center justify-center bg-pink-50/40">
+                            <p class="text-pink-400 italic text-sm">Cargando mapa...</p>
                         </div>
                     }
                 </div>
             </div>
 
             <!-- ── FOOTER ── -->
-            <div class="px-4 sm:px-6 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] border-t border-gray-100 shrink-0 flex flex-col sm:flex-row gap-3 justify-end bg-white">
-                <button (click)="cancel.emit()"
-                        class="px-5 py-3 rounded-2xl border-2 border-gray-200 text-gray-500 font-bold text-sm hover:bg-gray-50 transition-all active:scale-95">
+            <div class="px-4 sm:px-6 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] border-t border-pink-100 shrink-0 flex flex-col sm:flex-row gap-3 justify-end bg-white">
+                <button type="button" (click)="cancel.emit()"
+                        class="btn-coquette btn-outline-pink px-5 py-3 rounded-2xl text-sm font-bold">
                     Cancelar
                 </button>
-                <button (click)="onConfirm()" [disabled]="!canConfirm()"
-                        class="px-8 py-3 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 text-white font-black text-sm shadow-lg shadow-pink-200 hover:shadow-xl hover:-translate-y-0.5 transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:transform-none disabled:shadow-none">
-                    💾 Guardar ubicación
+                <button type="button" (click)="onConfirm()" [disabled]="!canConfirm()"
+                        class="btn-coquette btn-pink px-8 py-3 rounded-2xl text-sm font-black shadow-lg shadow-pink-200 disabled:opacity-40 disabled:cursor-not-allowed">
+                    <app-icon name="save" [size]="16" />
+                    <span>Guardar ubicación</span>
                 </button>
             </div>
         </div>
     </div>
-    `
+    `,
+    styles: [`
+        :host {
+            font-family: var(--font-body, 'Quicksand', sans-serif);
+        }
+    `]
 })
 export class AddressEditorV2Component implements OnInit, AfterViewInit, OnDestroy {
     @Input() initialAddress: string = '';
@@ -296,7 +317,6 @@ export class AddressEditorV2Component implements OnInit, AfterViewInit, OnDestro
     }
 
     ngAfterViewInit(): void {
-        // PlacesService needs a map DOM element
         if (this.mapRef?.googleMap) {
             this.placesService = new google.maps.places.PlacesService(this.mapRef.googleMap);
         }
@@ -323,7 +343,6 @@ export class AddressEditorV2Component implements OnInit, AfterViewInit, OnDestro
         const pos = { lat: event.latLng.lat(), lng: event.latLng.lng() };
         this.markerPosition.set(pos);
         this.checkOutsideNLD(pos.lat, pos.lng);
-        // Note: deliberately NOT reverse-geocoding here — user controls the address field
     }
 
     centerOnMarker(): void {

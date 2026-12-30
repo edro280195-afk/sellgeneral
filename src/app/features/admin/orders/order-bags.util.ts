@@ -28,5 +28,5 @@ export function describeBagsOutcome(
   const total = actual ?? 0;
   if (total > requested) return `ya tenía ${bagLabel(total)} con QR; se respetaron`;
   if (requested === 0) return 'va sin bolsas';
-  return `🛍️ ${bagLabel(total)} con QR listas para imprimir`;
+  return `${bagLabel(total)} con QR listas para imprimir`;
 }

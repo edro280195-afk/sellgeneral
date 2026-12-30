@@ -22,7 +22,7 @@ export class PwaUpdateService {
         // We use the existing toast service but we could also implement a custom 
         // "hard" prompt if we want to force the update. 
         // For "Coquette" aesthetics, we'll use a specific message.
-        this.toast.show('✨ ¡Buenas noticias! Nueva versión disponible. Toca aquí para actualizar tu tienda 🎀', 'info');
+        this.toast.show('Nueva versión disponible. Toca aquí para actualizar tu tienda.', 'info');
 
         // We can listen to the toast dismiss or just wait for a click elsewhere.
         // However, for a better UX, we'll reload when they click the toast.

@@ -15,21 +15,31 @@ import {
   shareMessageToMessenger
 } from '../../../../core/utils/message-sharing.util';
 import { MessageShareDialogComponent } from '../../../../shared/components/message-share-dialog/message-share-dialog.component';
+import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 
 @Component({
   selector: 'app-send-links',
   standalone: true,
-  imports: [FormsModule, CurrencyPipe, RouterLink, MessageShareDialogComponent],
+  imports: [FormsModule, CurrencyPipe, RouterLink, MessageShareDialogComponent, AppIconComponent],
   template: `
     <div class="space-y-6">
       <!-- Header -->
-      <div class="flex flex-wrap items-center justify-between gap-4 animate-slide-down">
-        <div>
-          <h1 class="text-2xl font-bold text-pink-900">💌 Centro de Envíos</h1>
-          <p class="text-sm text-pink-400 font-medium mt-1">Comparte los enlaces de tus pedidos, uno por uno y sin perder el hilo.</p>
+      <div class="page-header animate-slide-down">
+        <div class="page-title-group">
+          <span class="icon-tile" aria-hidden="true">
+            <app-icon name="mail" [size]="22" />
+          </span>
+          <div>
+            <p class="page-eyebrow">Seguimiento a clientas</p>
+            <h1 class="page-title">Centro de Envíos</h1>
+            <p class="page-subtitle">Comparte los enlaces de tus pedidos, uno por uno y sin perder el hilo.</p>
+          </div>
         </div>
         <div class="flex gap-2">
-          <a routerLink="/admin/orders" class="btn-coquette btn-outline-pink text-center align-middle inline-block">← Pedidos</a>
+          <a routerLink="/admin/orders" class="btn-coquette btn-outline-pink min-h-11">
+            <app-icon name="arrow-left" [size]="15" />
+            Pedidos
+          </a>
         </div>
       </div>
 
@@ -37,7 +47,10 @@ import { MessageShareDialogComponent } from '../../../../shared/components/messa
       <div class="card-coquette p-3 sm:p-4 animate-slide-up" style="opacity:0">
         <div class="flex flex-wrap gap-3 items-end">
           <div class="w-full min-w-0 sm:flex-1 sm:min-w-[220px]">
-            <label class="label-coquette" for="send-links-period">📋 Corte de venta</label>
+            <label class="label-coquette inline-flex items-center gap-1.5" for="send-links-period">
+              <app-icon name="clipboard" [size]="14" />
+              Corte de venta
+            </label>
             <select id="send-links-period" class="input-coquette" [ngModel]="selectedPeriodId()" (ngModelChange)="changePeriod($event)">
               <option [ngValue]="null">Todos los cortes</option>
               @for (period of salesPeriods(); track period.id) {
@@ -46,14 +59,17 @@ import { MessageShareDialogComponent } from '../../../../shared/components/messa
             </select>
           </div>
           <div class="w-full min-w-0 sm:flex-1 sm:min-w-[220px]">
-            <label class="label-coquette" for="send-links-search">🔍 Buscar clienta o pedido</label>
+            <label class="label-coquette inline-flex items-center gap-1.5" for="send-links-search">
+              <app-icon name="search" [size]="14" />
+              Buscar clienta o pedido
+            </label>
             <input id="send-links-search" class="input-coquette" placeholder="Nombre o #123..." [ngModel]="search()" (ngModelChange)="changeSearch($event)" />
           </div>
-          <label class="flex items-center gap-2 cursor-pointer bg-pink-50/60 px-3 py-2.5 rounded-xl border border-pink-100 select-none">
+          <label class="flex min-h-11 items-center gap-2 cursor-pointer bg-pink-50/60 px-3 py-2.5 rounded-xl border border-pink-100 select-none">
             <input type="checkbox" [ngModel]="hideNotified()" (ngModelChange)="setHideNotified($event)" class="accent-pink-500 w-4 h-4" />
             <span class="text-xs font-bold text-pink-700">Ocultar ya enviados</span>
           </label>
-          <label class="flex items-center gap-2 cursor-pointer bg-pink-50/60 px-3 py-2.5 rounded-xl border border-pink-100 select-none">
+          <label class="flex min-h-11 items-center gap-2 cursor-pointer bg-pink-50/60 px-3 py-2.5 rounded-xl border border-pink-100 select-none">
             <input type="checkbox" [ngModel]="hideClosed()" (ngModelChange)="setHideClosed($event)" class="accent-pink-500 w-4 h-4" />
             <span class="text-xs font-bold text-pink-700">Ocultar entregados/cancelados</span>
           </label>
@@ -64,15 +80,15 @@ import { MessageShareDialogComponent } from '../../../../shared/components/messa
       <div class="grid grid-cols-3 gap-2 sm:gap-3 animate-fade-in">
         <div class="card-coquette p-3 sm:p-4 text-center">
           <p class="text-2xl font-black text-pink-900">{{ stats().total }}</p>
-          <p class="text-[10px] font-black text-pink-400 uppercase tracking-widest">En lista</p>
+          <p class="text-[10px] font-black text-pink-500 uppercase tracking-widest">En lista</p>
         </div>
         <div class="card-coquette p-3 sm:p-4 text-center">
           <p class="text-2xl font-black text-emerald-600">{{ stats().sent }}</p>
-          <p class="text-[10px] font-black text-emerald-400 uppercase tracking-widest">Enviados</p>
+          <p class="text-[10px] font-black text-emerald-600 uppercase tracking-widest">Enviados</p>
         </div>
         <div class="card-coquette p-3 sm:p-4 text-center">
           <p class="text-2xl font-black text-amber-600">{{ stats().pending }}</p>
-          <p class="text-[10px] font-black text-amber-400 uppercase tracking-widest">Pendientes</p>
+          <p class="text-[10px] font-black text-amber-600 uppercase tracking-widest">Pendientes</p>
         </div>
       </div>
 
@@ -93,10 +109,14 @@ import { MessageShareDialogComponent } from '../../../../shared/components/messa
       @if (!loading() && filteredOrders().length > 0 && pageCount() > 1) {
         <nav class="flex items-center justify-between gap-2" aria-label="Navegación de pedidos">
           <button type="button" class="btn-coquette btn-ghost min-h-11 px-3 text-xs"
-                  (click)="goToPage(visiblePage() - 1)" [disabled]="visiblePage() <= 1">← Anterior</button>
+                  (click)="goToPage(visiblePage() - 1)" [disabled]="visiblePage() <= 1">
+            <app-icon name="arrow-left" [size]="14" /> Anterior
+          </button>
           <span class="text-xs font-bold text-pink-800">Página {{ visiblePage() }} de {{ pageCount() }}</span>
           <button type="button" class="btn-coquette btn-ghost min-h-11 px-3 text-xs"
-                  (click)="goToPage(visiblePage() + 1)" [disabled]="visiblePage() >= pageCount()">Siguiente →</button>
+                  (click)="goToPage(visiblePage() + 1)" [disabled]="visiblePage() >= pageCount()">
+            Siguiente <app-icon name="arrow-right" [size]="14" />
+          </button>
         </nav>
       }
 
@@ -109,9 +129,11 @@ import { MessageShareDialogComponent } from '../../../../shared/components/messa
         </div>
       } @else if (filteredOrders().length === 0) {
         <div class="card-coquette p-12 text-center animate-fade-in">
-          <div class="text-5xl mb-3">🎉</div>
+          <span class="icon-tile icon-tile-lg mx-auto mb-3" aria-hidden="true">
+            <app-icon name="party" [size]="28" />
+          </span>
           <p class="text-pink-900 font-black text-lg">¡Nada pendiente por aquí!</p>
-          <p class="text-pink-400 text-sm font-medium mt-1">No hay pedidos que coincidan con los filtros.</p>
+          <p class="text-pink-600 text-sm font-medium mt-1">No hay pedidos que coincidan con los filtros.</p>
         </div>
       } @else {
         <div class="space-y-3 pb-8">
@@ -125,15 +147,18 @@ import { MessageShareDialogComponent } from '../../../../shared/components/messa
               <div class="flex-1 min-w-0">
                 <div class="flex items-center gap-2 flex-wrap">
                   <span class="font-black text-pink-900 truncate">{{ o.clientName }}</span>
-                  <span class="text-[10px] font-black px-2 py-0.5 rounded-full"
-                        [class]="o.type === 'Frecuente' ? 'bg-purple-100 text-purple-600' : 'bg-pink-100 text-pink-600'">
-                    {{ o.type === 'Frecuente' ? '👑 Frecuente' : '🌸 Nueva' }}
+                  <span class="inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full"
+                        [class]="o.type === 'Frecuente' ? 'bg-purple-100 text-purple-700' : 'bg-pink-100 text-pink-700'">
+                    <app-icon [name]="o.type === 'Frecuente' ? 'crown' : 'sparkles'" [size]="11" />
+                    {{ o.type === 'Frecuente' ? 'Frecuente' : 'Nueva' }}
                   </span>
                   @if (o.notifiedAt) {
-                    <span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">✓ Enviado</span>
+                    <span class="inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
+                      <app-icon name="check" [size]="11" /> Enviado
+                    </span>
                   }
                 </div>
-                <div class="flex items-center gap-3 mt-1 text-xs text-pink-400 font-medium">
+                <div class="flex items-center gap-3 mt-1 text-xs text-pink-500 font-medium">
                   <span>Pedido #{{ o.id }}</span>
                   <span class="font-black text-pink-700">{{ o.total | currency:'MXN':'symbol-narrow' }}</span>
                 </div>
@@ -141,18 +166,25 @@ import { MessageShareDialogComponent } from '../../../../shared/components/messa
 
               <!-- Actions -->
               <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:shrink-0">
-                <button class="h-11 min-h-[44px] w-11 min-w-[44px] rounded-xl bg-purple-50 text-purple-500 hover:bg-purple-100 active:scale-95 flex items-center justify-center transition-all border border-purple-100/50"
-                        title="Solo copiar el enlace" (click)="copyLink(o)">🔗</button>
+                <button type="button"
+                        class="h-11 min-h-[44px] w-11 min-w-[44px] rounded-xl bg-purple-50 text-purple-600 hover:bg-purple-100 active:scale-95 flex items-center justify-center transition-all border border-purple-100"
+                        title="Solo copiar el enlace" aria-label="Solo copiar el enlace" (click)="copyLink(o)">
+                  <app-icon name="link" [size]="18" />
+                </button>
 
-                <button type="button" class="order-first sm:order-none w-full sm:w-auto min-h-[44px] flex items-center justify-center gap-2 px-4 rounded-xl bg-pink-500 text-white font-black text-sm hover:bg-pink-600 active:scale-95 transition-all shadow-md shadow-pink-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-500"
+                <button type="button" class="order-first sm:order-none w-full sm:w-auto min-h-[44px] flex items-center justify-center gap-2 px-4 rounded-xl bg-pink-600 text-white font-black text-sm hover:bg-pink-700 active:scale-95 transition-all shadow-md shadow-pink-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-500"
                         [attr.aria-label]="'Elegir dónde compartir el pedido de ' + o.clientName"
                         (click)="send(o)">
-                  💌 Compartir enlace
+                  <app-icon name="send" [size]="16" />
+                  Compartir enlace
                 </button>
 
                 @if (o.notifiedAt) {
-                  <button class="h-11 min-h-[44px] w-11 min-w-[44px] rounded-xl bg-gray-50 text-gray-400 hover:bg-gray-100 hover:text-gray-600 active:scale-95 flex items-center justify-center transition-all border border-gray-100"
-                          title="Marcar como NO enviado" (click)="toggleNotified(o)">↩️</button>
+                  <button type="button"
+                          class="h-11 min-h-[44px] w-11 min-w-[44px] rounded-xl bg-pink-50/70 text-pink-600 hover:bg-pink-100 hover:text-pink-800 active:scale-95 flex items-center justify-center transition-all border border-pink-100"
+                          title="Marcar como NO enviado" aria-label="Marcar como no enviado" (click)="toggleNotified(o)">
+                    <app-icon name="undo" [size]="17" />
+                  </button>
                 }
               </div>
             </div>
@@ -163,10 +195,14 @@ import { MessageShareDialogComponent } from '../../../../shared/components/messa
       @if (!loading() && filteredOrders().length > 0 && pageCount() > 1) {
         <nav class="flex items-center justify-between gap-2 pb-8" aria-label="Páginas de pedidos">
           <button type="button" class="btn-coquette btn-ghost min-h-11 px-3 text-xs"
-                  (click)="goToPage(visiblePage() - 1)" [disabled]="visiblePage() <= 1">← Anterior</button>
+                  (click)="goToPage(visiblePage() - 1)" [disabled]="visiblePage() <= 1">
+            <app-icon name="arrow-left" [size]="14" /> Anterior
+          </button>
           <span class="text-xs font-bold text-pink-800">Página {{ visiblePage() }} de {{ pageCount() }}</span>
           <button type="button" class="btn-coquette btn-ghost min-h-11 px-3 text-xs"
-                  (click)="goToPage(visiblePage() + 1)" [disabled]="visiblePage() >= pageCount()">Siguiente →</button>
+                  (click)="goToPage(visiblePage() + 1)" [disabled]="visiblePage() >= pageCount()">
+            Siguiente <app-icon name="arrow-right" [size]="14" />
+          </button>
         </nav>
       }
       @if (shareRequest(); as request) {
@@ -348,7 +384,7 @@ export class SendLinksComponent implements OnInit {
       } else {
         await copyMessageToClipboard(request.message);
         prepared = true;
-        this.toast.success(`Mensaje de ${request.recipientName} copiado 💬`);
+        this.toast.success(`Mensaje de ${request.recipientName} copiado.`);
       }
     } catch {
       this.toast.error('No pudimos preparar el enlace para compartir.');
@@ -362,7 +398,7 @@ export class SendLinksComponent implements OnInit {
 
   copyLink(o: OrderSummaryDto): void {
     const link = o.link.replace('/o/', '/pedido/');
-    navigator.clipboard.writeText(link).then(() => this.toast.success('Enlace copiado 🔗'));
+    navigator.clipboard.writeText(link).then(() => this.toast.success('Enlace copiado.'));
   }
 
   toggleNotified(o: OrderSummaryDto): void {

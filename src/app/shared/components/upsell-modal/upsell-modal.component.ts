@@ -1,22 +1,27 @@
-import { Component, inject } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { UpsellService } from '../../../core/services/upsell.service';
 import { BusinessBootstrapService } from '../../../core/services/business-bootstrap.service';
+import { AppIconComponent } from '../app-icon/app-icon.component';
 
 @Component({
     selector: 'app-upsell-modal',
-    imports: [RouterLink],
+    standalone: true,
+    imports: [RouterLink, AppIconComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         @if (upsell.request(); as req) {
             <div class="upsell-backdrop" (click)="onBackdrop($event)">
                 <div class="upsell-card" role="dialog" aria-modal="true">
-                    <button type="button" class="upsell-close" (click)="upsell.close()" aria-label="Cerrar">×</button>
+                    <button type="button" class="upsell-close" (click)="upsell.close()" aria-label="Cerrar">
+                        <app-icon name="x" [size]="18" />
+                    </button>
 
-                    <div class="upsell-emoji">
+                    <div class="upsell-icon-wrap">
                         @switch (req.requiredPlan) {
-                            @case ('Elite') { 👑 }
-                            @case ('Pro') { ✦ }
-                            @default { 🔒 }
+                            @case ('Elite') { <app-icon name="crown" [size]="30" /> }
+                            @case ('Pro') { <app-icon name="sparkles" [size]="30" /> }
+                            @default { <app-icon name="lock" [size]="30" /> }
                         }
                     </div>
 
@@ -30,9 +35,18 @@ import { BusinessBootstrapService } from '../../../core/services/business-bootst
                     </p>
 
                     <ul class="upsell-perks">
-                        <li>💖 Más funciones para tu negocio</li>
-                        <li>🔁 Se cobra recurrente con Mercado Pago</li>
-                        <li>↩️ Puedes bajar de plan cuando quieras</li>
+                        <li>
+                            <app-icon name="heart" [size]="16" class="text-pink-600" />
+                            <span>Más funciones para tu negocio</span>
+                        </li>
+                        <li>
+                            <app-icon name="repeat" [size]="16" class="text-pink-600" />
+                            <span>Se cobra recurrente con Mercado Pago</span>
+                        </li>
+                        <li>
+                            <app-icon name="undo" [size]="16" class="text-pink-600" />
+                            <span>Puedes bajar de plan cuando quieras</span>
+                        </li>
                     </ul>
 
                     <div class="upsell-actions">
@@ -80,18 +94,27 @@ import { BusinessBootstrapService } from '../../../core/services/business-bootst
         .upsell-close {
             position: absolute;
             top: 0.75rem;
-            right: 1rem;
-            background: transparent;
+            right: 0.75rem;
+            width: 38px;
+            height: 38px;
+            display: grid;
+            place-items: center;
+            background: #fdf2f8;
             border: none;
+            border-radius: 999px;
             color: #9d174d;
-            font-size: 1.6rem;
-            line-height: 1;
             cursor: pointer;
-            padding: 0.25rem 0.5rem;
         }
-        .upsell-emoji {
-            font-size: 3rem;
-            margin: 0.5rem 0;
+        .upsell-icon-wrap {
+            width: 64px;
+            height: 64px;
+            margin: 0.25rem auto 0.75rem;
+            border-radius: 20px;
+            display: grid;
+            place-items: center;
+            background: linear-gradient(145deg, #fdf2f8, #fce7f3);
+            color: var(--brand-primary-600, #db2777);
+            border: 1px solid rgba(244, 114, 182, 0.3);
         }
         .upsell-eyebrow {
             color: var(--brand-primary, #ec4899);
@@ -105,6 +128,7 @@ import { BusinessBootstrapService } from '../../../core/services/business-bootst
             font-family: var(--font-headings);
             color: #831843;
             font-size: 1.5rem;
+            font-weight: 800;
             margin: 0.5rem 0;
         }
         .upsell-sub {
@@ -118,14 +142,18 @@ import { BusinessBootstrapService } from '../../../core/services/business-bootst
             margin: 0 0 1.25rem;
             display: flex;
             flex-direction: column;
-            gap: 0.4rem;
+            gap: 0.45rem;
             text-align: left;
         }
         .upsell-perks li {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
             background: #fdf2f8;
-            padding: 0.5rem 0.85rem;
-            border-radius: 0.65rem;
+            padding: 0.6rem 0.85rem;
+            border-radius: 0.75rem;
             font-size: 0.85rem;
+            font-weight: 600;
             color: #831843;
         }
         .upsell-actions {
@@ -149,7 +177,7 @@ import { BusinessBootstrapService } from '../../../core/services/business-bootst
             color: #9d174d;
             padding: 0.7rem 1.1rem;
             border-radius: 999px;
-            font-weight: 600;
+            font-weight: 700;
             cursor: pointer;
         }
         @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
@@ -162,7 +190,6 @@ import { BusinessBootstrapService } from '../../../core/services/business-bootst
 export class UpsellModalComponent {
     protected upsell = inject(UpsellService);
     protected bootstrap = inject(BusinessBootstrapService);
-    private router = inject(Router);
 
     protected onBackdrop(event: MouseEvent): void {
         if (event.target === event.currentTarget) {

@@ -1,11 +1,13 @@
-import { Component, EventEmitter, HostListener, Input, Output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, HostListener, Input, Output } from '@angular/core';
 import { A11yModule } from '@angular/cdk/a11y';
 import { MessageShareChannel } from '../../../core/utils/message-sharing.util';
+import { AppIconComponent } from '../app-icon/app-icon.component';
 
 @Component({
   selector: 'app-message-share-dialog',
   standalone: true,
-  imports: [A11yModule],
+  imports: [A11yModule, AppIconComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="fixed inset-0 z-[5000] flex items-end justify-center bg-pink-950/45 p-0 backdrop-blur-sm sm:items-center sm:p-4"
          (click)="onBackdropClick($event)">
@@ -17,13 +19,16 @@ import { MessageShareChannel } from '../../../core/utils/message-sharing.util';
 
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0">
-            <h2 id="message-share-title" class="text-lg font-black text-pink-900">{{ title }}</h2>
+            <h2 id="message-share-title" class="text-lg font-extrabold text-pink-900">{{ title }}</h2>
             <p id="message-share-description" class="mt-1 text-sm leading-relaxed text-pink-600">
               Elige dónde preparar el mensaje{{ recipientName ? ' para ' + recipientName : '' }}.
             </p>
           </div>
-          <button type="button" class="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full bg-pink-50 text-lg text-pink-600 hover:bg-pink-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-500"
-                  aria-label="Cerrar opciones para compartir" (click)="closed.emit()">✕</button>
+          <button type="button"
+                  class="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full bg-pink-50 text-pink-700 hover:bg-pink-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-500"
+                  aria-label="Cerrar opciones para compartir" (click)="closed.emit()">
+            <app-icon name="x" [size]="18" />
+          </button>
         </div>
 
         @if (message) {
@@ -31,13 +36,15 @@ import { MessageShareChannel } from '../../../core/utils/message-sharing.util';
         }
 
         <div class="mt-4 grid grid-cols-2 gap-2.5">
-          <button type="button" class="flex min-h-14 items-center justify-center gap-2 rounded-2xl border border-pink-200 bg-pink-50 px-3 text-sm font-black text-pink-800 transition-colors hover:bg-pink-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-500"
+          <button type="button" class="flex min-h-14 items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-3 text-sm font-extrabold text-emerald-800 transition-colors hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                   (click)="channelSelected.emit('whatsapp')">
-            <span aria-hidden="true">📱</span> WhatsApp
+            <app-icon name="smartphone" [size]="18" />
+            WhatsApp
           </button>
-          <button type="button" class="flex min-h-14 items-center justify-center gap-2 rounded-2xl border border-pink-200 bg-white px-3 text-sm font-black text-pink-800 transition-colors hover:bg-pink-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-500"
+          <button type="button" class="flex min-h-14 items-center justify-center gap-2 rounded-2xl border border-pink-200 bg-white px-3 text-sm font-extrabold text-pink-800 transition-colors hover:bg-pink-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-500"
                   (click)="channelSelected.emit('messenger')">
-            <span aria-hidden="true">💬</span> Messenger
+            <app-icon name="message-circle" [size]="18" />
+            Messenger
           </button>
         </div>
 
@@ -47,7 +54,8 @@ import { MessageShareChannel } from '../../../core/utils/message-sharing.util';
 
         <button type="button" class="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-pink-100 px-3 text-sm font-bold text-pink-700 transition-colors hover:bg-pink-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-500"
                 (click)="channelSelected.emit('copy')">
-          <span aria-hidden="true">📋</span> Copiar mensaje
+          <app-icon name="copy" [size]="16" />
+          Copiar mensaje
         </button>
       </section>
     </div>

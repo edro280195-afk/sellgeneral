@@ -720,7 +720,7 @@ export class ApiService {
         return this.http.post(`${this.base}/driver/${driverToken}/fail/${deliveryId}`, fd);
     }
 
-    // ── Driver Chat (Admin ↔ Driver) ──
+    // ── Driver Chat (Admin - Driver) ──
     getDriverChat(driverToken: string): Observable<any[]> {
         return this.http.get<any[]>(`${this.base}/driver/${driverToken}/chat`);
     }
@@ -729,7 +729,7 @@ export class ApiService {
         return this.http.post<any>(`${this.base}/driver/${driverToken}/chat`, { text });
     }
 
-    // ── Driver Chat (Driver ↔ Client) ──
+    // ── Driver Chat (Driver - Client) ──
     getDriverClientChat(driverToken: string, deliveryId: number): Observable<any[]> {
         return this.http.get<any[]>(`${this.base}/driver/${driverToken}/deliver/${deliveryId}/chat`);
     }

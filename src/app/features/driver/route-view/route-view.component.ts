@@ -11,6 +11,7 @@ import { PushNotificationService } from '../../../core/services/push-notificatio
 import { GpsService } from '../../../core/services/gps.service';
 import { DriverRouteDto, ORDER_STATUS_LABELS, RouteDeliveryDto } from '../../../core/models';
 import { effect } from '@angular/core';
+import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 
 declare const google: any;
 
@@ -20,7 +21,7 @@ const GPS_KEY = 'regi_gps_granted';
 @Component({
     selector: 'app-route-view',
     standalone: true,
-    imports: [CommonModule, FormsModule],
+    imports: [CommonModule, FormsModule, AppIconComponent],
     templateUrl: './route-view.component.html',
     styleUrl: './route-view.component.css'
 })
@@ -85,7 +86,12 @@ export class RouteViewComponent implements OnInit, OnDestroy {
     failModalId = signal(0);
     selectedReason = signal('');
     customReason = '';
-    failReasons = ['No estaba 🏠', 'Dirección incorrecta 📍', 'No contestó 📱', 'Rechazó pedido ❌'];
+    readonly failReasons: { label: string; icon: string }[] = [
+        { label: 'No estaba', icon: 'home' },
+        { label: 'Dirección incorrecta', icon: 'map-pin' },
+        { label: 'No contestó', icon: 'phone' },
+        { label: 'Rechazó pedido', icon: 'x-circle' }
+    ];
 
     deliveryNotes: Record<number, string> = {};
     paymentMethods: Record<number, string> = {};
@@ -141,12 +147,12 @@ export class RouteViewComponent implements OnInit, OnDestroy {
                 this.clientChatMessages.update(msgs => [...msgs, msg]);
                 this.scrollTo('client');
             } else {
-                this.showToast('🌸 Mensaje de clienta');
+                this.showToast('Mensaje de clienta');
             }
         });
 
         this.signalr.routeUpdated$.subscribe(() => {
-            this.showToast('🔄 ¡Ruta actualizada por la base!');
+            this.showToast('¡Ruta actualizada por la base!');
             this.loadRoute();
         });
 
@@ -218,8 +224,8 @@ export class RouteViewComponent implements OnInit, OnDestroy {
         if (!r) return;
         const ids = r.deliveries.map(delivery => delivery.deliveryId);
         this.api.driverReorderRouteDeliveries(this.token, ids).subscribe({
-            next: () => { this.showToast('✅ Orden guardado'); this.closeReorderModal(); this.loadRoute(); },
-            error: () => { this.showToast('Error al guardar 😿'); this.loadRoute(); }
+            next: () => { this.showToast('Orden guardado'); this.closeReorderModal(); this.loadRoute(); },
+            error: () => { this.showToast('Error al guardar'); this.loadRoute(); }
         });
     }
 
@@ -429,10 +435,10 @@ export class RouteViewComponent implements OnInit, OnDestroy {
 
     // ═══ ROUTE ACTIONS ═══
     startRoute(): void {
-        this.api.startRoute(this.token).subscribe(() => { this.showToast('🚀 ¡Ruta Iniciada!'); this.loadRoute(); });
+        this.api.startRoute(this.token).subscribe(() => { this.showToast('¡Ruta iniciada!'); this.loadRoute(); });
     }
     markInTransit(id: number): void {
-        this.api.markInTransit(this.token, id).subscribe(() => { this.showToast('🏃 En camino'); this.loadRoute(); });
+        this.api.markInTransit(this.token, id).subscribe(() => { this.showToast('En camino'); this.loadRoute(); });
     }
     markDelivered(deliveryId: number): void {
         if (this.isDelivering() || this.isReportingFailure()) return;
@@ -447,7 +453,7 @@ export class RouteViewComponent implements OnInit, OnDestroy {
         const signature = sig ? { svg: sig.svg, signedByName: sig.name } : undefined;
         this.api.markDelivered(this.token, deliveryId, notes, photoFiles, payments, signature).subscribe({
             next: () => {
-                this.showToast(`¡${ORDER_STATUS_LABELS[2]}! ✨`);
+                this.showToast(`¡${ORDER_STATUS_LABELS[2]}!`);
                 this.photos[deliveryId] = []; this.deliveryNotes[deliveryId] = '';
                 delete this.signatures[deliveryId];
                 this.isDelivering.set(false);
@@ -527,7 +533,7 @@ export class RouteViewComponent implements OnInit, OnDestroy {
         const svg = this.canvasToSvg(this.signatureCanvasRef.nativeElement);
         this.signatures[id] = { svg, name: this.signatureName.trim() || undefined };
         this.closeSignaturePad();
-        this.showToast('✍️ Firma guardada');
+        this.showToast('Firma guardada');
     }
 
     skipSignaturePad(): void {
@@ -597,7 +603,7 @@ export class RouteViewComponent implements OnInit, OnDestroy {
         if (!this.expenseForm.amount) return;
         this.submittingExpense.set(true);
         this.api.addDriverExpense(this.token, this.expenseForm).subscribe({
-            next: () => { this.showToast('💰 Gasto registrado'); this.closeExpenseModal(); this.submittingExpense.set(false); },
+            next: () => { this.showToast('Gasto registrado'); this.closeExpenseModal(); this.submittingExpense.set(false); },
             error: () => { this.showToast('Error al registrar gasto'); this.submittingExpense.set(false); }
         });
     }

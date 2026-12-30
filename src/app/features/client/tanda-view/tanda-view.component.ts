@@ -12,10 +12,11 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TandaService } from '../../../core/services/tanda.service';
 import { ApiService } from '../../../core/services/api.service';
+import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
+import { AppIconName } from '../../../shared/components/app-icon/app-icon.registry';
 import {
   PublicPayoutAccountDto,
   TandaParticipantPublicViewDto,
-  TandaPaymentProofPublicDto,
   TandaViewDto,
 } from '../../../core/models';
 
@@ -28,7 +29,7 @@ interface MpCardFormInstance {
   selector: 'app-tanda-view',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, AppIconComponent],
   styleUrl: './tanda-view.component.css',
   template: `
     <div class="tv-page">
@@ -36,32 +37,36 @@ interface MpCardFormInstance {
         @if (loading()) {
           <div class="flex min-h-[60vh] flex-col items-center justify-center text-center">
             <div class="mb-4 h-12 w-12 animate-spin rounded-full border-4 border-pink-200 border-t-pink-600"></div>
-            <p class="font-bold text-pink-700 animate-pulse">Cargando tu tanda... 🎀</p>
+            <p class="font-bold text-pink-700 animate-pulse">Cargando tu tanda...</p>
           </div>
         } @else if (error()) {
           <div class="tv-card flex min-h-[50vh] flex-col items-center justify-center p-8 text-center">
-            <span class="mb-4 text-6xl">🔍</span>
-            <h1 class="font-display text-2xl font-black text-pink-950">Tanda no encontrada</h1>
-            <p class="mt-2 text-sm font-medium text-pink-600">Verifica que el enlace sea correcto o solicita uno nuevo a tu vendedora. 💖</p>
+            <span class="icon-tile icon-tile-lg mb-4">
+              <app-icon name="search" [size]="28" />
+            </span>
+            <h1 class="tv-heading text-2xl font-black text-pink-950">Tanda no encontrada</h1>
+            <p class="mt-2 text-sm font-medium text-pink-700">Verifica que el enlace sea correcto o solicita uno nuevo a tu vendedora.</p>
           </div>
         } @else if (tanda(); as t) {
           <!-- ══ HERO HEADER ══ -->
           <header class="text-center">
-            <div class="mx-auto mb-3 flex h-16 w-16 items-center justify-center overflow-hidden rounded-3xl border-2 border-white bg-gradient-to-br from-pink-400 to-rose-500 text-3xl shadow-lg">
+            <div class="mx-auto mb-3 flex h-16 w-16 items-center justify-center overflow-hidden rounded-3xl border-2 border-white bg-gradient-to-br from-pink-400 to-rose-500 text-white shadow-lg">
               @if (t.businessLogoUrl) {
                 <img [src]="t.businessLogoUrl" [alt]="t.businessName || 'Tienda'" class="h-full w-full object-cover" />
               } @else {
-                <span>🎀</span>
+                <app-icon name="gift" [size]="28" />
               }
             </div>
-            <p class="text-[10px] font-black uppercase tracking-[0.18em] text-pink-500">
-              ✨ {{ t.businessName || "Neni's App" }} · Tanda Comunitaria ✨
+            <p class="inline-flex items-center justify-center gap-1.5 text-[10px] font-black uppercase tracking-[0.18em] text-pink-500">
+              <app-icon name="sparkles" [size]="12" />
+              <span>{{ t.businessName || "Neni's App" }} · Tanda Comunitaria</span>
             </p>
-            <h1 class="mt-1 font-display text-2xl font-black tracking-tight text-pink-950 sm:text-3xl">
+            <h1 class="tv-heading mt-1 text-2xl font-black tracking-tight text-pink-950 sm:text-3xl">
               {{ t.name }}
             </h1>
-            <p class="mt-1 text-xs font-bold text-pink-600">
-              🛍️ {{ t.productName }}
+            <p class="mt-1 inline-flex items-center justify-center gap-1.5 text-xs font-bold text-pink-600">
+              <app-icon name="shopping-bag" [size]="14" />
+              <span>{{ t.productName }}</span>
             </p>
           </header>
 
@@ -70,13 +75,13 @@ interface MpCardFormInstance {
             <button type="button" class="tv-pill-btn"
                     [class.is-active]="activeTab() === 'summary'"
                     (click)="activeTab.set('summary')">
-              <span>🌸</span>
+              <app-icon name="flower" [size]="15" />
               <span>Mi Tanda</span>
             </button>
             <button type="button" class="tv-pill-btn"
                     [class.is-active]="activeTab() === 'transparency'"
                     (click)="activeTab.set('transparency')">
-              <span>💎</span>
+              <app-icon name="users" [size]="15" />
               <span>Grupo ({{ t.participants.length }})</span>
             </button>
           </nav>
@@ -85,7 +90,10 @@ interface MpCardFormInstance {
             <div class="space-y-6">
               <!-- Progreso Circular -->
               <section class="tv-card flex flex-col items-center p-6 text-center">
-                <span class="mb-3 text-[10px] font-black uppercase tracking-widest text-pink-500">Progreso de tu Tanda 💖</span>
+                <span class="mb-3 inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-pink-500">
+                  <span>Progreso de tu Tanda</span>
+                  <app-icon name="heart" [size]="12" [filled]="true" class="text-pink-500" />
+                </span>
 
                 <div class="relative mb-4 flex h-36 w-36 items-center justify-center">
                   <svg class="h-full w-full -rotate-90" viewBox="0 0 144 144" aria-hidden="true">
@@ -96,7 +104,7 @@ interface MpCardFormInstance {
                             [attr.stroke-dashoffset]="progressOffset()" />
                   </svg>
                   <div class="absolute inset-0 flex flex-col items-center justify-center">
-                    <span class="font-display text-3xl font-black leading-none text-pink-950">{{ displayCurrentWeek() }}</span>
+                    <span class="tv-heading text-3xl font-black leading-none text-pink-950">{{ displayCurrentWeek() }}</span>
                     <span class="mt-0.5 text-[9px] font-black uppercase tracking-wider text-pink-500">Semana</span>
                   </div>
                 </div>
@@ -106,7 +114,7 @@ interface MpCardFormInstance {
                 </p>
 
                 <div class="mt-2.5 inline-flex items-center gap-2 rounded-2xl border-2 border-white bg-gradient-to-r from-pink-100/80 via-white to-purple-100/80 px-4 py-2 shadow-sm">
-                  <span class="text-base">💰</span>
+                  <app-icon name="coins" [size]="16" class="text-pink-600" />
                   <span class="text-xs font-black text-pink-900">
                     Abono semanal: {{ activeWeeklyAmount() | currency:'MXN':'symbol-narrow':'1.0-0' }}
                   </span>
@@ -133,9 +141,12 @@ interface MpCardFormInstance {
               <!-- Banner Ganadora de la Semana -->
               @if (isWinnerThisWeek()) {
                 <div class="relative overflow-hidden rounded-[2rem] border-2 border-white bg-gradient-to-br from-pink-500 via-rose-500 to-purple-600 p-6 text-center text-white shadow-xl">
-                  <div class="pointer-events-none absolute -right-4 -top-4 text-7xl opacity-20 rotate-12">🎁</div>
-                  <h2 class="font-display text-xl font-black uppercase tracking-wider">¡ES TU TURNO! ✨</h2>
-                  <p class="mt-1 text-xs font-medium opacity-95">Esta semana el producto de la tanda es para ti. ¡Felicidades! 💖</p>
+                  <app-icon name="gift" [size]="84" class="pointer-events-none absolute -right-3 -top-3 text-white/20 rotate-12" />
+                  <h2 class="tv-heading inline-flex items-center justify-center gap-2 text-xl font-black uppercase tracking-wider">
+                    <app-icon name="sparkles" [size]="20" />
+                    <span>¡ES TU TURNO!</span>
+                  </h2>
+                  <p class="mt-1 text-xs font-medium opacity-95">Esta semana el producto de la tanda es para ti. ¡Felicidades!</p>
                 </div>
               }
 
@@ -143,17 +154,20 @@ interface MpCardFormInstance {
               @if (t.currentParticipant; as me) {
                 <section class="tv-card space-y-5 p-5 sm:p-6" aria-label="Enviar comprobante de pago">
                   <div class="flex items-start gap-3">
-                    <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-pink-100 to-purple-100 text-2xl shadow-inner">
-                      📸
-                    </div>
+                    <span class="icon-tile">
+                      <app-icon name="camera" [size]="22" />
+                    </span>
                     <div class="min-w-0 flex-1">
                       <div class="flex flex-wrap items-center gap-1.5">
                         <span class="text-[10px] font-black uppercase tracking-widest text-pink-500">Hola, {{ me.name }}</span>
-                        <span class="rounded-full bg-pink-100 px-2 py-0.5 text-[9px] font-black text-pink-700">Cualquier día ✨</span>
+                        <span class="inline-flex items-center gap-1 rounded-full bg-pink-100 px-2 py-0.5 text-[9px] font-black text-pink-700">
+                          <app-icon name="sparkles" [size]="10" />
+                          <span>Cualquier día</span>
+                        </span>
                       </div>
                       <h2 class="mt-0.5 text-lg font-black leading-tight text-pink-950">Sube tu comprobante de abono</h2>
-                      <p class="mt-1 text-xs font-medium leading-relaxed text-pink-700/80">
-                        Transfiere o deposita, tómale foto a tu ticket y súbelo aquí. {{ t.businessName || 'Tu vendedora' }} validará tu pago. 💕
+                      <p class="mt-1 text-xs font-medium leading-relaxed text-pink-700/85">
+                        Transfiere o deposita, tómale foto a tu ticket y súbelo aquí. {{ t.businessName || 'Tu vendedora' }} validará tu pago.
                       </p>
                     </div>
                   </div>
@@ -175,22 +189,26 @@ interface MpCardFormInstance {
                   }
 
                   @if (isAllWeeksPaid()) {
-                    <div class="space-y-2 rounded-3xl border-2 border-emerald-200 bg-gradient-to-br from-emerald-50 to-white p-6 text-center">
-                      <span class="inline-block text-4xl">🎉🎀</span>
+                    <div class="flex flex-col items-center space-y-2 rounded-3xl border-2 border-emerald-200 bg-gradient-to-br from-emerald-50 to-white p-6 text-center">
+                      <span class="icon-tile icon-tile-lg icon-tile-emerald">
+                        <app-icon name="party" [size]="28" />
+                      </span>
                       <h3 class="text-base font-black text-emerald-950">¡Tanda 100% Pagada!</h3>
                       <p class="text-xs font-medium leading-relaxed text-emerald-700">
-                        ¡Felicidades, hermosa! Has completado todas las semanas de esta tanda. Gracias por tu confianza y puntualidad. ✨
+                        ¡Felicidades, hermosa! Has completado todas las semanas de esta tanda. Gracias por tu confianza y puntualidad.
                       </p>
                     </div>
                   } @else {
                     <div class="space-y-2 rounded-2xl border border-pink-100 bg-pink-50/50 p-4">
                       <div class="flex items-center justify-between gap-2">
-                        <label for="proof-week-select" class="text-[10px] font-black uppercase tracking-widest text-pink-600">
-                          🗓️ ¿Qué semana pagas?
+                        <label for="proof-week-select" class="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-pink-600">
+                          <app-icon name="calendar" [size]="13" />
+                          <span>¿Qué semana pagas?</span>
                         </label>
                         @if (selectedWeekStatus(); as status) {
-                          <span class="rounded-full px-2 py-0.5 text-[9px] font-black uppercase" [ngClass]="status.badgeClass">
-                            {{ status.badge }}
+                          <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[9px] font-black uppercase" [ngClass]="status.badgeClass">
+                            <app-icon [name]="status.icon" [size]="11" />
+                            <span>{{ status.badge }}</span>
                           </span>
                         }
                       </div>
@@ -213,16 +231,21 @@ interface MpCardFormInstance {
                     @if (selectedWeekStatus(); as status) {
                       @if (status.status === 'paid') {
                         <div class="flex items-center gap-3 rounded-2xl border-2 border-emerald-200 bg-emerald-50 px-4 py-3.5 text-xs text-emerald-800">
-                          <span class="text-2xl">✅</span>
+                          <span class="icon-tile icon-tile-sm icon-tile-emerald">
+                            <app-icon name="check-circle" [size]="18" />
+                          </span>
                           <div>
                             <p class="font-black">Semana {{ status.week }} ya está liquidada</p>
-                            <p class="mt-0.5 text-[11px] font-medium text-emerald-700">Si deseas adelantar un abono futuro, elige otra semana arriba. 💕</p>
+                            <p class="mt-0.5 text-[11px] font-medium text-emerald-700">Si deseas adelantar un abono futuro, elige otra semana arriba.</p>
                           </div>
                         </div>
                       } @else if (status.status === 'pending_review') {
                         <div class="space-y-1 rounded-2xl border-2 border-amber-200 bg-amber-50 px-4 py-3.5 text-xs text-amber-800">
-                          <p class="font-black">⏳ Comprobante en revisión (Semana {{ status.week }})</p>
-                          <p class="text-[11px] font-medium text-amber-700">Ya recibimos tu foto. En cuanto se apruebe, tu abono aparecerá aquí automáticamente. 💖</p>
+                          <p class="inline-flex items-center gap-1.5 font-black">
+                            <app-icon name="clock" [size]="15" class="text-amber-600" />
+                            <span>Comprobante en revisión (Semana {{ status.week }})</span>
+                          </p>
+                          <p class="text-[11px] font-medium text-amber-700">Ya recibimos tu foto. En cuanto se apruebe, tu abono aparecerá aquí automáticamente.</p>
                           @if (status.proof) {
                             <p class="pt-1 text-[10px] font-bold text-amber-700">
                               Enviado: {{ status.proof.submittedAt | date:'dd MMM yyyy, HH:mm' }} · {{ status.proof.amountClaimed | currency:'MXN':'symbol-narrow':'1.0-0' }}
@@ -232,7 +255,10 @@ interface MpCardFormInstance {
                       } @else {
                         @if (status.status === 'rejected') {
                           <div class="space-y-1 rounded-2xl border-2 border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">
-                            <p class="font-black">💌 Necesitamos una nueva foto para la Semana {{ status.week }}</p>
+                            <p class="inline-flex items-center gap-1.5 font-black">
+                              <app-icon name="alert-circle" [size]="15" class="text-rose-600" />
+                              <span>Necesitamos una nueva foto para la Semana {{ status.week }}</span>
+                            </p>
                             <p class="text-[11px] font-medium text-rose-700">
                               Motivo: {{ status.proof?.rejectionReason || 'El comprobante previo no se pudo validar con claridad.' }}
                             </p>
@@ -247,12 +273,12 @@ interface MpCardFormInstance {
                               </p>
                               <div class="grid grid-cols-2 gap-3">
                                 <label class="flex min-h-[78px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border border-pink-200 bg-white p-3 text-center text-[10px] font-black uppercase text-pink-800 shadow-sm active:scale-95 transition">
-                                  <span class="text-2xl">📷</span>
+                                  <app-icon name="camera" [size]="24" class="text-pink-600" />
                                   <span>Tomar foto</span>
                                   <input type="file" class="hidden" accept="image/jpeg,image/png,image/webp" capture="environment" (change)="onProofSelected($event)">
                                 </label>
                                 <label class="flex min-h-[78px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border border-pink-200 bg-white p-3 text-center text-[10px] font-black uppercase text-pink-800 shadow-sm active:scale-95 transition">
-                                  <span class="text-2xl">🖼️</span>
+                                  <app-icon name="image" [size]="24" class="text-pink-600" />
                                   <span>Galería</span>
                                   <input type="file" class="hidden" accept="image/jpeg,image/png,image/webp" (change)="onProofSelected($event)">
                                 </label>
@@ -262,8 +288,14 @@ interface MpCardFormInstance {
                           } @else {
                             <div class="space-y-2 rounded-2xl border-2 border-pink-300 bg-white p-3 shadow-sm">
                               <div class="flex items-center justify-between gap-2 border-b border-pink-100 pb-1.5">
-                                <span class="text-[10px] font-black uppercase text-pink-600">✨ Vista previa</span>
-                                <button type="button" (click)="clearSelectedProof()" class="rounded-full bg-rose-50 px-2.5 py-1 text-[10px] font-black text-rose-600">✕ Cambiar foto</button>
+                                <span class="inline-flex items-center gap-1.5 text-[10px] font-black uppercase text-pink-600">
+                                  <app-icon name="sparkles" [size]="13" />
+                                  <span>Vista previa</span>
+                                </span>
+                                <button type="button" (click)="clearSelectedProof()" class="inline-flex min-h-9 items-center gap-1 rounded-full bg-rose-50 px-3 py-1 text-[10px] font-black text-rose-600">
+                                  <app-icon name="x" [size]="12" />
+                                  <span>Cambiar foto</span>
+                                </button>
                               </div>
                               <div class="flex max-h-52 items-center justify-center overflow-hidden rounded-xl bg-pink-50">
                                 <img [src]="proofPreviewUrl()" alt="Comprobante seleccionado" class="max-h-52 w-full object-contain">
@@ -273,17 +305,19 @@ interface MpCardFormInstance {
                           }
 
                           @if (proofError()) {
-                            <div class="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-600">
-                              ⚠️ {{ proofError() }}
+                            <div class="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-600">
+                              <app-icon name="alert-triangle" [size]="15" class="shrink-0" />
+                              <span>{{ proofError() }}</span>
                             </div>
                           }
 
                           <button type="button" (click)="submitPaymentProof()" [disabled]="!proofFile() || proofUploading()" class="tv-btn-primary w-full">
                             @if (proofUploading()) {
                               <span class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
-                              <span>Enviando comprobante... ✨</span>
+                              <span>Enviando comprobante...</span>
                             } @else {
-                              <span>Enviar comprobante (Semana {{ status.week }}) 💖</span>
+                              <app-icon name="upload" [size]="16" />
+                              <span>Enviar comprobante (Semana {{ status.week }})</span>
                             }
                           </button>
                         </div>
@@ -293,9 +327,12 @@ interface MpCardFormInstance {
 
                   @if (me.paymentProofs && me.paymentProofs.length > 0) {
                     <div class="border-t border-pink-100 pt-3">
-                      <button type="button" (click)="showProofHistory.update(v => !v)" class="flex w-full items-center justify-between py-1 text-left text-pink-800">
-                        <span class="text-[10px] font-black uppercase tracking-widest">💌 Historial de comprobantes ({{ me.paymentProofs.length }})</span>
-                        <span class="text-xs font-black text-pink-400 transition-transform" [class.rotate-180]="showProofHistory()">▼</span>
+                      <button type="button" (click)="showProofHistory.update(v => !v)" class="flex min-h-11 w-full items-center justify-between py-1 text-left text-pink-800">
+                        <span class="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest">
+                          <app-icon name="file-text" [size]="14" class="text-pink-500" />
+                          <span>Historial de comprobantes ({{ me.paymentProofs.length }})</span>
+                        </span>
+                        <app-icon name="chevron-down" [size]="16" class="text-pink-400 transition-transform" [class.rotate-180]="showProofHistory()" />
                       </button>
 
                       @if (showProofHistory()) {
@@ -315,9 +352,10 @@ interface MpCardFormInstance {
                                   <p class="mt-0.5 text-[10px] font-bold text-rose-700">Motivo: {{ p.rejectionReason }}</p>
                                 }
                               </div>
-                              <span class="shrink-0 rounded-full px-2.5 py-1 text-[9px] font-black uppercase"
+                              <span class="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[9px] font-black uppercase"
                                     [ngClass]="p.status === 'Pending' ? 'bg-amber-100 text-amber-800' : p.status === 'Rejected' ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'">
-                                {{ p.status === 'Pending' ? 'En revisión ⏳' : p.status === 'Rejected' ? 'Rechazado 💌' : 'Aprobado ✅' }}
+                                <app-icon [name]="p.status === 'Pending' ? 'clock' : p.status === 'Rejected' ? 'alert-circle' : 'check-circle'" [size]="11" />
+                                <span>{{ p.status === 'Pending' ? 'En revisión' : p.status === 'Rejected' ? 'Rechazado' : 'Aprobado' }}</span>
                               </span>
                             </div>
                           }
@@ -331,28 +369,34 @@ interface MpCardFormInstance {
               <!-- ══ FORMAS DE PAGO (MULTI-TIENDA DINÁMICO) ══ -->
               <section class="tv-card space-y-4 p-5 sm:p-6" aria-label="Formas de pago">
                 <div class="text-center">
-                  <h2 class="font-display text-lg font-black text-pink-950">💸 Formas de Pago</h2>
+                  <h2 class="tv-heading inline-flex items-center justify-center gap-2 text-lg font-black text-pink-950">
+                    <app-icon name="wallet" [size]="19" class="text-pink-600" />
+                    <span>Formas de Pago</span>
+                  </h2>
                   <p class="text-[10px] font-bold uppercase tracking-widest text-pink-500">Toca para copiar los datos</p>
                 </div>
 
                 <div class="grid gap-1.5 rounded-2xl border border-pink-100 bg-pink-50/70 p-1"
                      [style.grid-template-columns]="t.mercadoPagoPublicKey ? 'repeat(3, minmax(0, 1fr))' : 'repeat(2, minmax(0, 1fr))'">
                   <button type="button" (click)="setPaymentTab('transfer')"
-                          class="min-h-10 rounded-xl text-[10px] font-black uppercase tracking-wider transition"
+                          class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition"
                           [ngClass]="paymentTab() === 'transfer' ? 'bg-pink-700 text-white shadow-sm' : 'text-pink-600'">
-                    🏦 Transfer
+                    <app-icon name="landmark" [size]="14" />
+                    <span>Transfer</span>
                   </button>
                   @if (t.mercadoPagoPublicKey) {
                     <button type="button" (click)="setPaymentTab('card')"
-                            class="min-h-10 rounded-xl text-[10px] font-black uppercase tracking-wider transition"
+                            class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition"
                             [ngClass]="paymentTab() === 'card' ? 'bg-pink-700 text-white shadow-sm' : 'text-pink-600'">
-                      💳 Tarjeta
+                      <app-icon name="credit-card" [size]="14" />
+                      <span>Tarjeta</span>
                     </button>
                   }
                   <button type="button" (click)="setPaymentTab('cash')"
-                          class="min-h-10 rounded-xl text-[10px] font-black uppercase tracking-wider transition"
+                          class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition"
                           [ngClass]="paymentTab() === 'cash' ? 'bg-pink-700 text-white shadow-sm' : 'text-pink-600'">
-                    💵 Efectivo
+                    <app-icon name="banknote" [size]="14" />
+                    <span>Efectivo</span>
                   </button>
                 </div>
 
@@ -378,7 +422,10 @@ interface MpCardFormInstance {
                                 <span class="block text-[9px] font-black uppercase text-pink-400">{{ payoutNumberLabel(account) }}</span>
                                 <span class="block break-all font-mono text-sm font-black tracking-wider text-pink-950">{{ formatPayoutAccountNumber(account) }}</span>
                               </span>
-                              <span class="shrink-0 rounded-lg bg-pink-50 px-2.5 py-1 text-[10px] font-black text-pink-700">Copiar</span>
+                              <span class="inline-flex shrink-0 items-center gap-1 rounded-lg bg-pink-50 px-2.5 py-1.5 text-[10px] font-black text-pink-700">
+                                <app-icon name="copy" [size]="12" />
+                                <span>Copiar</span>
+                              </span>
                             </button>
 
                             <p class="mt-2 text-[11px] font-bold text-pink-700">A nombre de: <strong class="text-pink-950">{{ account.holderName }}</strong></p>
@@ -424,18 +471,26 @@ interface MpCardFormInstance {
                             <p class="text-center text-xs font-bold text-pink-500">Identificando tarjeta...</p>
                           }
                           <button type="submit" class="tv-btn-primary w-full" [disabled]="mpProcessing() || !selectedParticipantId()">
-                            {{ mpProcessing() ? 'Procesando...' : 'Pagar mi semana (' + (activeWeeklyAmount() | currency:'MXN':'symbol-narrow':'1.0-0') + ')' }}
+                            <app-icon name="credit-card" [size]="16" />
+                            <span>{{ mpProcessing() ? 'Procesando...' : 'Pagar mi semana (' + (activeWeeklyAmount() | currency:'MXN':'symbol-narrow':'1.0-0') + ')' }}</span>
                           </button>
                         </form>
-                        <p class="text-center text-[10px] font-bold text-pink-500">🛡️ Protegido por MercadoPago</p>
+                        <p class="flex items-center justify-center gap-1.5 text-[10px] font-bold text-pink-500">
+                          <app-icon name="shield-check" [size]="13" />
+                          <span>Protegido por MercadoPago</span>
+                        </p>
                       } @else {
                         <div class="space-y-2 py-4 text-center">
                           @if (mpResult()?.status === 'approved') {
-                            <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-2xl text-emerald-700">✓</div>
+                            <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+                              <app-icon name="check" [size]="24" />
+                            </div>
                             <h3 class="text-base font-black text-emerald-900">¡Abono realizado!</h3>
-                            <p class="text-xs text-emerald-700">Tu pago fue registrado con éxito. ✨</p>
+                            <p class="text-xs text-emerald-700">Tu pago fue registrado con éxito.</p>
                           } @else {
-                            <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-100 text-2xl text-rose-700">✕</div>
+                            <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-100 text-rose-700">
+                              <app-icon name="x" [size]="24" />
+                            </div>
                             <h3 class="text-base font-black text-rose-900">Pago no procesado</h3>
                             <p class="text-xs text-rose-600">{{ mpResult()?.message }}</p>
                             <button type="button" (click)="retryCardPayment()" class="tv-btn-primary mt-2">Reintentar</button>
@@ -446,11 +501,13 @@ interface MpCardFormInstance {
                   }
 
                   @case ('cash') {
-                    <div class="rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50 to-teal-50 p-5 text-center">
-                      <div class="mb-2 text-4xl">💵</div>
+                    <div class="flex flex-col items-center rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50 to-teal-50 p-5 text-center">
+                      <span class="icon-tile icon-tile-lg icon-tile-emerald mb-3">
+                        <app-icon name="banknote" [size]="26" />
+                      </span>
                       <h3 class="text-xs font-black uppercase tracking-widest text-emerald-900">Pago en Efectivo</h3>
                       <p class="mt-2 text-xs font-medium leading-relaxed text-emerald-700">
-                        Entrega tu abono directamente con {{ t.businessName || 'tu vendedora' }} en los días acordados. 💕
+                        Entrega tu abono directamente con {{ t.businessName || 'tu vendedora' }} en los días acordados.
                       </p>
                     </div>
                   }
@@ -459,22 +516,30 @@ interface MpCardFormInstance {
 
               <!-- ══ INVITACIÓN NENI'S APP + MIS COMPRAS ══ -->
               <section class="rounded-[2rem] border-2 border-white bg-gradient-to-br from-pink-500 via-rose-500 to-purple-600 p-5 text-white shadow-xl">
-                <span class="inline-block rounded-full bg-white/20 px-3 py-1 text-[9px] font-black uppercase tracking-widest">✨ Neni's App</span>
-                <h3 class="mt-2 font-display text-lg font-black leading-tight">Lleva todas tus tandas y compras en un solo lugar 📲</h3>
+                <span class="inline-flex items-center gap-1 rounded-full bg-white/20 px-3 py-1 text-[9px] font-black uppercase tracking-widest">
+                  <app-icon name="sparkles" [size]="11" />
+                  <span>Neni's App</span>
+                </span>
+                <h3 class="tv-heading mt-2 text-lg font-black leading-tight">Lleva todas tus tandas y compras en un solo lugar</h3>
                 <p class="mt-1 text-xs font-medium leading-relaxed text-pink-50">
                   Agrega Neni's App a tu pantalla de inicio para consultar tus pedidos y tandas de todas tus vendedoras y activar notificaciones.
                 </p>
                 <a routerLink="/mis-compras"
                    class="mt-3.5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-white px-4 text-xs font-black text-pink-800 shadow-md">
-                  🛍️ Ver mis compras y tandas →
+                  <app-icon name="shopping-bag" [size]="15" />
+                  <span>Ver mis compras y tandas</span>
+                  <app-icon name="arrow-right" [size]="15" />
                 </a>
               </section>
 
               <!-- Políticas -->
               <section class="rounded-3xl border border-pink-200/70 bg-white/75 p-5 text-center">
-                <h3 class="text-xs font-black uppercase tracking-widest text-pink-700">🌸 Políticas de Tanda</h3>
+                <h3 class="inline-flex items-center justify-center gap-1.5 text-xs font-black uppercase tracking-widest text-pink-700">
+                  <app-icon name="flower" [size]="14" />
+                  <span>Políticas de Tanda</span>
+                </h3>
                 <p class="mt-2 text-xs font-medium leading-relaxed text-pink-900/80">
-                  Entregas los <strong class="text-pink-700">Domingos</strong> a la ganadora de la semana. ¡Ahorrar juntas es más divertido! ✨
+                  Entregas los <strong class="text-pink-700">Domingos</strong> a la ganadora de la semana. ¡Ahorrar juntas es más divertido!
                 </p>
               </section>
             </div>
@@ -482,7 +547,10 @@ interface MpCardFormInstance {
 
           @if (activeTab() === 'transparency') {
             <section class="space-y-4" aria-label="Transparencia de pagos del grupo">
-              <h2 class="text-center font-display text-lg font-black text-pink-950">💎 Transparencia de Pagos</h2>
+              <h2 class="tv-heading flex items-center justify-center gap-2 text-center text-lg font-black text-pink-950">
+                <app-icon name="gem" [size]="18" class="text-pink-600" />
+                <span>Transparencia de Pagos</span>
+              </h2>
 
               <div class="tv-card space-y-6 p-5 sm:p-6">
                 @for (p of t.participants; track p.assignedTurn) {
@@ -506,20 +574,27 @@ interface MpCardFormInstance {
                               <span class="uppercase">{{ p.variant }} ·</span>
                             }
                             @if (p.items && p.items.length > 0) {
-                              <span class="text-purple-600">🛍️ {{ p.items.length }} art. ·</span>
+                              <span class="inline-flex items-center gap-1 text-purple-600">
+                                <app-icon name="shopping-bag" [size]="11" />
+                                <span>{{ p.items.length }} art. ·</span>
+                              </span>
                             }
-                            <span>📅 {{ getDeliveryDate(t.startDate, p.assignedTurn) | date:'EEE d MMM' : '' : 'es-MX' | uppercase }}</span>
+                            <span class="inline-flex items-center gap-1">
+                              <app-icon name="calendar" [size]="11" />
+                              <span>{{ getDeliveryDate(t.startDate, p.assignedTurn) | date:'EEE d MMM' : '' : 'es-MX' | uppercase }}</span>
+                            </span>
                           </div>
                         </div>
 
                         <div class="flex shrink-0 items-center gap-2">
                           <div class="flex flex-col items-end gap-0.5">
-                            <div class="flex max-w-[116px] flex-wrap justify-end gap-0.5">
+                            <div class="flex max-w-[120px] flex-wrap justify-end gap-1">
                               @for (week of weeksArray(); track week) {
-                                <span class="text-[10px]"
-                                      [class.grayscale]="!p.paidWeeks.includes(week)"
-                                      [class.opacity-30]="!p.paidWeeks.includes(week)"
-                                      [title]="'Semana ' + week">💖</span>
+                                <app-icon name="heart"
+                                          [size]="12"
+                                          [filled]="p.paidWeeks.includes(week)"
+                                          [class]="p.paidWeeks.includes(week) ? 'text-pink-500' : 'text-pink-200'"
+                                          [label]="'Semana ' + week" />
                               }
                             </div>
                             <span class="text-[9px] font-black uppercase text-pink-600">
@@ -530,7 +605,7 @@ interface MpCardFormInstance {
                           @if (p.assignedTurn <= displayCurrentWeek()) {
                             <div class="flex h-9 w-9 flex-col items-center justify-center rounded-xl text-white"
                                  [ngClass]="p.isDelivered ? 'bg-gradient-to-br from-emerald-400 to-teal-500' : 'bg-pink-200 text-pink-700'">
-                              <span class="text-sm leading-none">{{ p.isDelivered ? '🎁' : '📍' }}</span>
+                              <app-icon [name]="p.isDelivered ? 'gift' : 'map-pin'" [size]="13" />
                               <span class="text-[6px] font-black uppercase">{{ p.isDelivered ? 'LISTO' : 'RUTA' }}</span>
                             </div>
                           }
@@ -552,7 +627,7 @@ interface MpCardFormInstance {
 
       @if (toastVisible()) {
         <div class="tv-toast" role="status">
-          <span>✨</span>
+          <app-icon name="sparkles" [size]="15" class="text-pink-300" />
           <span>{{ toastMessage() }}</span>
         </div>
       }
@@ -644,40 +719,47 @@ export class TandaViewComponent implements OnInit, OnDestroy {
       let label: string;
       let badge: string;
       let badgeClass: string;
+      let icon: AppIconName;
 
       if (isPaid) {
         status = 'paid';
-        label = `Semana ${w} · Pagada ✅`;
-        badge = 'Pagada ✅';
+        label = `Semana ${w} · Pagada`;
+        badge = 'Pagada';
         badgeClass = 'bg-emerald-100 text-emerald-800';
+        icon = 'check-circle';
       } else if (isPendingProof) {
         status = 'pending_review';
-        label = `Semana ${w} · En revisión ⏳`;
-        badge = 'En revisión ⏳';
+        label = `Semana ${w} · En revisión`;
+        badge = 'En revisión';
         badgeClass = 'bg-amber-100 text-amber-800';
+        icon = 'clock';
       } else if (isRejectedProof) {
         status = 'rejected';
-        label = `Semana ${w} · Foto rechazada (Reenviar) 💌`;
-        badge = 'Requiere foto 💌';
+        label = `Semana ${w} · Foto rechazada (Reenviar)`;
+        badge = 'Requiere foto';
         badgeClass = 'bg-rose-100 text-rose-800';
+        icon = 'alert-circle';
       } else if (w === currentWeek) {
         status = 'current';
-        label = `Semana ${w} · Abono de esta semana ⭐`;
-        badge = 'Semana actual ⭐';
+        label = `Semana ${w} · Abono de esta semana`;
+        badge = 'Semana actual';
         badgeClass = 'bg-pink-100 text-pink-800';
+        icon = 'star';
       } else if (w < currentWeek) {
         status = 'overdue';
-        label = `Semana ${w} · Semana pendiente ⚠️`;
-        badge = 'Pendiente ⚠️';
+        label = `Semana ${w} · Semana pendiente`;
+        badge = 'Pendiente';
         badgeClass = 'bg-orange-100 text-orange-800';
+        icon = 'alert-triangle';
       } else {
         status = 'future_advance';
-        label = `Semana ${w} · Adelantar abono 🚀`;
-        badge = 'Adelanto 🚀';
+        label = `Semana ${w} · Adelantar abono`;
+        badge = 'Adelanto';
         badgeClass = 'bg-purple-100 text-purple-800';
+        icon = 'rocket';
       }
 
-      options.push({ week: w, status, label, badge, badgeClass, proof });
+      options.push({ week: w, status, label, badge, badgeClass, icon, proof });
     }
     return options;
   });
@@ -808,7 +890,7 @@ export class TandaViewComponent implements OnInit, OnDestroy {
       next: result => {
         this.proofUploading.set(false);
         this.clearSelectedProof();
-        this.showToast(`${result.message} ✨`);
+        this.showToast(result.message || 'Comprobante enviado correctamente.');
         this.loadTanda(this.accessToken);
       },
       error: err => {
@@ -935,7 +1017,7 @@ export class TandaViewComponent implements OnInit, OnDestroy {
         this.mpProcessing.set(false);
         this.mpResult.set({ status: res.status, message: 'Pago aprobado' });
         if (res.status === 'approved') {
-          this.showToast('¡Pago realizado! 💖');
+          this.showToast('¡Pago realizado con éxito!');
           this.loadTanda(this.accessToken);
         }
         this.unmountCardForm();
@@ -958,7 +1040,7 @@ export class TandaViewComponent implements OnInit, OnDestroy {
       return;
     }
     navigator.clipboard.writeText(val)
-      .then(() => this.showToast('Copiado al portapapeles 📋✨'))
+      .then(() => this.showToast('Copiado al portapapeles.'))
       .catch(() => this.showToast('Mantén presionado el número para copiarlo.'));
   }
 

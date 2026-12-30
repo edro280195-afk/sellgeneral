@@ -3,14 +3,14 @@
   min-height: 100svh;
   min-height: 100dvh;
   color-scheme: light;
-  --tv-pink: #ff5fa2;
+  --tv-pink: #ec4899;
   --tv-pink-deep: #a92863;
   --tv-pink-strong: #d9367d;
   --tv-pink-soft: #ffe4ef;
   --tv-cream: #fffafc;
-  --tv-ink: #5a2843;
-  --tv-muted: #98627e;
-  --tv-line: rgba(239, 190, 215, 0.72);
+  --tv-ink: var(--nenis-ink, #5a2645);
+  --tv-muted: var(--nenis-muted, #93627e);
+  --tv-line: var(--nenis-border, rgba(239, 190, 215, 0.72));
 }
 
 .tv-page {
@@ -18,7 +18,11 @@
   min-height: 100svh;
   min-height: 100dvh;
   overflow-x: clip;
-  padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(88px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  padding:
+    max(14px, env(safe-area-inset-top))
+    max(14px, env(safe-area-inset-right))
+    max(88px, env(safe-area-inset-bottom))
+    max(14px, env(safe-area-inset-left));
   color: var(--tv-ink);
   font-family: var(--font-body, 'Quicksand', sans-serif);
   background:
@@ -31,14 +35,18 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+.tv-heading {
+  font-family: var(--font-headings, 'Quicksand', sans-serif);
+}
+
 .tv-card {
   position: relative;
-  border: 2px solid rgba(255, 255, 255, 0.94);
+  border: 1.5px solid rgba(255, 255, 255, 0.94);
   border-radius: 26px;
-  background: rgba(255, 250, 252, 0.92);
+  background: var(--nenis-surface, rgba(255, 252, 254, 0.92));
   box-shadow:
-    0 12px 0 rgba(196, 50, 118, 0.05),
-    0 20px 36px rgba(176, 85, 135, 0.13),
+    0 12px 0 rgba(196, 50, 118, 0.04),
+    var(--shadow-coquette, 0 20px 36px rgba(176, 85, 135, 0.13)),
     inset 2px 2px 7px rgba(255, 255, 255, 0.96);
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
@@ -65,15 +73,23 @@
   touch-action: manipulation;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
-.tv-btn-primary:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 3px 0 #951f55; }
-.tv-btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.tv-btn-primary:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 3px 0 #951f55;
+}
+
+.tv-btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
 
 .tv-pill-nav {
   display: flex;
   padding: 5px;
   border: 2px solid rgba(255, 255, 255, 0.94);
   border-radius: 22px;
-  background: rgba(255, 250, 252, 0.88);
+  background: rgba(255, 250, 252, 0.9);
   box-shadow: inset 2px 2px 6px rgba(176, 85, 135, 0.08), 0 8px 20px rgba(176, 85, 135, 0.08);
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
@@ -90,6 +106,7 @@
   border-radius: 17px;
   background: transparent;
   color: var(--tv-muted);
+  font-family: inherit;
   font-size: 12px;
   font-weight: 900;
   text-transform: uppercase;
@@ -98,6 +115,7 @@
   touch-action: manipulation;
   transition: all 0.2s ease;
 }
+
 .tv-pill-btn.is-active {
   color: #fff;
   background: linear-gradient(135deg, var(--tv-pink-deep) 0%, var(--tv-pink-strong) 100%);
@@ -112,14 +130,16 @@
   background: #fff;
   padding: 10px 14px;
   color: var(--tv-ink);
+  font-family: inherit;
   font-size: 16px;
   font-weight: 700;
   outline: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
+
 .tv-input:focus {
   border-color: var(--tv-pink);
-  box-shadow: 0 0 0 3px rgba(255, 95, 162, 0.18);
+  box-shadow: 0 0 0 3px rgba(236, 72, 153, 0.18);
 }
 
 .tv-mp-field {
@@ -143,8 +163,8 @@
   padding: 12px 18px;
   border-radius: 999px;
   color: #fff;
-  background: rgba(90, 40, 67, 0.96);
-  box-shadow: 0 14px 32px rgba(90, 40, 67, 0.35);
+  background: rgba(90, 38, 69, 0.96);
+  box-shadow: 0 14px 32px rgba(90, 38, 69, 0.35);
   font-size: 12px;
   font-weight: 900;
 }

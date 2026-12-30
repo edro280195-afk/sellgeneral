@@ -21,6 +21,10 @@
   padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
 }
 
+.font-display {
+  font-family: var(--font-headings, 'Quicksand', sans-serif);
+}
+
 @media (min-width: 1025px) {
   .tanda-detail-page { padding-bottom: 2.5rem; }
 }

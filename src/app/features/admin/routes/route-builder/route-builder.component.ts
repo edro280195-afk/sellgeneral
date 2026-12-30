@@ -22,6 +22,7 @@ import {
 import { getEffectiveDeliveryAddress } from '../../../../core/utils/address.util';
 import { getRepeatedLocalities, sweepRouteByLocality } from './route-sweep.util';
 import { AddressEditorV2Component } from '../../clients/address-editor-v2/address-editor-v2.component';
+import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { Subject, Subscription, forkJoin } from 'rxjs';
 import { debounceTime } from 'rxjs/operators';
 
@@ -72,7 +73,7 @@ declare const google: any;
 @Component({
     selector: 'app-route-builder',
     standalone: true,
-    imports: [CommonModule, FormsModule, GoogleMap, MapMarker, MapPolyline, AddressEditorV2Component],
+    imports: [CommonModule, FormsModule, GoogleMap, MapMarker, MapPolyline, AddressEditorV2Component, AppIconComponent],
     schemas: [CUSTOM_ELEMENTS_SCHEMA],
     template: `
     <div class="min-h-screen min-w-0 bg-gradient-to-br from-pink-50 via-white to-rose-50 p-3 sm:p-6">
@@ -80,18 +81,26 @@ declare const google: any;
         <!-- HEADER + KPIS -->
         <div class="max-w-[1600px] mx-auto mb-4">
             <div class="flex items-center justify-between mb-4 flex-wrap gap-3">
-                <div>
-                    <button type="button" (click)="goBack()" class="text-pink-400 text-xs font-bold uppercase tracking-widest hover:text-pink-600 transition-colors">
-                        ← Volver a Rutas
+                <div class="min-w-0">
+                    <button type="button" (click)="goBack()" class="inline-flex items-center gap-1.5 min-h-11 -ml-1 px-1 text-pink-500 text-xs font-bold uppercase tracking-widest hover:text-pink-700 transition-colors">
+                        <app-icon name="arrow-left" [size]="14" />
+                        <span>Volver a Rutas</span>
                     </button>
-                    <h1 class="text-2xl sm:text-3xl font-black text-pink-900 font-display">
-                        {{ isEditMode() ? '🔄 Re-armar Ruta' : 'Armado de Ruta ✨' }}
-                    </h1>
-                    <p class="text-pink-400 text-xs sm:text-sm">
-                        {{ isEditMode()
-                            ? 'Modifica las paradas pendientes. Las ya entregadas quedan fijas.'
-                            : 'Compara el recorrido por calles con el motor local de respaldo.' }}
-                    </p>
+                    <div class="page-title-group mt-1">
+                        <span class="icon-tile" aria-hidden="true">
+                            <app-icon [name]="isEditMode() ? 'refresh' : 'route'" [size]="22" />
+                        </span>
+                        <div class="min-w-0">
+                            <h1 class="page-title">
+                                {{ isEditMode() ? 'Re-armar Ruta' : 'Armado de Ruta' }}
+                            </h1>
+                            <p class="page-subtitle">
+                                {{ isEditMode()
+                                    ? 'Modifica las paradas pendientes. Las ya entregadas quedan fijas.'
+                                    : 'Compara el recorrido por calles con el motor local de respaldo.' }}
+                            </p>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="flex items-center gap-2 flex-wrap">
@@ -105,38 +114,53 @@ declare const google: any;
                     <button type="button"
                             (click)="save()"
                             [disabled]="!canSave()"
-                            class="min-h-12 px-6 sm:px-8 py-3 sm:py-4 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 text-white font-black text-sm shadow-lg shadow-pink-200 hover:shadow-xl hover:-translate-y-0.5 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:transform-none disabled:hover:shadow-none">
-                        {{ saving() ? 'Guardando...' : (isEditMode() ? '🔄 Actualizar Ruta' : '✓ Guardar Ruta') }}
+                            class="inline-flex items-center justify-center gap-2 min-h-12 px-6 sm:px-8 py-3 sm:py-3.5 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 text-white font-black text-sm shadow-lg shadow-pink-200 hover:shadow-xl hover:-translate-y-0.5 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:transform-none disabled:hover:shadow-none">
+                        @if (saving()) {
+                            <span>Guardando...</span>
+                        } @else if (isEditMode()) {
+                            <app-icon name="refresh" [size]="16" />
+                            <span>Actualizar Ruta</span>
+                        } @else {
+                            <app-icon name="check" [size]="16" />
+                            <span>Guardar Ruta</span>
+                        }
                     </button>
                 </div>
             </div>
 
             <!-- KPIs -->
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
-                <div class="bg-white rounded-2xl p-3 sm:p-4 shadow-sm border border-pink-100/60">
+                <div class="card-coquette p-3 sm:p-4">
                     <p class="text-[10px] font-black text-pink-400 uppercase tracking-widest">Paradas</p>
-                    <p class="text-xl sm:text-2xl font-black text-pink-900">
-                        {{ (lockedStops().length + (preview()?.stops?.length ?? 0)) }}
+                    <p class="text-xl sm:text-2xl font-black text-pink-900 inline-flex items-center gap-1.5">
+                        <span>{{ (lockedStops().length + (preview()?.stops?.length ?? 0)) }}</span>
                         @if (lockedStops().length > 0) {
-                            <span class="text-xs font-medium text-slate-400"> ({{ lockedStops().length }} 🔒)</span>
+                            <span class="inline-flex items-center gap-0.5 text-xs font-semibold text-slate-400">
+                                (<app-icon name="lock" [size]="12" />{{ lockedStops().length }})
+                            </span>
                         }
                     </p>
                 </div>
-                <div class="bg-white rounded-2xl p-3 sm:p-4 shadow-sm border border-pink-100/60">
+                <div class="card-coquette p-3 sm:p-4">
                     <p class="text-[10px] font-black text-pink-400 uppercase tracking-widest">Duración</p>
                     <p class="text-xl sm:text-2xl font-black text-pink-900">{{ formatDuration(preview()?.totalDurationSeconds ?? 0) }}</p>
                 </div>
-                <div class="bg-white rounded-2xl p-3 sm:p-4 shadow-sm border border-pink-100/60">
+                <div class="card-coquette p-3 sm:p-4">
                     <p class="text-[10px] font-black text-pink-400 uppercase tracking-widest">Distancia</p>
                     <p class="text-xl sm:text-2xl font-black text-pink-900">{{ formatDistance(preview()?.totalDistanceMeters ?? 0) }}</p>
                 </div>
-                <div class="rounded-2xl p-3 sm:p-4 shadow-sm border"
+                <div class="rounded-3xl p-3 sm:p-4 shadow-sm border"
                      [class.bg-white]="!isApproxOptimizer()" [class.border-pink-100/60]="!isApproxOptimizer()"
                      [class.bg-amber-50]="isApproxOptimizer()" [class.border-amber-300]="isApproxOptimizer()">
                     <p class="text-[10px] font-black uppercase tracking-widest"
                        [class.text-pink-400]="!isApproxOptimizer()" [class.text-amber-500]="isApproxOptimizer()">Motor</p>
-                    <p class="text-xs sm:text-sm font-bold truncate"
-                       [class.text-pink-700]="!isApproxOptimizer()" [class.text-amber-700]="isApproxOptimizer()">{{ optimizerLabel() }}</p>
+                    <p class="text-xs sm:text-sm font-bold truncate inline-flex items-center gap-1"
+                       [class.text-pink-700]="!isApproxOptimizer()" [class.text-amber-700]="isApproxOptimizer()">
+                        @if (preview()?.optimizerSource === 'no-coords') {
+                            <app-icon name="alert-triangle" [size]="14" class="shrink-0 text-amber-600" />
+                        }
+                        <span class="truncate">{{ optimizerLabel() }}</span>
+                    </p>
                     @if (isApproxOptimizer()) {
                         <p class="text-[10px] text-amber-600 font-semibold mt-0.5 leading-tight">Sin distancias reales — revisa el orden</p>
                     }
@@ -146,10 +170,12 @@ declare const google: any;
 
         <!-- SELECTOR DE MOTOR: ORS para calles reales y modo local para respaldo -->
         <section class="max-w-[1600px] mx-auto mb-4" aria-labelledby="routeEngineTitle">
-            <div class="rounded-3xl border border-pink-100/70 bg-white/90 p-4 shadow-sm sm:p-5">
+            <div class="card-coquette p-4 sm:p-5">
                 <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div class="flex min-w-0 items-start gap-3">
-                        <span class="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-pink-100 to-violet-100 text-xl shadow-inner" aria-hidden="true">🛣️</span>
+                        <span class="icon-tile icon-tile-violet" aria-hidden="true">
+                            <app-icon name="route" [size]="20" />
+                        </span>
                         <div class="min-w-0">
                             <div class="flex flex-wrap items-center gap-2">
                                 <h2 id="routeEngineTitle" class="text-sm font-black text-pink-900 sm:text-base">Motor para ordenar la ruta</h2>
@@ -198,7 +224,9 @@ declare const google: any;
             <div class="max-w-[1600px] mx-auto mb-4">
                 <div class="bg-amber-50 border-2 border-amber-300 rounded-3xl p-4 sm:p-5 shadow-sm">
                     <div class="flex items-start gap-3 sm:gap-4">
-                        <span class="text-2xl sm:text-3xl">📐</span>
+                        <span class="icon-tile icon-tile-sm icon-tile-amber shrink-0" aria-hidden="true">
+                            <app-icon name="ruler" [size]="18" />
+                        </span>
                         <div class="flex-1 min-w-0">
                             <h3 class="font-black text-amber-900 mb-1 text-sm sm:text-base">
                                 {{ secondSweepAudit() ? 'Orden ajustado por colonia' : 'Ruta calculada en modo aproximado' }}
@@ -226,7 +254,9 @@ declare const google: any;
             <div class="max-w-[1600px] mx-auto mb-4">
                 <div class="bg-amber-50 border-2 border-amber-200 rounded-3xl p-4 sm:p-5 shadow-sm">
                     <div class="flex items-start gap-3 sm:gap-4">
-                        <span class="text-2xl sm:text-3xl">⚠️</span>
+                        <span class="icon-tile icon-tile-sm icon-tile-amber shrink-0" aria-hidden="true">
+                            <app-icon name="alert-triangle" [size]="18" />
+                        </span>
                         <div class="flex-1 min-w-0">
                             <h3 class="font-black text-amber-900 mb-1 text-sm sm:text-base">
                                 {{ selectedWithoutCoords().length }} {{ selectedWithoutCoords().length === 1 ? 'clienta sin coordenadas' : 'clientas sin coordenadas' }}
@@ -234,13 +264,14 @@ declare const google: any;
                             <p class="text-xs sm:text-sm text-amber-700 mb-2">No se puede optimizar bien sin ubicación. Geocodifica automático o ubica el pin manualmente:</p>
                             <div class="flex flex-wrap gap-1.5 mb-3">
                                 @for (row of selectedWithoutCoords(); track row.key) {
-                                    <span class="px-2 py-1 bg-amber-100 text-amber-800 text-[11px] font-bold rounded-full">{{ row.clientName }}</span>
+                                    <span class="px-2.5 py-1 bg-amber-100 text-amber-800 text-[11px] font-bold rounded-full">{{ row.clientName }}</span>
                                 }
                             </div>
                             <button type="button" (click)="autoGeocodeSelected()"
                                     [disabled]="geocodingNow()"
-                                    class="min-h-11 px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-amber-500 text-white font-black text-xs uppercase tracking-wider shadow-sm hover:bg-amber-600 active:scale-95 transition-all disabled:opacity-60">
-                                {{ geocodingNow() ? 'Geocodificando...' : '🪄 Geocodificar automático' }}
+                                    class="inline-flex items-center gap-1.5 min-h-11 px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-amber-500 text-white font-black text-xs uppercase tracking-wider shadow-sm hover:bg-amber-600 active:scale-95 transition-all disabled:opacity-60">
+                                <app-icon name="wand" [size]="15" />
+                                <span>{{ geocodingNow() ? 'Geocodificando...' : 'Geocodificar automático' }}</span>
                             </button>
                         </div>
                     </div>
@@ -261,8 +292,9 @@ declare const google: any;
                     <div class="flex flex-wrap gap-1.5">
                         @for (row of selectedAddressReview(); track row.key) {
                             <button type="button" (click)="focusOnCandidate(row)"
-                                    class="min-h-10 rounded-full bg-white px-3 py-1.5 text-[11px] font-bold text-violet-700 shadow-sm">
-                                📍 {{ row.clientName }}
+                                    class="inline-flex items-center gap-1.5 min-h-11 rounded-full bg-white border border-violet-100 px-3 py-1.5 text-[11px] font-bold text-violet-700 shadow-sm hover:bg-violet-100/60 transition-colors">
+                                <app-icon name="map-pin" [size]="13" />
+                                <span>{{ row.clientName }}</span>
                             </button>
                         }
                     </div>
@@ -276,20 +308,23 @@ declare const google: any;
                 <button type="button" (click)="mobileView.set('list')"
                         [class.bg-pink-500]="mobileView() === 'list'" [class.text-white]="mobileView() === 'list'"
                         [class.text-pink-500]="mobileView() !== 'list'"
-                        class="min-h-11 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all">
-                    📋 Lista ({{ selected().size }})
+                        class="inline-flex items-center justify-center gap-1.5 min-h-11 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all">
+                    <app-icon name="clipboard" [size]="14" />
+                    <span>Lista ({{ selected().size }})</span>
                 </button>
                 <button type="button" (click)="mobileView.set('map')"
                         [class.bg-pink-500]="mobileView() === 'map'" [class.text-white]="mobileView() === 'map'"
                         [class.text-pink-500]="mobileView() !== 'map'"
-                        class="min-h-11 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all">
-                    🗺️ Mapa
+                        class="inline-flex items-center justify-center gap-1.5 min-h-11 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all">
+                    <app-icon name="map" [size]="14" />
+                    <span>Mapa</span>
                 </button>
                 <button type="button" (click)="mobileView.set('route')"
                         [class.bg-pink-500]="mobileView() === 'route'" [class.text-white]="mobileView() === 'route'"
                         [class.text-pink-500]="mobileView() !== 'route'"
-                        class="min-h-11 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all">
-                    ✨ Ruta ({{ lockedStops().length + (preview()?.stops?.length ?? 0) }})
+                        class="inline-flex items-center justify-center gap-1.5 min-h-11 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all">
+                    <app-icon name="sparkles" [size]="14" />
+                    <span>Ruta ({{ lockedStops().length + (preview()?.stops?.length ?? 0) }})</span>
                 </button>
             </div>
         </div>
@@ -298,49 +333,55 @@ declare const google: any;
         <div class="max-w-[1600px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-4">
 
             <!-- LEFT: SIDEBAR CANDIDATOS -->
-            <div class="lg:col-span-3 bg-white rounded-3xl shadow-sm border border-pink-100/60 overflow-hidden flex flex-col"
+            <div class="lg:col-span-3 card-coquette overflow-hidden flex flex-col"
                  [class.hidden]="mobileView() !== 'list'" [class.lg:flex]="true">
                 <div class="p-4 border-b border-pink-50">
                     <h2 class="text-base font-black text-pink-900 mb-3">Pendientes</h2>
-                    <input type="text" [(ngModel)]="searchTerm" (ngModelChange)="onSearchChange()"
-                           placeholder="🔍 Buscar clienta, dirección..."
-                           class="w-full px-3 py-2.5 rounded-2xl border-2 border-pink-100 bg-pink-50/30 text-base sm:text-sm font-medium text-pink-900 placeholder-pink-300 focus:outline-none focus:border-pink-300 focus:bg-white transition-all">
+                    <div class="relative">
+                        <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-pink-400">
+                            <app-icon name="search" [size]="16" />
+                        </span>
+                        <input type="text" [(ngModel)]="searchTerm" (ngModelChange)="onSearchChange()"
+                               placeholder="Buscar clienta, dirección..."
+                               class="w-full pl-9 pr-3 py-2.5 rounded-2xl border-2 border-pink-100 bg-pink-50/30 text-base sm:text-sm font-medium text-pink-900 placeholder-pink-300 focus:outline-none focus:border-pink-300 focus:bg-white transition-all">
+                    </div>
 
                     <div class="grid grid-cols-2 gap-1.5 mt-3">
                         <button type="button" (click)="filterMode.set('all')"
                                 [class.bg-pink-500]="filterMode() === 'all'" [class.text-white]="filterMode() === 'all'"
                                 [class.bg-pink-50]="filterMode() !== 'all'" [class.text-pink-600]="filterMode() !== 'all'"
-                                class="py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all">
+                                class="min-h-10 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all">
                             Todas ({{ candidates().length }})
                         </button>
                         <button type="button" (click)="filterMode.set('failed')"
                                 [class.bg-rose-500]="filterMode() === 'failed'" [class.text-white]="filterMode() === 'failed'"
                                 [class.bg-rose-50]="filterMode() !== 'failed'" [class.text-rose-600]="filterMode() !== 'failed'"
-                                class="py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all">
-                            🔁 Fallados ({{ failedCount() }})
+                                class="inline-flex items-center justify-center gap-1 min-h-10 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all">
+                            <app-icon name="repeat" [size]="12" />
+                            <span>Fallados ({{ failedCount() }})</span>
                         </button>
                         <button type="button" (click)="filterMode.set('no-coords')"
                                 [class.bg-amber-500]="filterMode() === 'no-coords'" [class.text-white]="filterMode() === 'no-coords'"
                                 [class.bg-amber-50]="filterMode() !== 'no-coords'" [class.text-amber-600]="filterMode() !== 'no-coords'"
-                                class="py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all">
+                                class="min-h-10 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all">
                             Sin dir ({{ noCoordsCount() }})
                         </button>
                         <button type="button" (click)="filterMode.set('tandas')"
                                 [class.bg-fuchsia-500]="filterMode() === 'tandas'" [class.text-white]="filterMode() === 'tandas'"
                                 [class.bg-fuchsia-50]="filterMode() !== 'tandas'" [class.text-fuchsia-600]="filterMode() !== 'tandas'"
-                                class="py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all">
+                                class="min-h-10 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all">
                             Tandas ({{ tandasCount() }})
                         </button>
                         <button type="button" (click)="filterMode.set('selected')"
                                 [class.bg-pink-600]="filterMode() === 'selected'" [class.text-white]="filterMode() === 'selected'"
                                 [class.bg-pink-50]="filterMode() !== 'selected'" [class.text-pink-600]="filterMode() !== 'selected'"
-                                class="py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all">
+                                class="min-h-10 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all">
                             Elegidas ({{ selected().size }})
                         </button>
                         <button type="button" (click)="filterMode.set('no-packages')"
                                 [class.bg-violet-600]="filterMode() === 'no-packages'" [class.text-white]="filterMode() === 'no-packages'"
                                 [class.bg-violet-50]="filterMode() !== 'no-packages'" [class.text-violet-600]="filterMode() !== 'no-packages'"
-                                class="py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all">
+                                class="min-h-10 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all">
                             Sin bolsas ({{ noPackagesCount() }})
                         </button>
                     </div>
@@ -392,9 +433,14 @@ declare const google: any;
 
                 <div class="flex-1 overflow-y-auto p-2 max-h-[65vh]">
                     @if (loading()) {
-                        <p class="text-center text-pink-300 italic text-sm py-8">Cargando pendientes...</p>
+                        <p class="text-center text-pink-400 font-semibold text-sm py-8">Cargando pendientes...</p>
                     } @else if (visibleCandidates().length === 0) {
-                        <p class="text-center text-pink-300 italic text-sm py-8">Nada por aquí 🌸</p>
+                        <div class="text-center py-8 px-4">
+                            <span class="icon-tile icon-tile-sm mx-auto mb-2" aria-hidden="true">
+                                <app-icon name="inbox" [size]="18" />
+                            </span>
+                            <p class="text-pink-400 font-semibold text-sm">Nada por aquí</p>
+                        </div>
                     }
                     @for (row of visibleCandidates(); track row.key) {
                         <label class="flex items-start gap-2 p-2.5 rounded-2xl cursor-pointer mb-1 transition-all"
@@ -411,46 +457,64 @@ declare const google: any;
                                 <div class="flex items-center gap-1.5 flex-wrap">
                                     <p class="text-sm font-bold text-pink-900 truncate">{{ row.clientName }}</p>
                                     @if (row.kind === 'Tanda') {
-                                        <span class="px-1 py-0.5 bg-fuchsia-100 text-fuchsia-700 text-[9px] font-black rounded uppercase">Tanda</span>
+                                        <span class="px-1.5 py-0.5 bg-fuchsia-100 text-fuchsia-700 text-[9px] font-black rounded-full uppercase">Tanda</span>
                                     }
                                     @if (row.consolidationId != null) {
-                                        <span class="px-1.5 py-0.5 bg-violet-100 text-violet-700 text-[9px] font-black rounded-full uppercase">🛍️ Bolsa #{{ row.consolidationId }} · {{ row.orderCount }} pedidos</span>
+                                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 bg-violet-100 text-violet-700 text-[9px] font-black rounded-full uppercase">
+                                            <app-icon name="shopping-bag" [size]="10" />
+                                            <span>Bolsa #{{ row.consolidationId }} · {{ row.orderCount }} pedidos</span>
+                                        </span>
                                     }
                                     @if (row.kind === 'Order' && row.failedAttemptsCount > 0) {
-                                        <span class="px-1.5 py-0.5 bg-rose-100 text-rose-700 text-[9px] font-black rounded-full uppercase">🔁 Reintento{{ row.failedAttemptsCount > 1 ? ' ×' + row.failedAttemptsCount : '' }}</span>
+                                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 bg-rose-100 text-rose-700 text-[9px] font-black rounded-full uppercase">
+                                            <app-icon name="repeat" [size]="10" />
+                                            <span>Reintento{{ row.failedAttemptsCount > 1 ? ' ×' + row.failedAttemptsCount : '' }}</span>
+                                        </span>
                                     }
                                     @if (row.kind === 'Order' && !row.packagesConfirmed && (row.packageCount ?? 0) === 0) {
-                                        <span class="px-1 py-0.5 bg-rose-100 text-rose-700 text-[9px] font-black rounded uppercase">Bolsas pendientes</span>
+                                        <span class="px-1.5 py-0.5 bg-rose-100 text-rose-700 text-[9px] font-black rounded-full uppercase">Bolsas pendientes</span>
                                     } @else if (row.kind === 'Order') {
-                                        <span class="px-1 py-0.5 rounded uppercase text-[9px] font-black"
+                                        <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full uppercase text-[9px] font-black"
                                               [class.bg-emerald-50]="(row.packageCount ?? 0) > 0"
                                               [class.text-emerald-700]="(row.packageCount ?? 0) > 0"
                                               [class.bg-purple-50]="(row.packageCount ?? 0) === 0"
                                               [class.text-purple-700]="(row.packageCount ?? 0) === 0">
-                                            {{ (row.packageCount ?? 0) > 0 ? ((row.packageCount ?? 0) + ((row.packageCount ?? 0) === 1 ? ' bolsa' : ' bolsas')) : 'Sin bolsas ✓' }}
+                                            @if ((row.packageCount ?? 0) > 0) {
+                                                <span>{{ (row.packageCount ?? 0) + ((row.packageCount ?? 0) === 1 ? ' bolsa' : ' bolsas') }}</span>
+                                            } @else {
+                                                <span>Sin bolsas</span>
+                                                <app-icon name="check" [size]="10" />
+                                            }
                                         </span>
                                     }
                                     @if (!row.hasCoords) {
-                                        <span class="px-1 py-0.5 bg-amber-100 text-amber-700 text-[9px] font-black rounded uppercase">Sin dir</span>
+                                        <span class="px-1.5 py-0.5 bg-amber-100 text-amber-700 text-[9px] font-black rounded-full uppercase">Sin dir</span>
                                     }
                                     @if (row.addressNeedsReview) {
-                                        <span class="px-1 py-0.5 bg-violet-100 text-violet-700 text-[9px] font-black rounded uppercase" title="Confirma que el pin corresponda a la dirección alterna">Revisar pin</span>
+                                        <span class="px-1.5 py-0.5 bg-violet-100 text-violet-700 text-[9px] font-black rounded-full uppercase" title="Confirma que el pin corresponda a la dirección alterna">Revisar pin</span>
                                     }
                                 </div>
                                 @if (row.address) {
-                                    <p class="text-[10px] text-pink-400 truncate">📍 {{ row.address }}</p>
+                                    <p class="text-[10px] text-pink-400 flex items-center gap-1 min-w-0">
+                                        <app-icon name="map-pin" [size]="11" class="shrink-0" />
+                                        <span class="truncate">{{ row.address }}</span>
+                                    </p>
                                 }
                                 @if (row.failedAttemptsCount > 0 && row.lastFailureReason) {
-                                    <p class="text-[10px] font-semibold text-rose-500 truncate">⚠️ Intento anterior: {{ row.lastFailureReason }}</p>
+                                    <p class="text-[10px] font-semibold text-rose-500 flex items-center gap-1 min-w-0">
+                                        <app-icon name="alert-triangle" [size]="11" class="shrink-0" />
+                                        <span class="truncate">Intento anterior: {{ row.lastFailureReason }}</span>
+                                    </p>
                                 }
                                 @if (row.createdAt) {
-                                    <p class="text-[10px] font-semibold text-violet-600 truncate">
-                                        📅 {{ row.consolidationId ? 'Pedido más antiguo:' : 'Creado:' }}
-                                        {{ row.createdAt | date:'d MMM yyyy' }} · {{ formatOrderAge(row) }}
+                                    <p class="text-[10px] font-semibold text-violet-600 flex items-center gap-1 min-w-0">
+                                        <app-icon name="calendar" [size]="11" class="shrink-0" />
+                                        <span class="truncate">{{ row.consolidationId ? 'Pedido más antiguo:' : 'Creado:' }} {{ row.createdAt | date:'d MMM yyyy' }} · {{ formatOrderAge(row) }}</span>
                                     </p>
                                 } @else {
-                                    <p class="text-[10px] font-semibold text-amber-600 truncate">
-                                        📅 {{ row.kind === 'Tanda' ? 'La tanda no tiene fecha de pedido' : 'Sin fecha de creación' }}
+                                    <p class="text-[10px] font-semibold text-amber-600 flex items-center gap-1 min-w-0">
+                                        <app-icon name="calendar" [size]="11" class="shrink-0" />
+                                        <span class="truncate">{{ row.kind === 'Tanda' ? 'La tanda no tiene fecha de pedido' : 'Sin fecha de creación' }}</span>
                                     </p>
                                 }
                                 @if (row.consolidationId && row.owners?.length) {
@@ -463,16 +527,22 @@ declare const google: any;
                             <div class="flex flex-col gap-1 shrink-0">
                                 @if (row.clientId) {
                                     <button type="button" (click)="openAddressPicker(row, $event)"
-                                            class="w-7 h-7 rounded-xl bg-pink-50 text-pink-400 hover:bg-pink-100 hover:text-pink-600 flex items-center justify-center text-sm transition-all"
-                                            title="Editar ubicación e indicaciones">
-                                        📍
+                                            class="w-8 h-8 rounded-xl bg-pink-50 text-pink-500 hover:bg-pink-100 hover:text-pink-700 flex items-center justify-center transition-all"
+                                            title="Editar ubicación e indicaciones"
+                                            aria-label="Editar ubicación e indicaciones">
+                                        <app-icon name="map-pin" [size]="14" />
                                     </button>
                                 }
                                 @if (row.kind === 'Order' && row.consolidationId == null) {
                                     <button type="button" (click)="openPackageAdder(row, $event)"
-                                            class="px-1.5 h-6 rounded-lg bg-violet-50 text-violet-600 hover:bg-violet-100 text-[9px] font-black transition-all"
-                                            [title]="(row.packageCount ?? 0) > 0 ? 'Agregar bolsas' : 'Crear bolsas'">
-                                        {{ (row.packageCount ?? 0) > 0 ? '+B' : '🛍️' }}
+                                            class="px-1.5 h-7 rounded-lg bg-violet-50 text-violet-600 hover:bg-violet-100 text-[10px] font-black inline-flex items-center justify-center transition-all"
+                                            [title]="(row.packageCount ?? 0) > 0 ? 'Agregar bolsas' : 'Crear bolsas'"
+                                            [attr.aria-label]="(row.packageCount ?? 0) > 0 ? 'Agregar bolsas' : 'Crear bolsas'">
+                                        @if ((row.packageCount ?? 0) > 0) {
+                                            <span>+B</span>
+                                        } @else {
+                                            <app-icon name="shopping-bag" [size]="13" />
+                                        }
                                     </button>
                                 }
                             </div>
@@ -482,15 +552,23 @@ declare const google: any;
                             <div class="mx-2 mb-2 flex items-center gap-2 rounded-2xl border border-violet-100 bg-violet-50/70 p-2.5">
                                 <span class="text-[11px] font-bold text-violet-800">Bolsas</span>
                                 <button type="button" (click)="changePackagesToAdd(-1)" [disabled]="packagesToAdd() <= 1"
-                                        class="h-7 w-7 rounded-lg bg-white text-violet-700 font-black disabled:opacity-40">−</button>
+                                        class="h-8 w-8 rounded-lg bg-white text-violet-700 font-black inline-flex items-center justify-center disabled:opacity-40"
+                                        aria-label="Restar bolsa">
+                                    <app-icon name="minus" [size]="13" />
+                                </button>
                                 <span class="min-w-5 text-center text-sm font-black text-violet-900">{{ packagesToAdd() }}</span>
                                 <button type="button" (click)="changePackagesToAdd(1)"
-                                        class="h-7 w-7 rounded-lg bg-white text-violet-700 font-black">+</button>
+                                        class="h-8 w-8 rounded-lg bg-white text-violet-700 font-black inline-flex items-center justify-center"
+                                        aria-label="Sumar bolsa">
+                                    <app-icon name="plus" [size]="13" />
+                                </button>
                                 <button type="button" (click)="addPackagesToOrder(row)" [disabled]="generatingPackagesFor() === row.key"
                                         class="ml-auto rounded-xl bg-violet-600 px-3 py-1.5 text-[10px] font-black text-white disabled:opacity-50">
                                     {{ generatingPackagesFor() === row.key ? 'Guardando...' : 'Confirmar' }}
                                 </button>
-                                <button type="button" (click)="closePackageAdder()" class="text-violet-500 text-sm px-1" title="Cancelar">×</button>
+                                <button type="button" (click)="closePackageAdder()" class="text-violet-500 p-1 inline-flex items-center justify-center" title="Cancelar" aria-label="Cancelar">
+                                    <app-icon name="x" [size]="14" />
+                                </button>
                             </div>
                         }
                     }
@@ -498,24 +576,26 @@ declare const google: any;
             </div>
 
             <!-- CENTER: MAPA -->
-            <div class="lg:col-span-6 bg-white rounded-3xl shadow-sm border border-pink-100/60 overflow-hidden flex flex-col"
+            <div class="lg:col-span-6 card-coquette overflow-hidden flex flex-col"
                  [class.hidden]="mobileView() !== 'map'" [class.lg:flex]="true">
                 @if (mapsReady()) {
                     <!-- Barra: selección por zona -->
-                    <div class="flex items-center gap-2 p-2 border-b border-pink-100/60 bg-pink-50/40">
+                    <div class="flex items-center gap-2 p-2.5 border-b border-pink-100/60 bg-pink-50/40">
                         <button type="button" (click)="toggleZoneSelect()"
                                 [class.bg-pink-500]="zoneSelectMode()" [class.text-white]="zoneSelectMode()"
                                 [class.bg-white]="!zoneSelectMode()" [class.text-pink-600]="!zoneSelectMode()"
-                                class="min-h-10 px-3 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-wider border border-pink-200 shadow-sm active:scale-95 transition-all">
-                            {{ zoneSelectMode() ? '✏️ Dibujando…' : '✏️ Seleccionar zona' }}
+                                class="inline-flex items-center gap-1.5 min-h-11 px-3.5 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider border border-pink-200 shadow-sm active:scale-95 transition-all">
+                            <app-icon name="pen-tool" [size]="14" />
+                            <span>{{ zoneSelectMode() ? 'Dibujando…' : 'Seleccionar zona' }}</span>
                         </button>
                         @if (ghostCandidates().length > 0) {
-                            <span class="text-[11px] font-bold text-pink-400">{{ ghostCandidates().length }} sin elegir en el mapa</span>
+                            <span class="text-[11px] font-bold text-pink-500">{{ ghostCandidates().length }} sin elegir en el mapa</span>
                         }
                         @if (hasZones()) {
                             <button type="button" (click)="clearZones()"
-                                    class="ml-auto min-h-10 px-3 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-wider bg-white text-pink-600 border border-pink-200 shadow-sm active:scale-95 transition-all">
-                                🧹 Limpiar zona
+                                    class="ml-auto inline-flex items-center gap-1.5 min-h-11 px-3.5 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider bg-white text-pink-600 border border-pink-200 shadow-sm active:scale-95 transition-all">
+                                <app-icon name="broom" [size]="14" />
+                                <span>Limpiar zona</span>
                             </button>
                         }
                     </div>
@@ -579,24 +659,27 @@ declare const google: any;
                                  (pointerup)="lassoEnd($event)"
                                  (pointercancel)="lassoCancel()">
                                 <svg class="lasso-svg"><path [attr.d]="lassoPathD()"></path></svg>
-                                <div class="lasso-hint">Rodea con el dedo a las clientas ✏️</div>
+                                <div class="lasso-hint inline-flex items-center gap-1.5">
+                                    <app-icon name="pen-tool" [size]="13" />
+                                    <span>Rodea con el dedo a las clientas</span>
+                                </div>
                             </div>
                         }
                     </div>
                     @if (preview()?.optimizerSource === 'ors-vroom') {
                         <p class="border-t border-pink-50 bg-white px-3 py-2 text-center text-[9px] leading-relaxed text-pink-400 sm:text-[10px]">
-                            © openrouteservice.org by HeiGIT | Map data © OpenStreetMap contributors
+                            &copy; openrouteservice.org by HeiGIT | Map data &copy; OpenStreetMap contributors
                         </p>
                     }
                 } @else {
                     <div class="flex-1 flex items-center justify-center min-h-[70vh]">
-                        <p class="text-pink-400 italic">Cargando mapa...</p>
+                        <p class="text-pink-400 font-semibold">Cargando mapa...</p>
                     </div>
                 }
             </div>
 
             <!-- RIGHT: RUTA OPTIMIZADA EN VIVO + SEGUNDO BARRIDO POR COLONIA -->
-            <div class="lg:col-span-3 bg-white rounded-3xl shadow-sm border border-pink-100/60 overflow-hidden flex flex-col"
+            <div class="lg:col-span-3 card-coquette overflow-hidden flex flex-col"
                  [class.hidden]="mobileView() !== 'route'" [class.lg:flex]="true">
                 <div class="p-4 border-b border-pink-50 flex items-center justify-between">
                     <div class="min-w-0">
@@ -637,8 +720,9 @@ declare const google: any;
                                 <p class="mt-1 text-[10px] font-bold text-amber-700">{{ unclassifiedStops() }} paradas no se asociaron con una colonia conocida; revisa sus pines.</p>
                             }
                             <button type="button" (click)="runSecondSweep()"
-                                    class="mt-2 min-h-11 w-full rounded-xl bg-violet-500 px-3 py-2 text-[11px] font-black text-white shadow-sm active:scale-[.98]">
-                                ✨ Agrupar y revisar paradas
+                                    class="inline-flex items-center justify-center gap-1.5 mt-2 min-h-11 w-full rounded-xl bg-violet-500 px-3 py-2 text-[11px] font-black text-white shadow-sm active:scale-[.98]">
+                                <app-icon name="sparkles" [size]="14" />
+                                <span>Agrupar y revisar paradas</span>
                             </button>
                         } @else {
                             @if (unclassifiedStops() > 0) {
@@ -646,8 +730,9 @@ declare const google: any;
                                     {{ unclassifiedStops() }} paradas no se asociaron con una colonia conocida. Revisa sus direcciones y pines antes de guardar.
                                 </p>
                             } @else {
-                                <p class="text-[10px] font-bold leading-relaxed text-violet-700">
-                                    ✨ Segundo barrido: las colonias conocidas ya están consecutivas.
+                                <p class="text-[10px] font-bold leading-relaxed text-violet-700 flex items-start gap-1.5">
+                                    <app-icon name="sparkles" [size]="13" class="shrink-0 mt-0.5" />
+                                    <span>Segundo barrido: las colonias conocidas ya están consecutivas.</span>
                                 </p>
                             }
                         }
@@ -658,17 +743,23 @@ declare const google: any;
 
                     <!-- Locked stops (already delivered/failed) -->
                     @for (d of lockedStops(); track d.deliveryId) {
-                        <div class="flex items-center gap-2 p-2 rounded-2xl mb-1 opacity-50">
+                        <div class="flex items-center gap-2 p-2 rounded-2xl mb-1 opacity-55">
                             <div class="w-8 h-8 rounded-xl bg-slate-300 text-white flex items-center justify-center font-black text-xs shrink-0 shadow-sm">
                                 {{ d.sortOrder }}
                             </div>
                             <div class="flex-1 min-w-0">
                                 <div class="flex items-center gap-1.5 flex-wrap">
                                     <p class="text-xs font-bold text-slate-600 truncate">{{ d.clientName }}</p>
-                                    <span class="px-1 py-0.5 bg-slate-100 text-slate-500 text-[9px] font-black rounded uppercase">🔒 {{ d.status }}</span>
+                                    <span class="inline-flex items-center gap-1 px-1.5 py-0.5 bg-slate-100 text-slate-500 text-[9px] font-black rounded-full uppercase">
+                                        <app-icon name="lock" [size]="10" />
+                                        <span>{{ d.status }}</span>
+                                    </span>
                                 </div>
                                 @if (d.clientAddress) {
-                                    <p class="text-[10px] text-slate-400 truncate">📍 {{ d.clientAddress }}</p>
+                                    <p class="text-[10px] text-slate-400 flex items-center gap-1 min-w-0">
+                                        <app-icon name="map-pin" [size]="11" class="shrink-0" />
+                                        <span class="truncate">{{ d.clientAddress }}</span>
+                                    </p>
                                 }
                             </div>
                         </div>
@@ -685,9 +776,12 @@ declare const google: any;
 
                     <!-- Preview stops -->
                     @if ((preview()?.stops?.length ?? 0) === 0 && !loadingPreview() && lockedStops().length === 0) {
-                        <p class="text-center text-pink-300 italic text-xs py-8 px-4">
-                            La ruta aparecerá aquí en vivo. ✨
-                        </p>
+                        <div class="text-center py-10 px-4">
+                            <span class="icon-tile icon-tile-sm mx-auto mb-2" aria-hidden="true">
+                                <app-icon name="route" [size]="18" />
+                            </span>
+                            <p class="text-pink-400 font-semibold text-xs">La ruta aparecerá aquí en vivo.</p>
+                        </div>
                     }
                     @for (stop of preview()?.stops ?? []; track stop.consolidationId ?? (stop.kind + (stop.orderId ?? stop.tandaParticipantId))) {
                         <div class="flex items-center gap-2 p-2 rounded-2xl mb-1 hover:bg-pink-50/40 transition-all cursor-pointer"
@@ -704,17 +798,23 @@ declare const google: any;
                                 <div class="flex items-center gap-1.5 flex-wrap">
                                     <p class="text-xs font-bold text-pink-900 truncate">{{ stop.clientName }}</p>
                                     @if (stop.kind === 'Tanda') {
-                                        <span class="px-1 py-0.5 bg-fuchsia-100 text-fuchsia-700 text-[9px] font-black rounded uppercase">Tanda</span>
+                                        <span class="px-1.5 py-0.5 bg-fuchsia-100 text-fuchsia-700 text-[9px] font-black rounded-full uppercase">Tanda</span>
                                     }
                                     @if (stop.consolidationId != null) {
-                                        <span class="px-1.5 py-0.5 bg-violet-100 text-violet-700 text-[9px] font-black rounded-full uppercase">🛍️ {{ stop.consolidationOrderIds?.length ?? 0 }} pedidos · 1 parada</span>
+                                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 bg-violet-100 text-violet-700 text-[9px] font-black rounded-full uppercase">
+                                            <app-icon name="shopping-bag" [size]="10" />
+                                            <span>{{ stop.consolidationOrderIds?.length ?? 0 }} pedidos · 1 parada</span>
+                                        </span>
                                     }
                                     @if (!stop.hasCoords) {
-                                        <span class="px-1 py-0.5 bg-amber-100 text-amber-700 text-[9px] font-black rounded uppercase">Sin coords</span>
+                                        <span class="px-1.5 py-0.5 bg-amber-100 text-amber-700 text-[9px] font-black rounded-full uppercase">Sin coords</span>
                                     }
                                 </div>
                                 @if (stop.clientAddress) {
-                                    <p class="text-[10px] text-pink-400 truncate">📍 {{ stop.clientAddress }}</p>
+                                    <p class="text-[10px] text-pink-400 flex items-center gap-1 min-w-0">
+                                        <app-icon name="map-pin" [size]="11" class="shrink-0" />
+                                        <span class="truncate">{{ stop.clientAddress }}</span>
+                                    </p>
                                 }
                                 @if (stop.consolidationId && stop.consolidationOwners?.length) {
                                     @for (owner of stop.consolidationOwners ?? []; track owner.ownerClientId) {
@@ -755,13 +855,18 @@ declare const google: any;
         </app-address-editor-v2>
     }
 
-    <!-- 🛍️ Puerta de bolsas: aparece si el backend detecta pedidos sin bolsas capturadas -->
+    <!-- Puerta de bolsas: aparece si el backend detecta pedidos sin bolsas capturadas -->
     @if (bagsGate(); as gate) {
-        <div class="fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" (click)="cancelBagsGate()">
-            <div class="bg-white w-full sm:max-w-lg sm:rounded-3xl rounded-t-3xl shadow-2xl max-h-[85vh] flex flex-col" (click)="$event.stopPropagation()">
+        <div class="fixed inset-0 z-[60] bg-pink-950/40 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" (click)="cancelBagsGate()">
+            <div class="bg-white w-full sm:max-w-lg sm:rounded-3xl rounded-t-3xl shadow-2xl border border-pink-100 max-h-[85vh] flex flex-col" (click)="$event.stopPropagation()">
                 <div class="p-5 border-b border-pink-100">
-                    <h3 class="text-lg font-black text-pink-700 flex items-center gap-2">🛍️ Faltan bolsas</h3>
-                    <p class="text-sm text-pink-400 mt-1">Antes de mandar a ruta, dime cuántas bolsas lleva cada pedido. Si no lleva bolsas, toca <b>Sin bolsas</b>.</p>
+                    <h3 class="text-lg font-black text-pink-900 flex items-center gap-2.5">
+                        <span class="icon-tile icon-tile-sm" aria-hidden="true">
+                            <app-icon name="shopping-bag" [size]="17" />
+                        </span>
+                        <span>Faltan bolsas</span>
+                    </h3>
+                    <p class="text-sm text-pink-500 mt-1.5">Antes de mandar a ruta, dime cuántas bolsas lleva cada pedido. Si no lleva bolsas, toca <b>Sin bolsas</b>.</p>
                 </div>
                 <div class="p-5 overflow-y-auto space-y-3 grow">
                     @for (o of gate; track o.id) {
@@ -769,23 +874,29 @@ declare const google: any;
                             <div class="flex items-center justify-between mb-2">
                                 <span class="font-bold text-pink-900 text-sm">#{{ o.id }} · {{ o.clientName }}</span>
                                 @if (o.count === null) {
-                                    <span class="text-[10px] text-rose-500 font-bold bg-rose-50 px-2 py-0.5 rounded-full">Falta</span>
+                                    <span class="text-[10px] text-rose-600 font-bold bg-rose-50 px-2.5 py-0.5 rounded-full">Falta</span>
                                 } @else if (o.count === 0) {
-                                    <span class="text-[10px] text-purple-600 font-bold bg-purple-50 px-2 py-0.5 rounded-full">Sin bolsas</span>
+                                    <span class="text-[10px] text-purple-700 font-bold bg-purple-50 px-2.5 py-0.5 rounded-full">Sin bolsas</span>
                                 } @else {
-                                    <span class="text-[10px] text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded-full">{{ o.count }} ✓</span>
+                                    <span class="inline-flex items-center gap-1 text-[10px] text-emerald-700 font-bold bg-emerald-50 px-2.5 py-0.5 rounded-full">
+                                        <span>{{ o.count }}</span>
+                                        <app-icon name="check" [size]="11" />
+                                    </span>
                                 }
                             </div>
                             <div class="flex flex-wrap gap-1.5 items-center">
                                 @for (n of [1,2,3,4,5]; track n) {
-                                    <button type="button" class="w-10 h-10 rounded-xl font-black text-sm transition-all active:scale-90"
+                                    <button type="button" class="w-11 h-11 rounded-xl font-black text-sm transition-all active:scale-90"
                                         [class]="o.count === n ? 'bg-pink-500 text-white shadow' : 'bg-white text-pink-500 border border-pink-100 hover:bg-pink-100'"
                                         (click)="setGateBags(o.id, n)">{{ n }}</button>
                                 }
-                                <button type="button" class="w-10 h-10 rounded-xl font-black text-base transition-all active:scale-90"
+                                <button type="button" class="w-11 h-11 rounded-xl font-black text-base inline-flex items-center justify-center transition-all active:scale-90"
                                     [class]="(o.count ?? 0) > 5 ? 'bg-pink-500 text-white shadow' : 'bg-white text-pink-500 border border-pink-100 hover:bg-pink-100'"
-                                    (click)="bumpGateBags(o.id)">＋</button>
-                                <button type="button" class="px-3 h-10 rounded-xl font-bold text-xs transition-all active:scale-90"
+                                    (click)="bumpGateBags(o.id)"
+                                    aria-label="Más bolsas">
+                                    <app-icon name="plus" [size]="16" />
+                                </button>
+                                <button type="button" class="px-3.5 h-11 rounded-xl font-bold text-xs transition-all active:scale-90"
                                     [class]="o.count === 0 ? 'bg-purple-500 text-white shadow' : 'bg-white text-purple-500 border border-purple-100 hover:bg-purple-50'"
                                     (click)="setGateBags(o.id, 0)">Sin bolsas</button>
                             </div>
@@ -793,11 +904,15 @@ declare const google: any;
                     }
                 </div>
                 <div class="p-5 border-t border-pink-100 space-y-2">
-                    <button type="button" class="min-h-12 w-full rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 text-white py-3 font-black text-sm shadow-lg disabled:opacity-50"
+                    <button type="button" class="inline-flex items-center justify-center gap-2 min-h-12 w-full rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 text-white py-3 font-black text-sm shadow-lg disabled:opacity-50"
                         [disabled]="!allGateResolved() || savingGate()"
                         (click)="confirmGateAndSave()">
-                        @if (savingGate()) { Guardando... }
-                        @else { Confirmar bolsas y mandar a ruta ✨ }
+                        @if (savingGate()) {
+                            <span>Guardando...</span>
+                        } @else {
+                            <app-icon name="check-circle" [size]="16" />
+                            <span>Confirmar bolsas y mandar a ruta</span>
+                        }
                     </button>
                     <div class="flex gap-2">
                         <button type="button" class="flex-1 min-h-11 py-2.5 rounded-xl text-xs font-bold text-purple-600 bg-purple-50 hover:bg-purple-100 transition-all" (click)="allGateNoBags()">Todas van sin bolsas</button>
@@ -809,6 +924,7 @@ declare const google: any;
     }
     `,
     styles: [`
+        :host { font-family: var(--font-body, 'Quicksand', sans-serif); }
         .lasso-layer { position:absolute; inset:0; z-index:30; touch-action:none; cursor:crosshair; }
         .lasso-svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
         .lasso-svg path { fill: rgba(236,72,153,0.12); stroke:#ec4899; stroke-width:2.5; stroke-linejoin:round; stroke-linecap:round; }
@@ -858,7 +974,7 @@ export class RouteBuilderComponent implements OnInit, OnDestroy {
     packagesToAdd = signal(1);
     generatingPackagesFor = signal<StopKey | null>(null);
 
-    // 🛍️ Puerta de bolsas
+    // Puerta de bolsas
     bagsGate = signal<{ id: number; clientName: string; count: number | null }[] | null>(null);
     savingGate = signal(false);
     allGateResolved = computed(() => {
@@ -885,14 +1001,15 @@ export class RouteBuilderComponent implements OnInit, OnDestroy {
 
     depotMarkerOptions: google.maps.MarkerOptions = {
         icon: {
-            path: 'M 0,-8 L 6,0 L 0,8 L -6,0 z',
-            scale: 1.6,
+            path: 'M 0,-11 L 10,-2 L 7,-2 L 7,9 L -7,9 L -7,-2 L -10,-2 Z',
+            scale: 1.35,
             fillColor: '#8b5cf6',
             fillOpacity: 1,
             strokeWeight: 2,
-            strokeColor: '#fff'
+            strokeColor: '#ffffff'
         } as any,
-        label: { text: '🏠', fontSize: '14px' } as any,
+        label: { text: 'B', color: '#ffffff', fontWeight: '900', fontSize: '10px' } as any,
+        title: 'Punto Base',
         zIndex: 9999
     };
 
@@ -1142,7 +1259,7 @@ export class RouteBuilderComponent implements OnInit, OnDestroy {
         if (src === 'google-routes-v2') return 'Google · calles reales';
         if (src === 'ors-vroom') return 'ORS · calles reales';
         if (src === 'haversine-fallback') return 'Respaldo local';
-        if (src === 'no-coords') return '⚠️ Sin coords';
+        if (src === 'no-coords') return 'Sin coords';
         return src;
     });
 
@@ -1829,7 +1946,7 @@ export class RouteBuilderComponent implements OnInit, OnDestroy {
                 this.geocodingNow.set(false);
                 const ok = results.filter(r => r.success).length;
                 const fail = results.length - ok;
-                if (ok > 0) this.toast.success(`✨ ${ok} ${ok === 1 ? 'dirección resuelta' : 'direcciones resueltas'}`);
+                if (ok > 0) this.toast.success(`${ok} ${ok === 1 ? 'dirección resuelta' : 'direcciones resueltas'}`);
                 if (fail > 0) this.toast.error(`${fail} no se pudieron geocodificar. Captúralas manualmente.`);
                 this.loadCandidates();
                 setTimeout(() => this.refreshPreview(), 300);
@@ -1875,7 +1992,7 @@ export class RouteBuilderComponent implements OnInit, OnDestroy {
                     if (res.skipped && res.skipped.length > 0) {
                         this.toast.error(`Ruta actualizada: ${res.skipped.length} no entraron`);
                     } else {
-                        this.toast.success('🔄 Ruta recompuesta exitosamente');
+                        this.toast.success('Ruta recompuesta exitosamente');
                     }
                     this.router.navigate(['/admin/routes']);
                 },
@@ -1898,7 +2015,7 @@ export class RouteBuilderComponent implements OnInit, OnDestroy {
                     if (res.skipped && res.skipped.length > 0) {
                         this.toast.error(`Ruta creada: ${res.skipped.length} no entraron`);
                     } else {
-                        this.toast.success('✨ Ruta creada y optimizada');
+                        this.toast.success('Ruta creada y optimizada');
                     }
                     this.router.navigate(['/admin/routes']);
                 },
@@ -1911,7 +2028,7 @@ export class RouteBuilderComponent implements OnInit, OnDestroy {
         }
     }
 
-    // ── 🛍️ Puerta de bolsas ──
+    // ── Puerta de bolsas ──
 
     private tryOpenBagsGate(err: HttpErrorResponse): boolean {
         const payload = err.error as RoutePackagesRequiredDto | null;
@@ -1955,7 +2072,7 @@ export class RouteBuilderComponent implements OnInit, OnDestroy {
             },
             error: () => {
                 this.savingGate.set(false);
-                this.toast.error('No se pudieron guardar las bolsas. Intenta de nuevo 🥺');
+                this.toast.error('No se pudieron guardar las bolsas. Intenta de nuevo.');
             }
         });
     }
@@ -2044,7 +2161,7 @@ export class RouteBuilderComponent implements OnInit, OnDestroy {
                 result.deliveryInstructions);
         saveCoordinates.subscribe({
             next: () => {
-                this.toast.success(`📍 Dirección guardada para ${row.clientName}`);
+                this.toast.success(`Dirección guardada para ${row.clientName}`);
                 this.pickingAddressFor.set(null);
                 this.loadCandidates();
                 setTimeout(() => this.refreshPreview(), 400);

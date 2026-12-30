@@ -148,7 +148,7 @@ export interface GuidedPrinterProfile {
 export const GUIDED_PRINTER_PROFILES: readonly GuidedPrinterProfile[] = [
     {
         id: 'thermal-4x6',
-        icon: '📦',
+        icon: 'package',
         title: 'Térmica de envíos 4×6"',
         brands: 'Munbyn, Rollo, AIYIN E40, Jadens, Nelko, Phomemo PM-246S, Zebra',
         defaultPresetId: 'shipping-4x6',
@@ -160,7 +160,7 @@ export const GUIDED_PRINTER_PROFILES: readonly GuidedPrinterProfile[] = [
     },
     {
         id: 'mini-50',
-        icon: '🎀',
+        icon: 'tag',
         title: 'Mini térmica portátil (50 mm)',
         brands: 'NIIMBOT B1 / B21 / B3S, Phomemo M110 / M220, etiquetas 50×50 o 50×30',
         defaultPresetId: 'square-50x50',
@@ -172,7 +172,7 @@ export const GUIDED_PRINTER_PROFILES: readonly GuidedPrinterProfile[] = [
     },
     {
         id: 'generic-58-80',
-        icon: '⚡',
+        icon: 'zap',
         title: 'Térmica económica 58 / 80 mm',
         brands: 'Xprinter, Gprinter, térmicas Bluetooth/USB genéricas con RawBT',
         defaultPresetId: 'thermal-80x50',
@@ -184,7 +184,7 @@ export const GUIDED_PRINTER_PROFILES: readonly GuidedPrinterProfile[] = [
     },
     {
         id: 'home-sheet',
-        icon: '🖨️',
+        icon: 'printer',
         title: 'Impresora normal de casa (Carta / A4)',
         brands: 'HP, Epson, Canon, Brother láser o tinta (papel adhesivo o normal)',
         defaultPresetId: 'medium-100x75',
@@ -196,7 +196,7 @@ export const GUIDED_PRINTER_PROFILES: readonly GuidedPrinterProfile[] = [
     },
     {
         id: 'custom-any',
-        icon: '📐',
+        icon: 'ruler',
         title: 'Otra impresora o medida personalizada',
         brands: 'Cualquier tamaño de 20×15 mm hasta hoja completa',
         defaultPresetId: 'compact-100x50',

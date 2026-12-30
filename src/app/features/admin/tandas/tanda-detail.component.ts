@@ -37,6 +37,7 @@ import {
   shareMessageToMessenger,
 } from '../../../core/utils/message-sharing.util';
 import { MessageShareDialogComponent } from '../../../shared/components/message-share-dialog/message-share-dialog.component';
+import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import {
   buildPlaceAssignments,
   buildTandaSlots,
@@ -86,6 +87,7 @@ interface TandaEditForm {
     RouterLink,
     FormsModule,
     DragDropModule,
+    AppIconComponent,
     RaffleAnimationComponent,
     MessageShareDialogComponent,
   ],
@@ -312,7 +314,7 @@ export class TandaDetailComponent implements OnInit {
       },
       error: () => {
         this.loading.set(false);
-        this.toastService.error('Tanda no encontrada o error de servidor 😿');
+        this.toastService.error('Tanda no encontrada o error de servidor');
       },
     });
   }
@@ -330,7 +332,7 @@ export class TandaDetailComponent implements OnInit {
     this.tandaService.reviewPaymentProof(proof.id, approve, rejectionReason).subscribe({
       next: () => {
         this.reviewingProofId.set(null);
-        this.toastService.success(approve ? 'Comprobante aprobado y pago registrado ✨' : 'Comprobante rechazado');
+        this.toastService.success(approve ? 'Comprobante aprobado y pago registrado' : 'Comprobante rechazado');
         this.loadPaymentProofs(proof.tandaId);
         this.loadTanda(proof.tandaId);
       },
@@ -425,7 +427,7 @@ export class TandaDetailComponent implements OnInit {
     this.tandaService.drawTurns(t.id).subscribe({
       next: () => {
         this.isDrawingTurns.set(false);
-        this.toastService.success('¡Turnos sorteados con éxito! 🎲✨');
+        this.toastService.success('¡Turnos sorteados con éxito!');
         this.loadTanda(t.id);
       },
       error: err => {
@@ -460,7 +462,7 @@ export class TandaDetailComponent implements OnInit {
       const assignments = buildPlaceAssignments(this.reorderSlots());
       this.tandaService.updatePlaces(t.id, assignments).subscribe({
         next: () => {
-          this.toastService.success('Orden actualizado con éxito ✨');
+          this.toastService.success('Orden actualizado con éxito');
           this.showReorderModal.set(false);
           this.loadTanda(t.id);
           this.isSavingReorder.set(false);
@@ -506,7 +508,7 @@ export class TandaDetailComponent implements OnInit {
       exchangeRate: this.enrollExchangeRate || undefined,
     }).subscribe({
       next: () => {
-        this.toastService.success(`${sc ? sc.name : typedName} inscrita con éxito ✨`);
+        this.toastService.success(`${sc ? sc.name : typedName} inscrita con éxito`);
         this.loadTanda(t.id);
         this.selectedClient.set(null);
         this.clientSearch.set('');
@@ -542,7 +544,7 @@ export class TandaDetailComponent implements OnInit {
     this.shareRequest.set({
       title: `Compartir tanda "${t.name}"`,
       recipientName: 'tus clientas',
-      message: `¡Hola hermosa! 💕 Aquí puedes consultar los avances, turnos y formas de pago de nuestra tanda *${t.name}* 🎀:\n\n${url}`,
+      message: `¡Hola! Aquí puedes consultar los avances, turnos y formas de pago de nuestra tanda *${t.name}*:\n\n${url}`,
     });
   }
 
@@ -574,12 +576,12 @@ export class TandaDetailComponent implements OnInit {
       if (channel === 'messenger') {
         const result = await shareMessageToMessenger(request.title, request.message);
         if (result === 'copied') {
-          this.toastService.success('Mensaje copiado; abrimos Messenger para pegarlo 💌');
+          this.toastService.success('Mensaje copiado; abrimos Messenger para pegarlo');
         }
         return;
       }
       await copyMessageToClipboard(request.message);
-      this.toastService.success('Mensaje copiado al portapapeles ✨');
+      this.toastService.success('Mensaje copiado al portapapeles');
     } catch {
       this.toastService.error('No pudimos preparar el mensaje para compartir');
     }
@@ -598,11 +600,11 @@ export class TandaDetailComponent implements OnInit {
       currency: 'MXN',
       maximumFractionDigits: 0,
     });
-    const message = `Hola ${participant.customerName || 'hermosa'} 💕\n\nTu abono semanal de la tanda *${tanda.name}* es de ${weekly}. Cuando realices tu transferencia, entra a tu enlace personal para ver tu avance y subir la foto del comprobante:\n\n${link}\n\nToca "Enviar comprobante" y validaremos tu pago. ✨`;
+    const message = `Hola ${participant.customerName || 'clienta'},\n\nTu abono semanal de la tanda *${tanda.name}* es de ${weekly}. Cuando realices tu transferencia, entra a tu enlace personal para ver tu avance y subir la foto del comprobante:\n\n${link}\n\nToca "Enviar comprobante" y validaremos tu pago.`;
     copyMessageToClipboard(message)
       .then(() => {
         this.selectedParticipantActions.set(null);
-        this.toastService.success('Enlace personal e instrucciones copiadas 💌');
+        this.toastService.success('Enlace personal e instrucciones copiadas');
       })
       .catch(() => this.toastService.error('No se pudo copiar al portapapeles'));
   }
@@ -661,7 +663,7 @@ export class TandaDetailComponent implements OnInit {
       next: () => {
         this.isSavingItems.set(false);
         this.editingItemsParticipant.set(null);
-        this.toastService.success('Artículos y cobro actualizados ✨');
+        this.toastService.success('Artículos y cobro actualizados');
         this.loadTanda(tanda.id);
       },
       error: error => {
@@ -742,7 +744,7 @@ export class TandaDetailComponent implements OnInit {
 
       request.subscribe({
         next: () => {
-          this.toastService.success(editingId ? 'Abono actualizado ✨' : 'Abono registrado correctamente ✨');
+          this.toastService.success(editingId ? 'Abono actualizado' : 'Abono registrado correctamente');
           this.showPaymentModal.set(false);
           this.loadTanda(t.id);
           this.isSavingPay.set(false);
@@ -819,7 +821,7 @@ export class TandaDetailComponent implements OnInit {
       this.isUpdatingTanda.set(true);
       this.tandaService.updateTanda(t.id, this.editForm()).subscribe({
         next: () => {
-          this.toastService.success('Tanda actualizada con éxito ✨');
+          this.toastService.success('Tanda actualizada con éxito');
           this.showEditModal.set(false);
           this.loadTanda(t.id);
           this.isUpdatingTanda.set(false);
@@ -842,7 +844,7 @@ export class TandaDetailComponent implements OnInit {
 
     this.tandaService.updateParticipantTurn(p.id, newTurn).subscribe({
       next: () => {
-        this.toastService.success('Turno actualizado ✨');
+        this.toastService.success('Turno actualizado');
         this.editingTurnId.set(null);
         this.loadTanda(p.tandaId);
       },
@@ -868,7 +870,7 @@ export class TandaDetailComponent implements OnInit {
           this.apiService.addTandaToRoute(pendingRoute.id, p.id).subscribe({
             next: () => {
               this.addingToRoute.set(false);
-              this.toastService.success(`✨ ${p.customerName} agregada a la ruta pendiente`);
+              this.toastService.success(`${p.customerName} agregada a la ruta pendiente`);
             },
             error: err => {
               this.addingToRoute.set(false);
@@ -882,7 +884,7 @@ export class TandaDetailComponent implements OnInit {
               if (res.skipped && res.skipped.length > 0) {
                 this.toastService.error(res.skipped[0].reason);
               } else {
-                this.toastService.success(`✨ Ruta creada con ${p.customerName}`);
+                this.toastService.success(`Ruta creada con ${p.customerName}`);
               }
             },
             error: err => {
@@ -903,7 +905,7 @@ export class TandaDetailComponent implements OnInit {
     this.confirmingDelivery.set(null);
     this.tandaService.confirmParticipantDelivery(p.id).subscribe({
       next: () => {
-        this.toastService.success('¡Entrega confirmada con éxito! ✨');
+        this.toastService.success('¡Entrega confirmada con éxito!');
         this.loadTanda(p.tandaId);
       },
       error: err => this.toastService.error(err.error?.message || 'Error al confirmar entrega'),
@@ -913,13 +915,13 @@ export class TandaDetailComponent implements OnInit {
   confirmRemoveParticipant(p: TandaParticipantDto) {
     this.tandaService.removeParticipant(p.id).subscribe({
       next: () => {
-        this.toastService.success('Participante retirada con éxito ✨');
+        this.toastService.success('Participante retirada con éxito');
         this.showRemoveConfirm.set(null);
         this.loadTanda(p.tandaId);
       },
       error: err => {
         const errorMsg = err.error?.message || err.message || 'Error desconocido al eliminar';
-        this.toastService.error(`No se pudo eliminar: ${errorMsg} 😿`);
+        this.toastService.error(`No se pudo eliminar: ${errorMsg}`);
       },
     });
   }
@@ -982,7 +984,7 @@ export class TandaDetailComponent implements OnInit {
     this.isUpdatingParticipant.set(true);
     this.tandaService.updateParticipant(participant.id, dto).subscribe({
       next: () => {
-        this.toastService.success('Participante actualizada ✨');
+        this.toastService.success('Participante actualizada');
         this.editingParticipant.set(null);
         this.isUpdatingParticipant.set(false);
         this.loadTanda(tanda.id);

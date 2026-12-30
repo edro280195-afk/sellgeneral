@@ -53,25 +53,25 @@ export enum RaffleAnimationType {
 // ── Helpers ──
 
 export const ORDER_STATUS_LABELS: Record<number, string> = {
-    0: '⏳ Pendiente',
-    1: '🚗 En Camino',
-    2: '✅ Entregada',
-    3: '❌ No Entregada',
-    4: '🚫 Cancelada',
-    5: '📅 Pospuesta',
-    6: '💖 Confirmada',
-    7: '📦 Enviada'
+    0: 'Pendiente',
+    1: 'En Camino',
+    2: 'Entregada',
+    3: 'No Entregada',
+    4: 'Cancelada',
+    5: 'Pospuesta',
+    6: 'Confirmada',
+    7: 'Enviada'
 };
 
-export const ORDER_STATUS_EMOJI: Record<number, string> = {
-    0: '⏳',
-    1: '🚗',
-    2: '✅',
-    3: '❌',
-    4: '🚫',
-    5: '📅',
-    6: '💖',
-    7: '📦'
+export const ORDER_STATUS_ICON: Record<string, string> = {
+    Pending: 'clock',
+    InRoute: 'truck',
+    Delivered: 'check-circle',
+    NotDelivered: 'x-circle',
+    Canceled: 'ban',
+    Postponed: 'calendar',
+    Confirmed: 'check',
+    Shipped: 'package'
 };
 
 export const ORDER_STATUS_CSS: Record<string, string> = {
@@ -87,9 +87,16 @@ export const ORDER_STATUS_CSS: Record<string, string> = {
 
 export const CLIENT_TAG_LABELS: Record<string, string> = {
     'None': 'Normal',
-    'RisingStar': 'En Ascenso 🚀',
-    'Vip': 'Consentida 👑',
-    'Blacklist': 'Lista Negra 🚫'
+    'RisingStar': 'En Ascenso',
+    'Vip': 'Consentida',
+    'Blacklist': 'Lista Negra'
+};
+
+export const CLIENT_TAG_ICON: Record<string, string> = {
+    None: 'user',
+    RisingStar: 'trending-up',
+    Vip: 'crown',
+    Blacklist: 'ban'
 };
 
 export const ROUTE_STATUS_LABELS: Record<number, string> = {

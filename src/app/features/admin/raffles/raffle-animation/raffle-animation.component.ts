@@ -1,6 +1,8 @@
 import { Component, inject, signal, input, output, effect, ElementRef, ViewChild, AfterViewInit, OnDestroy, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ThemeService } from '../../../../core/services/theme.service';
+import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
+import { AppIconName } from '../../../../shared/components/app-icon/app-icon.registry';
 import { gsap } from 'gsap';
 import confetti from 'canvas-confetti';
 
@@ -9,16 +11,23 @@ interface Participant {
     name: string;
 }
 
+interface SlotItem {
+    label?: string;
+    icon?: AppIconName;
+}
+
 @Component({
     selector: 'app-raffle-animation',
     standalone: true,
-    imports: [CommonModule],
+    imports: [CommonModule, AppIconComponent],
     template: `
         <div class="arena-overlay" [class.preview-mode]="isPreview()">
             
             @if (!isPreview()) {
                 <div class="cinematic-bg"></div>
-                <button (click)="close.emit()" class="close-btn" aria-label="Cerrar sorteo">×</button>
+                <button (click)="close.emit()" class="close-btn" aria-label="Cerrar sorteo">
+                    <app-icon name="x" [size]="28" />
+                </button>
             }
 
 
@@ -30,7 +39,10 @@ interface Participant {
                             @if (customTitle()) {
                                 {{ customTitle() }}
                             } @else {
-                                {{ animationType() === 'roulette' ? '🎡 La Ruleta' : animationType() === 'slot' ? '🎰 Slot Mania' : animationType() === 'elimination' ? '⚡ Eliminación' : '🎉 Confetti' }}
+                                <span class="title-inline">
+                                    <app-icon [name]="animationIcon()" [size]="36" />
+                                    <span>{{ animationLabel() }}</span>
+                                </span>
                             }
                         </h2>
                     </div>
@@ -69,7 +81,11 @@ interface Participant {
                                     <div class="slot-strip" [id]="'strip-' + col">
                                         @for (item of getSlotItems(col); track $index) {
                                             <div class="slot-item">
-                                                <span>{{ item }}</span>
+                                                @if (item.icon) {
+                                                    <app-icon [name]="item.icon" [size]="42" class="text-pink-400" />
+                                                } @else {
+                                                    <span>{{ item.label }}</span>
+                                                }
                                             </div>
                                         }
                                     </div>
@@ -87,7 +103,9 @@ interface Participant {
                                         <div class="card-inner">
                                             <span class="card-name" [style.font-size]="getFontSize()">{{ p.name }}</span>
                                         </div>
-                                        <div class="card-x">❌</div>
+                                        <div class="card-x">
+                                            <app-icon name="x" [size]="20" />
+                                        </div>
                                     </div>
                                 }
                             </div>
@@ -100,9 +118,10 @@ interface Participant {
                         <button (click)="startAnimation()" [disabled]="spinning()" class="start-btn">
                             <span class="btn-text">
                                 @if (spinning()) {
-                                    ⚡ ¡MUCHA SUERTE!
+                                    <app-icon name="zap" [size]="22" /> ¡MUCHA SUERTE!
                                 } @else {
-                                    {{ turnNumbers().length > 0 ? '✨ ¡MOSTRAR LUGARES!' : '✨ ¡INICIAR SORTEO!' }}
+                                    <app-icon name="sparkles" [size]="22" />
+                                    {{ turnNumbers().length > 0 ? '¡MOSTRAR LUGARES!' : '¡INICIAR SORTEO!' }}
                                 }
                             </span>
                         </button>
@@ -119,11 +138,19 @@ interface Participant {
                            @if (currentWinnerNames().length > 1) {
                               Lugar asignado # {{ getTurnNumber(currentWinnerIndex()) }}
                            } @else {
-                              🏆 ¡TENEMOS GANADORA! 🏆
+                              <span class="badge-inline">
+                                  <app-icon name="trophy" [size]="18" />
+                                  <span>¡TENEMOS GANADORA!</span>
+                                  <app-icon name="trophy" [size]="18" />
+                              </span>
                            }
                         </p>
                         <h3 class="winner-name-final">{{ winner()!.name }}</h3>
-                        <div class="winner-stars">✨✨✨✨✨</div>
+                        <div class="winner-stars" aria-hidden="true">
+                            @for (s of [1,2,3,4,5]; track s) {
+                                <app-icon name="star" [size]="24" [filled]="true" />
+                            }
+                        </div>
                         @if (currentWinnerIndex() < currentWinnerNames().length - 1) {
                             <button (click)="nextWinner()" class="continue-btn">CONTINUAR SORTEO</button>
                         } @else {
@@ -138,7 +165,13 @@ interface Participant {
                 <div class="winner-overlay" #summaryDisplay>
                     <div class="summary-card">
                         <div class="sparkles-bg"></div>
-                        <p class="winner-badge mb-2">✨ RESULTADO FINAL ✨</p>
+                        <p class="winner-badge mb-2">
+                            <span class="badge-inline">
+                                <app-icon name="sparkles" [size]="18" />
+                                <span>RESULTADO FINAL</span>
+                                <app-icon name="sparkles" [size]="18" />
+                            </span>
+                        </p>
                         <h3 class="summary-title mb-6">
                             {{ turnNumbers().length > 0 ? 'Orden de lugares definido al crear la tanda' : 'Todos los lugares han sido asignados' }}
                         </h3>
@@ -218,7 +251,23 @@ interface Participant {
                 letter-spacing: -2px;
             }
 
-            .winner-stars { font-size: 2rem; margin-bottom: 3rem; color: #fbbf24; pointer-events: none; }
+            .winner-stars {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: 0.65rem;
+                margin-bottom: 3rem;
+                color: #fbbf24;
+                pointer-events: none;
+            }
+            .title-inline,
+            .badge-inline,
+            .btn-text {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 0.6rem;
+            }
 
             /* Summary Styles */
             .summary-card {
@@ -316,7 +365,7 @@ interface Participant {
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                font-family: 'Inter', sans-serif;
+                font-family: var(--font-body, 'Quicksand', sans-serif);
                 overflow: hidden;
             }
             .arena-overlay.preview-mode {
@@ -617,6 +666,22 @@ export class RaffleAnimationComponent implements AfterViewInit, OnDestroy {
     
     private theme = inject(ThemeService);
     businessName = computed(() => this.theme.name() || "Neni's App");
+    animationIcon = computed<AppIconName>(() => {
+        switch (this.animationType()) {
+            case 'roulette': return 'disc';
+            case 'slot': return 'sparkles';
+            case 'elimination': return 'zap';
+            default: return 'party';
+        }
+    });
+    animationLabel = computed(() => {
+        switch (this.animationType()) {
+            case 'roulette': return 'La Ruleta';
+            case 'slot': return 'Slot Mania';
+            case 'elimination': return 'Eliminación';
+            default: return 'Confetti';
+        }
+    });
     
     close = output<void>();
     startRequested = output<void>();
@@ -635,7 +700,7 @@ export class RaffleAnimationComponent implements AfterViewInit, OnDestroy {
     
     private canvasCtx: CanvasRenderingContext2D | null = null;
     rotation = 0;
-    private itemsCache: { [col: number]: string[] } = {};
+    private itemsCache: { [col: number]: SlotItem[] } = {};
     tickerActive = false;
     audioContext?: AudioContext;
     tickBuffer?: AudioBuffer;
@@ -787,7 +852,7 @@ export class RaffleAnimationComponent implements AfterViewInit, OnDestroy {
             ctx.rotate(startAngle + sliceAngle / 2);
             ctx.textAlign = 'right';
             ctx.fillStyle = 'white';
-            ctx.font = `bold ${this.getFontSizePx(total)}px "Inter", sans-serif`;
+            ctx.font = `700 ${this.getFontSizePx(total)}px "Quicksand", sans-serif`;
             ctx.fillText(p.name.substring(0, 12), radius - 25, 5);
             ctx.restore();
         });
@@ -837,7 +902,7 @@ export class RaffleAnimationComponent implements AfterViewInit, OnDestroy {
         const name = this.businessName();
         const parts = name.split(' ');
         ctx.fillStyle = '#ec4899';
-        ctx.font = '900 8px "Poppins", sans-serif';
+        ctx.font = '800 8px "Quicksand", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         if (parts.length >= 2) {
@@ -876,15 +941,15 @@ export class RaffleAnimationComponent implements AfterViewInit, OnDestroy {
         return source.slice(0, 100);
     }
 
-    getSlotItems(col: number): string[] {
+    getSlotItems(col: number): SlotItem[] {
         if (this.itemsCache[col]) return this.itemsCache[col];
         const source = this.activeParticipants().length > 0 ? this.activeParticipants() : this.participants();
         const names = source.length > 0 ? source.map(p => p.name) : ['Ana', 'Maria', 'Sofia'];
-        const decorations = ['💎', '✨', '💖', '⭐', '🌈', '🎀'];
-        const items = [];
+        const decorations: AppIconName[] = ['gem', 'sparkles', 'heart', 'star', 'crown', 'gift'];
+        const items: SlotItem[] = [];
         for (let i = 0; i < 60; i++) {
-            if (i % 3 === 0) items.push(decorations[Math.floor(Math.random() * decorations.length)]);
-            else items.push(names[Math.floor(Math.random() * names.length)]);
+            if (i % 3 === 0) items.push({ icon: decorations[Math.floor(Math.random() * decorations.length)] });
+            else items.push({ label: names[Math.floor(Math.random() * names.length)] });
         }
         this.itemsCache[col] = items;
         return items;
@@ -1074,7 +1139,7 @@ export class RaffleAnimationComponent implements AfterViewInit, OnDestroy {
             
             const items = this.getSlotItems(i);
             const targetIndex = 45;
-            items[targetIndex] = winnerName;
+            items[targetIndex] = { label: winnerName };
 
             gsap.set(strip, { y: 0, filter: "blur(10px)" });
             

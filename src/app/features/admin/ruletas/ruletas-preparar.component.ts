@@ -3,6 +3,7 @@ import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { RuletasEstado, RuletasService } from '../../../core/services/ruletas.service';
+import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import { RuletaMotivoComponent } from './ruleta-motivo.component';
 import {
   CriterioRanking,
@@ -33,7 +34,7 @@ import {
   selector: 'app-ruletas-preparar',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CurrencyPipe, DatePipe, DecimalPipe, FormsModule, RouterLink, RuletaMotivoComponent],
+  imports: [AppIconComponent, CurrencyPipe, DatePipe, DecimalPipe, FormsModule, RouterLink, RuletaMotivoComponent],
   templateUrl: './ruletas-preparar.component.html',
   styleUrl: './ruletas-preparar.component.css',
 })

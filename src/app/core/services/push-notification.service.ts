@@ -47,7 +47,7 @@ export class PushNotificationService {
             driverRouteToken: identifiers.routeToken
         }));
 
-        console.log('Push Subscription synced with backend ✨');
+        console.log('Push Subscription synced with backend');
     }
 
     getPermissionState(): NotificationPermission | 'unsupported' {

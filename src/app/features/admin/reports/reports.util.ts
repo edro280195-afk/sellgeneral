@@ -1,4 +1,5 @@
 import { OrderPaymentDto, OrderSummaryDto } from '../../../core/models';
+import { AppIconName } from '../../../shared/components/app-icon/app-icon.registry';
 
 export type DatePresetKey = 'hoy' | 'semana' | 'mes' | 'mesPasado' | '30dias' | 'custom';
 export type UnpaidFilterKey = 'todos' | 'entregados' | 'proceso';
@@ -20,12 +21,12 @@ export const QUICK_PAYMENT_METHODS: ReadonlyArray<{
   value: QuickPaymentMethod;
   label: string;
   shortLabel: string;
-  emoji: string;
+  icon: AppIconName;
 }> = [
-  { value: 'Efectivo', label: 'Efectivo', shortLabel: 'Efectivo', emoji: '💵' },
-  { value: 'Transferencia', label: 'Transferencia', shortLabel: 'Transf.', emoji: '🏦' },
-  { value: 'Tarjeta', label: 'Tarjeta', shortLabel: 'Tarjeta', emoji: '💳' },
-  { value: 'Depósito', label: 'Depósito', shortLabel: 'Depósito', emoji: '🧾' }
+  { value: 'Efectivo', label: 'Efectivo', shortLabel: 'Efectivo', icon: 'banknote' },
+  { value: 'Transferencia', label: 'Transferencia', shortLabel: 'Transf.', icon: 'landmark' },
+  { value: 'Tarjeta', label: 'Tarjeta', shortLabel: 'Tarjeta', icon: 'credit-card' },
+  { value: 'Depósito', label: 'Depósito', shortLabel: 'Depósito', icon: 'receipt' }
 ];
 
 export const DATE_PRESETS: ReadonlyArray<{ id: Exclude<DatePresetKey, 'custom'>; label: string }> = [

@@ -30,11 +30,12 @@ import {
     UniversalLabelPrinterService,
     UniversalOutputAction
 } from '../../../core/services/labels/universal-label-printer.service';
+import { AppIconComponent } from '../app-icon/app-icon.component';
 
 @Component({
     selector: 'app-universal-print-modal',
     standalone: true,
-    imports: [CommonModule, FormsModule, RouterLink],
+    imports: [CommonModule, FormsModule, RouterLink, AppIconComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         <div class="up-mask" (click)="closed.emit()" role="dialog" aria-modal="true" aria-labelledby="up-title">
@@ -44,7 +45,9 @@ import {
                         <span class="up-kicker">IMPRESIÓN UNIVERSAL · {{ platformLabel() }}</span>
                         <h3 id="up-title">{{ title() }}</h3>
                     </div>
-                    <button type="button" class="up-close" (click)="closed.emit()" aria-label="Cerrar">✕</button>
+                    <button type="button" class="up-close" (click)="closed.emit()" aria-label="Cerrar">
+                        <app-icon name="x" [size]="18" />
+                    </button>
                 </header>
 
                 <div class="up-body">
@@ -52,12 +55,15 @@ import {
                         <label class="up-fld">
                             <div class="up-fld-row">
                                 <span>Plantilla y medida</span>
-                                <a routerLink="/admin/labels" (click)="closed.emit()">🎨 Editar diseños</a>
+                                <a routerLink="/admin/labels" class="inline-flex items-center gap-1" (click)="closed.emit()">
+                                    <app-icon name="palette" [size]="13" />
+                                    Editar diseños
+                                </a>
                             </div>
                             <select [ngModel]="selectedTemplateId()" (ngModelChange)="onTemplateChange($event)">
                                 @for (t of templates(); track t.id) {
                                     <option [value]="t.id">
-                                        {{ t.isDefault ? '⭐ ' : '' }}{{ t.name }} ({{ t.widthMm }} × {{ t.heightMm }} mm)
+                                        {{ t.isDefault ? '(Predeterminada) ' : '' }}{{ t.name }} ({{ t.widthMm }} × {{ t.heightMm }} mm)
                                     </option>
                                 }
                             </select>
@@ -66,9 +72,15 @@ import {
                         <div class="up-fld">
                             <span>Papel / Impresora</span>
                             <div class="up-seg3">
-                                <button type="button" [class.on]="printer.settings().paperMode === 'roll'" (click)="setPaperMode('roll')">🎞️ Rollo</button>
-                                <button type="button" [class.on]="printer.settings().paperMode === 'letter'" (click)="setPaperMode('letter')">📄 Carta</button>
-                                <button type="button" [class.on]="printer.settings().paperMode === 'a4'" (click)="setPaperMode('a4')">📄 A4</button>
+                                <button type="button" class="inline-flex items-center justify-center gap-1" [class.on]="printer.settings().paperMode === 'roll'" (click)="setPaperMode('roll')">
+                                    <app-icon name="tag" [size]="14" /> Rollo
+                                </button>
+                                <button type="button" class="inline-flex items-center justify-center gap-1" [class.on]="printer.settings().paperMode === 'letter'" (click)="setPaperMode('letter')">
+                                    <app-icon name="file-text" [size]="14" /> Carta
+                                </button>
+                                <button type="button" class="inline-flex items-center justify-center gap-1" [class.on]="printer.settings().paperMode === 'a4'" (click)="setPaperMode('a4')">
+                                    <app-icon name="file-text" [size]="14" /> A4
+                                </button>
                             </div>
                         </div>
 
@@ -76,8 +88,12 @@ import {
                             <div class="up-fld">
                                 <span>Estilo</span>
                                 <div class="up-seg2">
-                                    <button type="button" [class.on]="printer.settings().colorMode === 'thermal'" (click)="setColorMode('thermal')">🖤 B/N</button>
-                                    <button type="button" [class.on]="printer.settings().colorMode === 'color'" (click)="setColorMode('color')">🎨 Color</button>
+                                    <button type="button" class="inline-flex items-center justify-center gap-1" [class.on]="printer.settings().colorMode === 'thermal'" (click)="setColorMode('thermal')">
+                                        <app-icon name="printer" [size]="14" /> B/N
+                                    </button>
+                                    <button type="button" class="inline-flex items-center justify-center gap-1" [class.on]="printer.settings().colorMode === 'color'" (click)="setColorMode('color')">
+                                        <app-icon name="palette" [size]="14" /> Color
+                                    </button>
                                 </div>
                             </div>
                             <label class="up-fld">
@@ -91,7 +107,7 @@ import {
 
                     <div class="up-preview">
                         @if (loadingPreview()) {
-                            <span class="up-loading">Renderizando vista previa… ✨</span>
+                            <span class="up-loading">Renderizando vista previa…</span>
                         } @else if (previewUrl(); as img) {
                             <img [src]="img" alt="Vista previa real de etiqueta" />
                         } @else {
@@ -108,23 +124,33 @@ import {
                 }
 
                 <footer class="up-foot">
-                    <button type="button" class="up-btn pri full" [disabled]="!!busyAction() || loadingTemplates()" (click)="runAction(recommended().action)">
-                        {{ busyAction() ? 'Preparando etiquetas…' : recommended().label }}
+                    <button type="button" class="up-btn pri full inline-flex items-center justify-center gap-2" [disabled]="!!busyAction() || loadingTemplates()" (click)="runAction(recommended().action)">
+                        <app-icon [name]="recommended().action === 'rawbt' ? 'zap' : recommended().action === 'share-pdf' ? 'smartphone' : 'printer'" [size]="17" />
+                        <span>{{ busyAction() ? 'Preparando etiquetas…' : recommended().label }}</span>
                     </button>
                     <p class="up-hint">{{ recommended().hint }}</p>
                     <div class="up-foot-grid">
                         @if (recommended().action !== 'print') {
-                            <button type="button" class="up-btn sec" [disabled]="!!busyAction() || loadingTemplates()" (click)="runAction('print')">🖨️ Imprimir</button>
+                            <button type="button" class="up-btn sec inline-flex items-center justify-center gap-1.5" [disabled]="!!busyAction() || loadingTemplates()" (click)="runAction('print')">
+                                <app-icon name="printer" [size]="14" /> Imprimir
+                            </button>
                         }
-                        <button type="button" class="up-btn sec" [disabled]="!!busyAction() || loadingTemplates()" (click)="runAction('pdf')">📄 PDF exacto</button>
+                        <button type="button" class="up-btn sec inline-flex items-center justify-center gap-1.5" [disabled]="!!busyAction() || loadingTemplates()" (click)="runAction('pdf')">
+                            <app-icon name="file-text" [size]="14" /> PDF exacto
+                        </button>
                         @if (recommended().action !== 'share-pdf') {
-                            <button type="button" class="up-btn sec" [disabled]="!!busyAction() || loadingTemplates()" (click)="runAction('share-pdf')">📲 App impresora</button>
+                            <button type="button" class="up-btn sec inline-flex items-center justify-center gap-1.5" [disabled]="!!busyAction() || loadingTemplates()" (click)="runAction('share-pdf')">
+                                <app-icon name="smartphone" [size]="14" /> App impresora
+                            </button>
                         }
-                        <button type="button" class="up-btn ghost" [disabled]="!!busyAction() || loadingTemplates()" (click)="runAction('png')">
-                            {{ totalLabels() > 1 ? '🗜️ ZIP (PNG)' : '🖼️ PNG' }}
+                        <button type="button" class="up-btn ghost inline-flex items-center justify-center gap-1.5" [disabled]="!!busyAction() || loadingTemplates()" (click)="runAction('png')">
+                            <app-icon [name]="totalLabels() > 1 ? 'archive' : 'image'" [size]="14" />
+                            {{ totalLabels() > 1 ? 'ZIP (PNG)' : 'PNG' }}
                         </button>
                         @if (printer.platform === 'android' && recommended().action !== 'rawbt') {
-                            <button type="button" class="up-btn ghost" [disabled]="!!busyAction() || loadingTemplates()" (click)="runAction('rawbt')">⚡ RawBT</button>
+                            <button type="button" class="up-btn ghost inline-flex items-center justify-center gap-1.5" [disabled]="!!busyAction() || loadingTemplates()" (click)="runAction('rawbt')">
+                                <app-icon name="zap" [size]="14" /> RawBT
+                            </button>
                         }
                     </div>
                 </footer>
@@ -387,15 +413,15 @@ export class UniversalPrintModalComponent implements OnInit {
             }
 
             if (res.deliveredVia === 'zip-download') {
-                this.toast.success(`Paquete .ZIP con ${res.pageCount} PNGs descargado 🗜️`);
+                this.toast.success(`Paquete .ZIP con ${res.pageCount} PNGs descargado`);
             } else if (res.deliveredVia === 'rawbt') {
-                this.toast.success('Etiquetas enviadas directo a RawBT ⚡');
+                this.toast.success('Etiquetas enviadas directo a RawBT');
             } else if (res.deliveredVia === 'pdf-download') {
-                this.toast.success(`PDF exacto (${res.pageCount} pág.) descargado 📄`);
+                this.toast.success(`PDF exacto (${res.pageCount} pág.) descargado`);
             } else if (res.deliveredVia === 'shared') {
-                this.toast.success('Listo para abrir en la app de tu impresora 📲');
+                this.toast.success('Listo para abrir en la app de tu impresora');
             } else {
-                this.toast.success('Enviado a impresión 🖨️');
+                this.toast.success('Enviado a impresión');
             }
         } catch (err: unknown) {
             const msg =

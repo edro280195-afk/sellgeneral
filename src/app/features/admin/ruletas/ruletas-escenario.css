@@ -7,13 +7,13 @@
   --gold-hi: #ffe9b3;
   --bar: 64px;
   --top: calc(var(--bar) + env(safe-area-inset-top, 0px));
-  --script: 'Great Vibes', 'Brush Script MT', cursive;
+  --script: var(--font-headings, 'Quicksand', sans-serif);
   position: fixed;
   inset: 0;
   z-index: 200;
   display: block;
   color: var(--ink);
-  font: 600 16px/1.5 'Quicksand', system-ui, sans-serif;
+  font: 600 16px/1.5 var(--font-body, 'Quicksand', system-ui, sans-serif);
 }
 
 .show {
@@ -36,7 +36,13 @@
 
 h1, h2, h3, p, ol { margin: 0; padding: 0; }
 ol { list-style: none; }
-h1, h2, h3 { font-family: 'Alice', Georgia, serif; font-weight: 400; line-height: 1.05; text-wrap: balance; }
+h1, h2, h3 {
+  font-family: var(--font-headings, 'Quicksand', sans-serif);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
 svg { display: block; }
 button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 :focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 6px var(--deep); }
@@ -73,11 +79,22 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .redondo { width: 42px; height: 42px; flex: none; display: grid; place-items: center; border: 0; border-radius: 50%; background: #ffffff26; }
 .redondo svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
-.ir { border: 0; border-radius: 999px; min-height: 54px; padding: 10px 30px; font: 700 18px/1.15 'Quicksand', sans-serif; color: #fff; background: linear-gradient(#ee3c88, #c4155f); box-shadow: 0 7px 0 #7d0a40, 0 16px 24px #7d0a4050, inset 0 2px 0 #ffffff80; transition: transform 0.12s, box-shadow 0.12s; }
+.ir {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  border: 0; border-radius: 999px; min-height: 54px; padding: 10px 30px;
+  font: 800 18px/1.15 var(--font-body, 'Quicksand', sans-serif); color: #fff;
+  background: linear-gradient(#ee3c88, #c4155f);
+  box-shadow: 0 7px 0 #7d0a40, 0 16px 24px #7d0a4050, inset 0 2px 0 #ffffff80;
+  transition: transform 0.12s, box-shadow 0.12s;
+}
 .ir:active { transform: translateY(6px); box-shadow: 0 1px 0 #7d0a40, inset 0 2px 0 #ffffff50; }
 .ir.oro { color: #4a2400; background: linear-gradient(#ffefbf, #efb94f); box-shadow: 0 7px 0 #94600f, 0 18px 30px #4a0a2e55, inset 0 2px 0 #fff; }
 .ir:disabled { background: #e9a5c4; box-shadow: 0 7px 0 #c47a9d; color: #5a1238; }
-.copiar { border: 2px solid #fff; border-radius: 16px; min-height: 46px; padding: 8px 18px; background: #ffe9f3; font-weight: 700; box-shadow: 0 4px 0 #f0b3cf; color: var(--ink); }
+.copiar {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  border: 2px solid #fff; border-radius: 16px; min-height: 46px; padding: 8px 18px;
+  background: #ffe9f3; font-weight: 700; box-shadow: 0 4px 0 #f0b3cf; color: var(--ink);
+}
 .copiar.wa { background: #e7f9ee; border-color: #fff; box-shadow: 0 4px 0 #a3dfb8; color: #125c31; }
 
 .frente { position: fixed; inset: 0; z-index: 8; display: grid; place-content: center; justify-items: center; gap: clamp(10px, 2vh, 18px); padding: calc(var(--top) + 32px) 24px calc(36px + env(safe-area-inset-bottom, 0px)); text-align: center; color: #fff; background: radial-gradient(60% 52% at 50% 52%, #5c0630e0 0, #5c063000 100%); transition: opacity 0.45s; overflow: auto; }
@@ -89,7 +106,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .frente p { font-size: 18px; }
 .volver { border: 0; background: none; color: #ffe3ef; text-decoration: underline; text-underline-offset: 4px; min-height: 44px; padding: 0 16px; }
 .motivo { width: min(34vw, 24vh, 180px); display: block; }
-.cursiva { font: 400 clamp(44px, 8.8vw, 82px)/1.05 var(--script); color: var(--gold-hi); text-shadow: 0 3px 0 #4a0a2e59; }
+.cursiva { font: 800 clamp(28px, 5.4vw, 56px)/1.1 var(--script); letter-spacing: 0.02em; color: var(--gold-hi); text-shadow: 0 3px 0 #4a0a2e59; }
 main { position: relative; z-index: 2; }
 
 .modal-backdrop { position: fixed; inset: 0; z-index: 50; background: #4a0a2ea6; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); display: grid; place-items: center; padding: 16px; }

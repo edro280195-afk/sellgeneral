@@ -2,6 +2,7 @@
   display: block;
   max-width: 100%;
   overflow-x: clip;
+  font-family: var(--font-body, 'Quicksand', sans-serif);
 }
 
 .reports-shell {
@@ -103,11 +104,11 @@
 .kpi-card {
   position: relative;
   overflow: hidden;
-  border-radius: 1.5rem;
-  background: rgba(255, 255, 255, 0.92);
-  border: 1px solid rgba(251, 207, 232, 0.8);
+  border-radius: var(--nenis-radius-card, 1.5rem);
+  background: var(--nenis-surface, rgba(255, 252, 254, 0.92));
+  border: 1px solid var(--nenis-border, rgba(239, 190, 215, 0.65));
   padding: 1rem;
-  box-shadow: 0 4px 16px rgba(131, 24, 67, 0.04);
+  box-shadow: var(--shadow-coquette, 0 4px 16px rgba(131, 24, 67, 0.04));
 }
 
 @media (min-width: 640px) {

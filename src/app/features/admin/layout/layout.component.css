@@ -57,8 +57,8 @@
 
 .rb-brand-copy, .rb-user-copy, .rb-mobile-brand-copy, .rb-cta-copy { display: flex; min-width: 0; flex-direction: column; }
 .rb-brand-copy strong, .rb-mobile-brand-copy strong, .rb-page-heading h1 {
-  overflow: hidden; color: var(--pd); font-family: 'Alice', var(--font-headings, 'Quicksand'), serif;
-  text-overflow: ellipsis; white-space: nowrap;
+  overflow: hidden; color: var(--pd); font-family: var(--font-headings, 'Quicksand', sans-serif);
+  font-weight: 800; letter-spacing: -.02em; text-overflow: ellipsis; white-space: nowrap;
 }
 .rb-brand-copy strong { font-size: 1.12rem; line-height: 1.1; }
 .rb-brand-copy small, .rb-mobile-brand-copy small { margin-top: 2px; color: var(--mu); font-size: .58rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
@@ -129,7 +129,7 @@
 .rb-main-area { position: relative; z-index: 1; display: flex; width: calc(100% - 270px); min-width: 0; min-height: 100svh; margin-left: 270px; flex-direction: column; }
 .rb-topbar { display: flex; min-height: 92px; align-items: center; justify-content: space-between; gap: 14px; padding: 18px 28px 14px 24px; }
 .rb-page-heading { min-width: 0; }
-.rb-page-heading p { margin: 0 0 2px; color: var(--p); font-family: 'Great Vibes', cursive; font-size: 1.7rem; line-height: 1; }
+.rb-page-heading p { margin: 0 0 2px; color: var(--p); font-family: var(--font-body, 'Quicksand', sans-serif); font-size: .78rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; line-height: 1.1; }
 .rb-page-heading h1 { margin: 0; font-size: 1.55rem; line-height: 1.12; }
 
 .rb-mobile-brand { display: none; min-width: 0; align-items: center; gap: 9px; color: inherit; text-decoration: none; }
@@ -221,7 +221,7 @@
     transform: translate3d(0, 0, 0); animation: rb-sheet-in .22s cubic-bezier(.34, 1.56, .64, 1);
   }
   .rb-sheet-handle { width: 36px; height: 4px; margin: 0 auto 10px; border-radius: 999px; background: #eab5ce; }
-  .rb-sheet-heading { display: flex; align-items: center; justify-content: space-between; padding: 2px 2px 12px; color: var(--pd); font-family: 'Alice', var(--font-headings, 'Quicksand'), serif; font-size: 1.12rem; font-weight: 800; }
+  .rb-sheet-heading { display: flex; align-items: center; justify-content: space-between; padding: 2px 2px 12px; color: var(--pd); font-family: var(--font-headings, 'Quicksand', sans-serif); font-size: 1.12rem; font-weight: 800; }
   .rb-sheet-heading button { width: 36px; height: 36px; border: 0; border-radius: 50%; color: var(--pd); background: var(--pf); font-size: 1.35rem; line-height: 1; cursor: pointer; touch-action: manipulation; }
 
   .rb-sheet-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }

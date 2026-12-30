@@ -15,6 +15,8 @@ import { AuthService } from '../../core/services/auth.service';
 import { PwaInstallService } from '../../core/services/pwa-install.service';
 import { PushNotificationService } from '../../core/services/push-notification.service';
 import { ToastService } from '../../core/services/toast.service';
+import { AppIconComponent } from '../../shared/components/app-icon/app-icon.component';
+import { AppIconName } from '../../shared/components/app-icon/app-icon.registry';
 import {
     BuyerHomeDto,
     BuyerNotificationDto,
@@ -40,7 +42,7 @@ interface OrderTeaser {
 @Component({
     selector: 'app-buyer-portal',
     standalone: true,
-    imports: [CommonModule, FormsModule, RouterLink],
+    imports: [CommonModule, FormsModule, RouterLink, AppIconComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     styleUrl: './buyer-portal.component.css',
     template: `
@@ -48,86 +50,119 @@ interface OrderTeaser {
   <div class="buyer-container">
 
     <!-- Header -->
-    <header class="buyer-header">
-      <div class="brand-cluster">
+    <header class="flex flex-wrap items-center justify-between gap-3">
+      <div class="inline-flex items-center gap-3">
         <img src="assets/brand/nenis-logo.png" alt="Neni's App" class="brand-logo" />
         <div>
-          <span class="brand-eyebrow">MIS COMPRAS · MULTI-TIENDA</span>
-          <h1 class="brand-title">
+          <span class="block text-[10px] font-extrabold tracking-[0.14em] text-pink-600">MIS COMPRAS · MULTI-TIENDA</span>
+          <h1 class="brand-title inline-flex items-center gap-1.5">
             @if (isLoggedIn() && home(); as h) {
-              ¡Hola, {{ h.displayName }}! 💖
+              <span>¡Hola, {{ h.displayName }}!</span>
+              <app-icon name="heart" [size]="20" [filled]="true" class="text-pink-500" />
             } @else {
-              Todas tus compras en un lugar 🛍️
+              <span>Todas tus compras en un lugar</span>
+              <app-icon name="shopping-bag" [size]="20" class="text-pink-600" />
             }
           </h1>
         </div>
       </div>
 
       @if (isLoggedIn()) {
-        <div class="header-actions">
+        <div class="inline-flex items-center gap-2">
           @if (auth.hasOwnerMembership()) {
-            <a routerLink="/admin" class="pill-btn pill-soft">🏪 Panel vendedora</a>
+            <a routerLink="/admin" class="pill-btn pill-soft">
+              <app-icon name="store" [size]="15" />
+              <span>Panel vendedora</span>
+            </a>
           }
-          <button type="button" class="pill-btn pill-ghost" (click)="logout()">Salir</button>
+          <button type="button" class="pill-btn pill-ghost" (click)="logout()">
+            <app-icon name="log-out" [size]="15" />
+            <span>Salir</span>
+          </button>
         </div>
       }
     </header>
 
     <!-- ═══════════════ UNAUTHENTICATED VIEW ═══════════════ -->
     @if (!isLoggedIn()) {
-      <section class="auth-grid">
+      <section class="flex flex-col gap-3.5">
         <!-- Teaser preview when arriving from an order link -->
         @if (teaser(); as t) {
-          <article class="teaser-card">
-            <div class="teaser-store">
+          <article class="bp-card teaser-card">
+            <div class="flex items-center gap-3 mb-3">
               @if (t.businessLogoUrl) {
                 <img [src]="t.businessLogoUrl" [alt]="t.businessName" class="store-avatar-img" />
               } @else {
                 <div class="store-avatar-fallback">{{ storeInitial(t.businessName) }}</div>
               }
               <div>
-                <p class="teaser-eyebrow">Pedido listo para guardar</p>
-                <h2 class="teaser-store-name">{{ t.businessName }}</h2>
+                <p class="text-[11px] font-extrabold uppercase tracking-wider text-pink-600">Pedido listo para guardar</p>
+                <h2 class="mt-0.5 text-lg font-black text-[#5a2645]">{{ t.businessName }}</h2>
               </div>
             </div>
-            <div class="teaser-meta">
-              <span>👤 {{ t.clientName }}</span>
-              <span>🛍️ {{ t.itemsCount }} artículo{{ t.itemsCount === 1 ? '' : 's' }}</span>
-              <span class="teaser-total">{{ t.total | currency:'MXN':'symbol-narrow' }}</span>
+            <div class="flex flex-wrap items-center gap-3 rounded-2xl border border-pink-100 bg-white px-3.5 py-2.5 text-[13px] font-bold text-pink-900">
+              <span class="inline-flex items-center gap-1.5">
+                <app-icon name="user" [size]="14" class="text-pink-500" />
+                <span>{{ t.clientName }}</span>
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <app-icon name="shopping-bag" [size]="14" class="text-pink-500" />
+                <span>{{ t.itemsCount }} artículo{{ t.itemsCount === 1 ? '' : 's' }}</span>
+              </span>
+              <span class="ml-auto text-base font-black text-pink-600">{{ t.total | currency:'MXN':'symbol-narrow' }}</span>
             </div>
-            <p class="teaser-note">
-              Inicia sesión o crea tu cuenta en segundos para guardar este pedido, enlazar tus otras tiendas que usen Neni's App y activar tus notificaciones ✨
+            <p class="mt-3 mb-1.5 text-[13px] leading-relaxed text-[#5a2645]">
+              Inicia sesión o crea tu cuenta en segundos para guardar este pedido, enlazar tus otras tiendas que usen Neni's App y activar tus notificaciones.
             </p>
             @if (claimToken()) {
-              <a [routerLink]="['/pedido', claimToken()]" class="back-order-link">← Volver a ver este pedido sin cuenta</a>
+              <a [routerLink]="['/pedido', claimToken()]" class="inline-flex min-h-11 items-center gap-1.5 text-xs font-extrabold text-pink-700 underline">
+                <app-icon name="arrow-left" [size]="14" />
+                <span>Volver a ver este pedido sin cuenta</span>
+              </a>
             }
           </article>
         }
 
         <!-- Value prop + PWA highlight -->
-        <article class="benefits-card">
-          <div class="benefits-badge">✨ GRATIS PARA CLIENTAS</div>
-          <h2 class="benefits-title">Instala Neni's App y lleva el control de todas tus compras</h2>
-          <p class="benefits-copy">
+        <article class="bp-card">
+          <div class="mb-2 inline-flex items-center gap-1.5 rounded-full bg-pink-100 px-3 py-1 text-[11px] font-black tracking-wider text-pink-700">
+            <app-icon name="sparkles" [size]="12" />
+            <span>GRATIS PARA CLIENTAS</span>
+          </div>
+          <h2 class="mb-1.5 text-lg font-black text-pink-900">Instala Neni's App y lleva el control de todas tus compras</h2>
+          <p class="mb-3.5 text-sm leading-relaxed text-[#5a2645]">
             No importa con cuántas vendedoras compres: si usan <strong>Neni's App</strong>, aquí ves todos tus pedidos, saldos, entregas en vivo y puntos juntos.
           </p>
-          <ul class="benefits-list">
-            <li><span>🏪</span><div><strong>Todas tus vendedoras en una sola app</strong><small>Tus pedidos, comprobantes y puntos organizados por tienda.</small></div></li>
-            <li><span>🔔</span><div><strong>Notificaciones en tiempo real</strong><small>Entérate cuando confirmen tu pago, armen tu paquete o el repartidor vaya en camino.</small></div></li>
-            <li><span>📲</span><div><strong>Se instala directo desde tu navegador</strong><small>Sin descargar de Play Store ni App Store y sin ocupar espacio.</small></div></li>
+          <ul class="m-0 flex list-none flex-col gap-3 p-0 text-[13px]">
+            <li class="flex items-start gap-3">
+              <span class="icon-tile icon-tile-sm"><app-icon name="store" [size]="17" /></span>
+              <div><strong class="block font-extrabold text-[#5a2645]">Todas tus vendedoras en una sola app</strong><small class="text-[#93627e]">Tus pedidos, comprobantes y puntos organizados por tienda.</small></div>
+            </li>
+            <li class="flex items-start gap-3">
+              <span class="icon-tile icon-tile-sm icon-tile-violet"><app-icon name="bell" [size]="17" /></span>
+              <div><strong class="block font-extrabold text-[#5a2645]">Notificaciones en tiempo real</strong><small class="text-[#93627e]">Entérate cuando confirmen tu pago, armen tu paquete o el repartidor vaya en camino.</small></div>
+            </li>
+            <li class="flex items-start gap-3">
+              <span class="icon-tile icon-tile-sm icon-tile-rose"><app-icon name="smartphone" [size]="17" /></span>
+              <div><strong class="block font-extrabold text-[#5a2645]">Se instala directo desde tu navegador</strong><small class="text-[#93627e]">Sin descargar de Play Store ni App Store y sin ocupar espacio.</small></div>
+            </li>
           </ul>
 
           @if (pwaInstall.canInstall()) {
-            <button type="button" class="cta-install-inline" (click)="installPwa()">
-              📲 Instalar Neni's App en mi celular
+            <button type="button" class="cta-primary mt-4" (click)="installPwa()">
+              <app-icon name="smartphone" [size]="17" />
+              <span>Instalar Neni's App en mi celular</span>
             </button>
           } @else if (pwaInstall.isInstalled()) {
-            <div class="installed-pill">✅ Ya estás usando Neni's App instalada</div>
+            <div class="mt-3.5 flex items-center justify-center gap-1.5 rounded-2xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-extrabold text-emerald-800">
+              <app-icon name="check-circle" [size]="16" />
+              <span>Ya estás usando Neni's App instalada</span>
+            </div>
           }
         </article>
 
         <!-- Auth form card -->
-        <article class="auth-card">
+        <article class="bp-card">
           <div class="auth-tabs" role="tablist">
             <button type="button" role="tab" [attr.aria-selected]="authMode() === 'register'"
                     class="auth-tab" [class.active]="authMode() === 'register'"
@@ -141,7 +176,7 @@ interface OrderTeaser {
             </button>
           </div>
 
-          <form class="auth-form" (ngSubmit)="submitAuth()">
+          <form class="flex flex-col gap-3.5" (ngSubmit)="submitAuth()">
             @if (authMode() === 'register') {
               <div class="field">
                 <label for="buyer-name">Tu nombre</label>
@@ -154,8 +189,8 @@ interface OrderTeaser {
               <label for="buyer-phone">Tu celular (10 dígitos)</label>
               <input id="buyer-phone" type="tel" inputmode="tel" [(ngModel)]="phone" name="phone"
                      placeholder="Ej. 8671234567" autocomplete="tel-national" required maxlength="20" />
-              <small class="field-hint">
-                Usamos tu teléfono para encontrar automáticamente tus pedidos con todas las vendedoras que usan Neni's App 💖
+              <small class="text-xs text-[#93627e]">
+                Usamos tu teléfono para encontrar automáticamente tus pedidos con todas las vendedoras que usan Neni's App.
               </small>
             </div>
 
@@ -168,7 +203,8 @@ interface OrderTeaser {
                        [autocomplete]="authMode() === 'register' ? 'new-password' : 'current-password'"
                        required maxlength="128" />
                 <button type="button" class="pass-toggle" (click)="showPassword.set(!showPassword())">
-                  {{ showPassword() ? 'Ocultar' : 'Ver' }}
+                  <app-icon [name]="showPassword() ? 'eye-off' : 'eye'" [size]="15" />
+                  <span>{{ showPassword() ? 'Ocultar' : 'Ver' }}</span>
                 </button>
               </div>
             </div>
@@ -184,30 +220,38 @@ interface OrderTeaser {
               <label class="consent-row">
                 <input type="checkbox" [(ngModel)]="acceptedLegal" name="acceptedLegal" />
                 <span>
-                  Acepto los <a href="https://nenisapp.com/terms.html" target="_blank" rel="noopener">Términos</a>
-                  y el <a href="https://nenisapp.com/privacy.html" target="_blank" rel="noopener">Aviso de privacidad</a>.
+                  Acepto los <a href="https://nenisapp.com/terms.html" target="_blank" rel="noopener" class="font-extrabold text-pink-600">Términos</a>
+                  y el <a href="https://nenisapp.com/privacy.html" target="_blank" rel="noopener" class="font-extrabold text-pink-600">Aviso de privacidad</a>.
                 </span>
               </label>
             }
 
             @if (authError()) {
-              <div class="error-box" role="alert">⚠️ {{ authError() }}</div>
+              <div class="flex items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[13px] font-bold text-rose-700" role="alert">
+                <app-icon name="alert-triangle" [size]="16" />
+                <span>{{ authError() }}</span>
+              </div>
             }
 
-            <button type="submit" class="cta-primary" [disabled]="authLoading()">
+            <button type="submit" class="cta-primary min-h-[50px]" [disabled]="authLoading()">
               @if (authLoading()) {
-                Entrando...
+                <span>Entrando...</span>
               } @else if (authMode() === 'register') {
-                ✨ Crear cuenta y ver mis compras
+                <app-icon name="sparkles" [size]="17" />
+                <span>Crear cuenta y ver mis compras</span>
               } @else {
-                🛍️ Entrar a mis compras
+                <app-icon name="shopping-bag" [size]="17" />
+                <span>Entrar a mis compras</span>
               }
             </button>
           </form>
 
-          <p class="seller-link-note">
+          <p class="mt-3.5 text-center text-xs text-pink-900">
             ¿Eres vendedora y quieres administrar tu tienda?
-            <a routerLink="/login">Inicia sesión aquí →</a>
+            <a routerLink="/login" class="inline-flex items-center gap-1 font-extrabold text-pink-600">
+              <span>Inicia sesión aquí</span>
+              <app-icon name="arrow-right" [size]="13" />
+            </a>
           </p>
         </article>
       </section>
@@ -215,36 +259,38 @@ interface OrderTeaser {
       <!-- ═══════════════ AUTHENTICATED BUYER DASHBOARD ═══════════════ -->
 
       <!-- Quick KPI / Points + Action Strip -->
-      <section class="action-strip">
+      <section class="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <!-- PWA Install Card -->
         @if (!pwaInstall.isInstalled()) {
-          <article class="promo-card promo-install">
-            <div class="promo-head">
-              <span class="promo-icon">📲</span>
+          <article class="bp-card promo-install flex flex-col justify-between gap-3">
+            <div class="flex items-start gap-3">
+              <span class="icon-tile"><app-icon name="smartphone" [size]="20" /></span>
               <div>
-                <h3>Instala Neni's App en tu celular</h3>
-                <p>Abre todas tus compras con un toque y recibe notificaciones como app nativa.</p>
+                <h3 class="text-sm font-black text-[#5a2645]">Instala Neni's App en tu celular</h3>
+                <p class="mt-1 text-xs leading-relaxed text-[#93627e]">Abre todas tus compras con un toque y recibe notificaciones como app nativa.</p>
               </div>
             </div>
             @if (pwaInstall.canInstall()) {
               <button type="button" class="promo-btn promo-btn-pink" (click)="installPwa()">
-                📲 Instalar ahora
+                <app-icon name="download" [size]="16" />
+                <span>Instalar ahora</span>
               </button>
             } @else {
               <button type="button" class="promo-btn promo-btn-outline" (click)="showInstallGuide.set(!showInstallGuide())">
-                {{ showInstallGuide() ? 'Ocultar pasos' : 'Ver cómo instalarla (2 pasos)' }}
+                <app-icon [name]="showInstallGuide() ? 'chevron-up' : 'smartphone'" [size]="16" />
+                <span>{{ showInstallGuide() ? 'Ocultar pasos' : 'Ver cómo instalarla (2 pasos)' }}</span>
               </button>
             }
             @if (showInstallGuide()) {
-              <div class="install-steps">
+              <div class="flex flex-col gap-1.5 rounded-2xl border border-dashed border-pink-400 bg-white p-3 text-xs leading-relaxed">
                 @if (pwaInstall.isInAppBrowser()) {
-                  <p><strong>1.</strong> Toca el menú <strong>⋯</strong> o <strong>⋮</strong> arriba y elige <strong>"Abrir en Chrome"</strong> o <strong>"Abrir en Safari"</strong>.</p>
+                  <p><strong>1.</strong> Toca el menú de opciones arriba y elige <strong>"Abrir en Chrome"</strong> o <strong>"Abrir en Safari"</strong>.</p>
                   <p><strong>2.</strong> Ya en tu navegador, toca <strong>"Instalar app"</strong> o <strong>"Agregar a pantalla de inicio"</strong>.</p>
                 } @else if (pwaInstall.isIos()) {
-                  <p><strong>1.</strong> Toca el botón <strong>Compartir ⬆️</strong> en la barra inferior de Safari.</p>
-                  <p><strong>2.</strong> Desliza y elige <strong>"Agregar a pantalla de inicio" ➕</strong> y luego <strong>Agregar</strong>.</p>
+                  <p><strong>1.</strong> Toca el botón <strong>Compartir</strong> <app-icon name="share" [size]="13" /> en la barra inferior de Safari.</p>
+                  <p><strong>2.</strong> Desliza y elige <strong>"Agregar a pantalla de inicio"</strong> <app-icon name="plus" [size]="13" /> y luego <strong>Agregar</strong>.</p>
                 } @else {
-                  <p><strong>1.</strong> Toca el menú <strong>⋮</strong> en la esquina superior derecha de tu navegador.</p>
+                  <p><strong>1.</strong> Toca el menú de opciones en la esquina superior derecha de tu navegador.</p>
                   <p><strong>2.</strong> Elige <strong>"Instalar aplicación"</strong> o <strong>"Agregar a pantalla principal"</strong>.</p>
                 }
               </div>
@@ -253,57 +299,64 @@ interface OrderTeaser {
         }
 
         <!-- Push Notifications Card -->
-        <article class="promo-card" [class.promo-push-active]="pushState() === 'active'" [class.promo-push]="pushState() !== 'active'">
-          <div class="promo-head">
-            <span class="promo-icon">{{ pushState() === 'active' ? '🔔' : '🔕' }}</span>
+        <article class="bp-card flex flex-col justify-between gap-3" [class.promo-push-active]="pushState() === 'active'" [class.promo-push]="pushState() !== 'active'">
+          <div class="flex items-start gap-3">
+            <span class="icon-tile" [class.icon-tile-emerald]="pushState() === 'active'" [class.icon-tile-violet]="pushState() !== 'active'">
+              <app-icon [name]="pushState() === 'active' ? 'bell' : 'bell-off'" [size]="20" />
+            </span>
             <div>
               @if (pushState() === 'active') {
-                <h3>Notificaciones activas ✨</h3>
-                <p>Te avisaremos de pagos confirmados y entregas de todas tus tiendas.</p>
+                <h3 class="text-sm font-black text-[#5a2645]">Notificaciones activas</h3>
+                <p class="mt-1 text-xs leading-relaxed text-[#93627e]">Te avisaremos de pagos confirmados y entregas de todas tus tiendas.</p>
               } @else if (pushState() === 'ios-needs-pwa') {
-                <h3>Activa tus notificaciones</h3>
-                <p>En iPhone, primero agrega Neni's App a tu pantalla de inicio y ábrela desde ahí para activar avisos.</p>
+                <h3 class="text-sm font-black text-[#5a2645]">Activa tus notificaciones</h3>
+                <p class="mt-1 text-xs leading-relaxed text-[#93627e]">En iPhone, primero agrega Neni's App a tu pantalla de inicio y ábrela desde ahí para activar avisos.</p>
               } @else if (pushState() === 'denied') {
-                <h3>Notificaciones bloqueadas</h3>
-                <p>Permítelas desde los ajustes de tu navegador (icono de candado junto a la dirección) para recibir avisos.</p>
+                <h3 class="text-sm font-black text-[#5a2645]">Notificaciones bloqueadas</h3>
+                <p class="mt-1 text-xs leading-relaxed text-[#93627e]">Permítelas desde los ajustes de tu navegador (icono de candado junto a la dirección) para recibir avisos.</p>
               } @else {
-                <h3>Activa tus notificaciones</h3>
-                <p>Recibe avisos de tus pedidos, pagos confirmados y repartidor en camino de todas tus vendedoras.</p>
+                <h3 class="text-sm font-black text-[#5a2645]">Activa tus notificaciones</h3>
+                <p class="mt-1 text-xs leading-relaxed text-[#93627e]">Recibe avisos de tus pedidos, pagos confirmados y repartidor en camino de todas tus vendedoras.</p>
               }
             </div>
           </div>
 
           @if (pushState() === 'prompt' || pushState() === 'idle') {
             <button type="button" class="promo-btn promo-btn-pink" [disabled]="enablingPush()" (click)="enableBuyerPush()">
-              {{ enablingPush() ? 'Activando...' : '🔔 Activar notificaciones' }}
+              <app-icon name="bell" [size]="16" />
+              <span>{{ enablingPush() ? 'Activando...' : 'Activar notificaciones' }}</span>
             </button>
           } @else if (pushState() === 'active') {
-            <span class="active-badge">✅ Conectado</span>
+            <span class="inline-flex self-start items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1.5 text-xs font-black text-emerald-800">
+              <app-icon name="check-circle" [size]="15" />
+              <span>Conectado</span>
+            </span>
           }
         </article>
       </section>
 
       <!-- Discovered Stores by Phone (Fan-out Claiming) -->
       @if (candidates().length > 0) {
-        <section class="discover-card">
-          <div class="discover-head">
-            <span class="discover-emoji">✨</span>
+        <section class="bp-card discover-card">
+          <div class="mb-3 flex items-start gap-3">
+            <span class="icon-tile icon-tile-amber"><app-icon name="sparkles" [size]="20" /></span>
             <div>
-              <h2>¡Encontramos compras tuyas en otras tiendas!</h2>
-              <p>Con tu número de teléfono detectamos estas vendedoras que usan Neni's App. Toca para vincularlas a tu cuenta:</p>
+              <h2 class="text-sm font-black text-[#5a2645]">¡Encontramos compras tuyas en otras tiendas!</h2>
+              <p class="mt-1 text-xs leading-relaxed text-[#93627e]">Con tu número de teléfono detectamos estas vendedoras que usan Neni's App. Toca para vincularlas a tu cuenta:</p>
             </div>
           </div>
-          <div class="discover-list">
+          <div class="flex flex-col gap-2">
             @for (cand of candidates(); track cand.clientId) {
-              <div class="discover-item">
-                <div class="discover-info">
-                  <strong>{{ cand.businessName }}</strong>
-                  <span>Registrada como "{{ cand.clientName }}" · {{ cand.ordersCount }} pedido{{ cand.ordersCount === 1 ? '' : 's' }}</span>
+              <div class="flex items-center justify-between gap-3 rounded-2xl border border-pink-200 bg-white px-3.5 py-2.5">
+                <div>
+                  <strong class="block text-sm text-[#5a2645]">{{ cand.businessName }}</strong>
+                  <span class="text-xs text-pink-800">Registrada como "{{ cand.clientName }}" · {{ cand.ordersCount }} pedido{{ cand.ordersCount === 1 ? '' : 's' }}</span>
                 </div>
                 <button type="button" class="btn-claim"
                         [disabled]="claimingId() === cand.clientId"
                         (click)="claimCandidate(cand)">
-                  {{ claimingId() === cand.clientId ? 'Vinculando...' : 'Vincular ✨' }}
+                  <app-icon name="link" [size]="14" />
+                  <span>{{ claimingId() === cand.clientId ? 'Vinculando...' : 'Vincular' }}</span>
                 </button>
               </div>
             }
@@ -313,25 +366,32 @@ interface OrderTeaser {
 
       <!-- Active Order Spotlight -->
       @if (home()?.activeOrder; as ao) {
-        <section class="active-order-card">
-          <div class="active-order-top">
-            <span class="store-chip">
+        <section class="bp-card active-order-card">
+          <div class="mb-2.5 flex items-start justify-between gap-2">
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-xs font-extrabold">
               <span class="store-dot" [style.background]="ao.brandPrimaryColor || '#ec4899'"></span>
               {{ ao.businessName }}
             </span>
-            <span class="status-pill">{{ statusLabel(ao.status) }}</span>
+            <span class="status-pill">
+              <app-icon [name]="statusIcon(ao.status)" [size]="13" />
+              <span>{{ statusLabel(ao.status) }}</span>
+            </span>
           </div>
-          <div class="active-order-body">
+          <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p class="active-order-kicker">Tu próximo pedido activo</p>
-              <h3>Pedido #{{ ao.orderNumber || ao.orderId }} · {{ ao.total | currency:'MXN':'symbol-narrow' }}</h3>
+              <p class="text-[11px] font-extrabold uppercase tracking-wider opacity-90">Tu próximo pedido activo</p>
+              <h3 class="mt-0.5 text-lg font-black">Pedido #{{ ao.orderNumber || ao.orderId }} · {{ ao.total | currency:'MXN':'symbol-narrow' }}</h3>
               @if (ao.scheduledDeliveryDate) {
-                <p class="active-order-date">📅 Entrega: {{ ao.scheduledDeliveryDate | date:"EEEE d 'de' MMMM" }}</p>
+                <p class="mt-1 inline-flex items-center gap-1.5 text-xs opacity-95">
+                  <app-icon name="calendar" [size]="14" />
+                  <span>Entrega: {{ ao.scheduledDeliveryDate | date:"EEEE d 'de' MMMM" }}</span>
+                </p>
               }
             </div>
             @if (ao.accessToken) {
               <a [routerLink]="['/pedido', ao.accessToken]" class="cta-track">
-                Ver pedido y rastrear →
+                <span>Ver pedido y rastrear</span>
+                <app-icon name="arrow-right" [size]="15" />
               </a>
             }
           </div>
@@ -340,18 +400,21 @@ interface OrderTeaser {
 
       <!-- Summary Counters -->
       @if (home(); as h) {
-        <section class="kpi-row">
-          <div class="kpi-box">
-            <span class="kpi-val">{{ h.stores.length }}</span>
-            <span class="kpi-lbl">Tiendas vinculadas</span>
+        <section class="grid grid-cols-3 gap-2.5">
+          <div class="rounded-2xl border border-pink-200/75 bg-white/92 px-2.5 py-3 text-center">
+            <span class="inline-flex items-center justify-center text-lg font-black text-pink-900">{{ h.stores.length }}</span>
+            <span class="mt-0.5 block text-[11px] font-bold text-[#93627e]">Tiendas vinculadas</span>
           </div>
-          <div class="kpi-box">
-            <span class="kpi-val">💎 {{ h.totalPoints }}</span>
-            <span class="kpi-lbl">Puntos acumulados</span>
+          <div class="rounded-2xl border border-pink-200/75 bg-white/92 px-2.5 py-3 text-center">
+            <span class="inline-flex items-center justify-center gap-1 text-lg font-black text-pink-900">
+              <app-icon name="gem" [size]="17" class="text-violet-600" />
+              <span>{{ h.totalPoints }}</span>
+            </span>
+            <span class="mt-0.5 block text-[11px] font-bold text-[#93627e]">Puntos acumulados</span>
           </div>
-          <div class="kpi-box">
-            <span class="kpi-val">{{ ordersTotal() }}</span>
-            <span class="kpi-lbl">Pedidos en vista</span>
+          <div class="rounded-2xl border border-pink-200/75 bg-white/92 px-2.5 py-3 text-center">
+            <span class="inline-flex items-center justify-center text-lg font-black text-pink-900">{{ ordersTotal() }}</span>
+            <span class="mt-0.5 block text-[11px] font-bold text-[#93627e]">Pedidos en vista</span>
           </div>
         </section>
       }
@@ -360,15 +423,18 @@ interface OrderTeaser {
       <nav class="portal-tabs" role="tablist">
         <button type="button" role="tab" class="portal-tab" [class.active]="activeTab() === 'orders'"
                 (click)="activeTab.set('orders')">
-          🛍️ Mis Compras
+          <app-icon name="shopping-bag" [size]="15" />
+          <span>Mis Compras</span>
         </button>
         <button type="button" role="tab" class="portal-tab" [class.active]="activeTab() === 'stores'"
                 (click)="activeTab.set('stores')">
-          🏪 Mis Tiendas ({{ home()?.stores?.length || 0 }})
+          <app-icon name="store" [size]="15" />
+          <span>Mis Tiendas ({{ home()?.stores?.length || 0 }})</span>
         </button>
         <button type="button" role="tab" class="portal-tab" [class.active]="activeTab() === 'notifications'"
                 (click)="openNotificationsTab()">
-          🔔 Avisos
+          <app-icon name="bell" [size]="15" />
+          <span>Avisos</span>
           @if (unreadCount() > 0) {
             <span class="unread-badge">{{ unreadCount() }}</span>
           }
@@ -377,9 +443,9 @@ interface OrderTeaser {
 
       <!-- TAB 1: ORDERS -->
       @if (activeTab() === 'orders') {
-        <section class="orders-section">
-          <div class="filter-bar">
-            <div class="chip-group">
+        <section>
+          <div class="mb-3.5 flex flex-col gap-2">
+            <div class="flex flex-wrap gap-2">
               <button type="button" class="filter-chip" [class.active]="orderFilter() === 'open'"
                       (click)="setOrderFilter('open')">En curso</button>
               <button type="button" class="filter-chip" [class.active]="orderFilter() === 'all'"
@@ -389,7 +455,7 @@ interface OrderTeaser {
             </div>
 
             @if ((home()?.stores?.length || 0) > 1) {
-              <div class="store-filter-scroll">
+              <div class="flex gap-2 overflow-x-auto pb-1">
                 <button type="button" class="store-pill" [class.active]="selectedBusinessId() === null"
                         (click)="setStoreFilter(null)">Todas las tiendas</button>
                 @for (s of home()?.stores || []; track s.businessId) {
@@ -406,23 +472,23 @@ interface OrderTeaser {
           @if (loadingOrders()) {
             <div class="empty-state">
               <div class="spinner"></div>
-              <p>Cargando tus compras...</p>
+              <p class="text-sm text-[#5a2645]">Cargando tus compras...</p>
             </div>
           } @else if (orders().length === 0) {
             <div class="empty-state">
-              <span class="empty-emoji">🛍️</span>
-              <h3>Aún no hay pedidos en este filtro</h3>
-              <p>Cuando una vendedora que use Neni's App te comparta el enlace de tu pedido, toca <strong>"Guardar en Mis Compras"</strong> y aparecerá aquí automáticamente.</p>
+              <span class="icon-tile icon-tile-lg"><app-icon name="shopping-bag" [size]="28" /></span>
+              <h3 class="mt-3 mb-1.5 text-base font-black text-pink-900">Aún no hay pedidos en este filtro</h3>
+              <p class="mx-auto mb-3.5 max-w-md text-[13px] leading-relaxed">Cuando una vendedora que use Neni's App te comparta el enlace de tu pedido, toca <strong>"Guardar en Mis Compras"</strong> y aparecerá aquí automáticamente.</p>
               @if (orderFilter() !== 'all') {
                 <button type="button" class="pill-btn pill-soft" (click)="setOrderFilter('all')">Ver todos mis pedidos</button>
               }
             </div>
           } @else {
-            <div class="order-cards">
+            <div class="flex flex-col gap-3">
               @for (o of orders(); track o.orderId) {
-                <article class="order-card">
-                  <div class="order-card-head">
-                    <div class="order-store-row">
+                <article class="bp-card">
+                  <div class="mb-2.5 flex items-start justify-between gap-2">
+                    <div class="flex items-center gap-3">
                       @if (o.logoUrl) {
                         <img [src]="o.logoUrl" [alt]="o.businessName" class="store-avatar-sm" />
                       } @else {
@@ -431,24 +497,34 @@ interface OrderTeaser {
                         </div>
                       }
                       <div>
-                        <strong class="order-store-name">{{ o.businessName }}</strong>
-                        <span class="order-sub">Pedido #{{ o.orderNumber || o.orderId }} · {{ o.createdAt | date:'d MMM yyyy' }}</span>
+                        <strong class="block text-[15px] font-black text-[#5a2645]">{{ o.businessName }}</strong>
+                        <span class="block text-xs text-[#93627e]">Pedido #{{ o.orderNumber || o.orderId }} · {{ o.createdAt | date:'d MMM yyyy' }}</span>
                       </div>
                     </div>
-                    <span class="status-pill" [attr.data-status]="o.status">{{ statusLabel(o.status) }}</span>
+                    <span class="status-pill" [attr.data-status]="o.status">
+                      <app-icon [name]="statusIcon(o.status)" [size]="13" />
+                      <span>{{ statusLabel(o.status) }}</span>
+                    </span>
                   </div>
 
-                  <div class="order-card-meta">
-                    <span>🛍️ {{ o.itemsCount }} artículo{{ o.itemsCount === 1 ? '' : 's' }}</span>
+                  <div class="flex flex-wrap items-center gap-3 border-y border-dashed border-pink-200 py-2 text-[13px]">
+                    <span class="inline-flex items-center gap-1.5">
+                      <app-icon name="shopping-bag" [size]="14" class="text-pink-500" />
+                      <span>{{ o.itemsCount }} artículo{{ o.itemsCount === 1 ? '' : 's' }}</span>
+                    </span>
                     @if (o.scheduledDeliveryDate) {
-                      <span>📅 {{ o.scheduledDeliveryDate | date:'d MMM' }}</span>
+                      <span class="inline-flex items-center gap-1.5">
+                        <app-icon name="calendar" [size]="14" class="text-pink-500" />
+                        <span>{{ o.scheduledDeliveryDate | date:'d MMM' }}</span>
+                      </span>
                     }
-                    <strong class="order-price">{{ o.total | currency:'MXN':'symbol-narrow' }}</strong>
+                    <strong class="ml-auto text-base font-black text-pink-600">{{ o.total | currency:'MXN':'symbol-narrow' }}</strong>
                   </div>
 
                   @if (o.accessToken) {
                     <a [routerLink]="['/pedido', o.accessToken]" class="order-open-link">
-                      Abrir detalle, pagos y rastreo →
+                      <span>Abrir detalle, pagos y rastreo</span>
+                      <app-icon name="arrow-right" [size]="14" />
                     </a>
                   }
                 </article>
@@ -456,7 +532,7 @@ interface OrderTeaser {
             </div>
 
             @if (orders().length < ordersTotal()) {
-              <div class="load-more-wrap">
+              <div class="mt-4 text-center">
                 <button type="button" class="pill-btn pill-soft" [disabled]="loadingMore()" (click)="loadMoreOrders()">
                   {{ loadingMore() ? 'Cargando...' : 'Cargar más pedidos' }}
                 </button>
@@ -468,18 +544,18 @@ interface OrderTeaser {
 
       <!-- TAB 2: STORES -->
       @if (activeTab() === 'stores') {
-        <section class="stores-section">
+        <section>
           @if ((home()?.stores?.length || 0) === 0) {
             <div class="empty-state">
-              <span class="empty-emoji">🏪</span>
-              <h3>Todavía no tienes tiendas vinculadas</h3>
-              <p>Abre cualquier enlace de pedido que te envíe tu vendedora y toca <strong>"Guardar en Mis Compras"</strong> para agregar su tienda aquí.</p>
+              <span class="icon-tile icon-tile-lg"><app-icon name="store" [size]="28" /></span>
+              <h3 class="mt-3 mb-1.5 text-base font-black text-pink-900">Todavía no tienes tiendas vinculadas</h3>
+              <p class="mx-auto max-w-md text-[13px] leading-relaxed">Abre cualquier enlace de pedido que te envíe tu vendedora y toca <strong>"Guardar en Mis Compras"</strong> para agregar su tienda aquí.</p>
             </div>
           } @else {
-            <div class="store-grid">
+            <div class="mb-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
               @for (s of home()?.stores || []; track s.businessId) {
-                <article class="store-card">
-                  <div class="store-card-top">
+                <article class="bp-card">
+                  <div class="mb-3 flex items-center gap-3">
                     @if (s.logoUrl) {
                       <img [src]="s.logoUrl" [alt]="s.name" class="store-avatar-img" />
                     } @else {
@@ -487,37 +563,48 @@ interface OrderTeaser {
                         {{ storeInitial(s.name) }}
                       </div>
                     }
-                    <div class="store-card-info">
-                      <h3>{{ s.name }}</h3>
-                      <div class="store-tags">
-                        <span class="points-tag">💎 {{ s.points }} pts</span>
+                    <div>
+                      <h3 class="text-[15px] font-black text-[#5a2645]">{{ s.name }}</h3>
+                      <div class="mt-1 flex flex-wrap gap-1.5">
+                        <span class="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2.5 py-0.5 text-xs font-extrabold text-violet-700">
+                          <app-icon name="gem" [size]="12" />
+                          <span>{{ s.points }} pts</span>
+                        </span>
                         @if (s.isLive) {
-                          <span class="live-tag">🔴 EN VIVO</span>
+                          <span class="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-black text-rose-700">
+                            <span class="h-2 w-2 rounded-full bg-rose-600" aria-hidden="true"></span>
+                            <span>EN VIVO</span>
+                          </span>
                         }
                       </div>
                     </div>
                   </div>
                   <button type="button" class="store-view-btn" (click)="viewStoreOrders(s.businessId)">
-                    Ver mis compras en esta tienda →
+                    <span>Ver mis compras en esta tienda</span>
+                    <app-icon name="arrow-right" [size]="14" />
                   </button>
                 </article>
               }
             </div>
           }
 
-          <div class="info-banner">
-            💡 <strong>¿Compras con otra vendedora que usa Neni's App?</strong> Cuando te mande el enlace de tu pedido, ábrelo y toca <em>"Guardar pedido en Mis Compras"</em>; quedará conectada aquí para siempre.
+          <div class="flex items-start gap-2.5 rounded-2xl border border-dashed border-pink-400 bg-white/90 px-4 py-3.5 text-xs leading-relaxed">
+            <app-icon name="lightbulb" [size]="18" class="text-pink-600 shrink-0" />
+            <span>
+              <strong>¿Compras con otra vendedora que usa Neni's App?</strong> Cuando te mande el enlace de tu pedido, ábrelo y toca <em>"Guardar pedido en Mis Compras"</em>; quedará conectada aquí para siempre.
+            </span>
           </div>
         </section>
       }
 
       <!-- TAB 3: NOTIFICATIONS -->
       @if (activeTab() === 'notifications') {
-        <section class="notif-section">
+        <section>
           @if (notifications().length > 0 && unreadCount() > 0) {
-            <div class="notif-toolbar">
+            <div class="mb-2.5 flex justify-end">
               <button type="button" class="pill-btn pill-soft" (click)="markAllRead()">
-                ✓ Marcar todo como leído
+                <app-icon name="check" [size]="15" />
+                <span>Marcar todo como leído</span>
               </button>
             </div>
           }
@@ -525,26 +612,26 @@ interface OrderTeaser {
           @if (loadingNotifications()) {
             <div class="empty-state">
               <div class="spinner"></div>
-              <p>Cargando tus avisos...</p>
+              <p class="text-sm text-[#5a2645]">Cargando tus avisos...</p>
             </div>
           } @else if (notifications().length === 0) {
             <div class="empty-state">
-              <span class="empty-emoji">🔔</span>
-              <h3>Aún no tienes notificaciones</h3>
-              <p>Aquí verás avisos cuando confirmen tus pagos, preparen tus pedidos o el repartidor esté en camino.</p>
+              <span class="icon-tile icon-tile-lg icon-tile-violet"><app-icon name="bell" [size]="28" /></span>
+              <h3 class="mt-3 mb-1.5 text-base font-black text-pink-900">Aún no tienes notificaciones</h3>
+              <p class="mx-auto max-w-md text-[13px] leading-relaxed">Aquí verás avisos cuando confirmen tus pagos, preparen tus pedidos o el repartidor esté en camino.</p>
             </div>
           } @else {
-            <div class="notif-list">
+            <div class="flex flex-col gap-2.5">
               @for (n of notifications(); track n.id) {
                 <button type="button" class="notif-item" [class.unread]="!n.readAt" (click)="openNotification(n)">
-                  <div class="notif-dot" [style.background]="n.brandPrimaryColor || '#ec4899'"></div>
-                  <div class="notif-body">
-                    <div class="notif-top">
-                      <span class="notif-store">{{ n.businessName }}</span>
-                      <span class="notif-date">{{ n.createdAt | date:'d MMM, h:mm a' }}</span>
+                  <div class="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" [style.background]="n.brandPrimaryColor || '#ec4899'"></div>
+                  <div class="min-w-0 flex-1">
+                    <div class="mb-0.5 flex justify-between gap-2 text-xs text-pink-800">
+                      <span class="font-extrabold">{{ n.businessName }}</span>
+                      <span>{{ n.createdAt | date:'d MMM, h:mm a' }}</span>
                     </div>
-                    <strong class="notif-title">{{ n.title }}</strong>
-                    <p class="notif-msg">{{ n.message }}</p>
+                    <strong class="block text-sm text-[#5a2645]">{{ n.title }}</strong>
+                    <p class="mt-0.5 text-xs leading-relaxed text-[#5a2645]">{{ n.message }}</p>
                   </div>
                 </button>
               }
@@ -554,8 +641,10 @@ interface OrderTeaser {
       }
     }
 
-    <footer class="buyer-footer">
-      Hecho con 🎀 por Neni's App · Tus compras siempre contigo
+    <footer class="mt-6 flex items-center justify-center gap-1.5 text-center text-xs font-bold text-pink-700/80">
+      <span>Hecho con</span>
+      <app-icon name="heart" [size]="13" [filled]="true" class="text-pink-500" />
+      <span>por Neni's App · Tus compras siempre contigo</span>
     </footer>
   </div>
 </div>
@@ -696,7 +785,7 @@ export class BuyerPortalComponent implements OnInit {
                 try {
                     localStorage.setItem('nenis_portal_mode', 'buyer');
                 } catch { /* ignore */ }
-                this.toast.success(registering ? '¡Cuenta lista! Bienvenida a Neni’s 💖' : '¡Bienvenida de vuelta! 💖');
+                this.toast.success(registering ? '¡Cuenta lista! Bienvenida a Neni’s.' : '¡Bienvenida de vuelta!');
                 void this.initializeAuthenticatedPortal(this.claimToken());
             },
             error: (err) => {
@@ -716,7 +805,7 @@ export class BuyerPortalComponent implements OnInit {
             try {
                 const res = await firstValueFrom(this.api.claimByOrderToken(token));
                 if (res?.businessName) {
-                    this.toast.success(`✅ Guardamos tus compras de ${res.businessName} ✨`);
+                    this.toast.success(`Guardamos tus compras de ${res.businessName}.`);
                 }
             } catch (err: any) {
                 if (err?.status === 409) {
@@ -805,7 +894,7 @@ export class BuyerPortalComponent implements OnInit {
         this.api.claimByPhone(cand.clientId).subscribe({
             next: () => {
                 this.claimingId.set(null);
-                this.toast.success(`🏪 ¡${cand.businessName} vinculada a tus compras!`);
+                this.toast.success(`¡${cand.businessName} vinculada a tus compras!`);
                 this.refreshAll();
             },
             error: (err) => {
@@ -851,7 +940,7 @@ export class BuyerPortalComponent implements OnInit {
             next: () => {
                 const now = new Date().toISOString();
                 this.notifications.update(list => list.map(i => ({ ...i, readAt: i.readAt || now })));
-                this.toast.success('Avisos marcados como leídos ✨');
+                this.toast.success('Avisos marcados como leídos.');
             }
         });
     }
@@ -859,7 +948,7 @@ export class BuyerPortalComponent implements OnInit {
     async installPwa(): Promise<void> {
         const result = await this.pwaInstall.install();
         if (result === 'accepted') {
-            this.toast.success('🎉 ¡Neni’s App instalada en tu celular!');
+            this.toast.success('¡Neni’s App instalada en tu celular!');
             void this.checkPushStatus();
         }
     }
@@ -901,7 +990,7 @@ export class BuyerPortalComponent implements OnInit {
             }
             await this.push.subscribeToNotifications('buyer');
             this.pushState.set('active');
-            this.toast.success('🔔 ¡Notificaciones activadas para todas tus tiendas!');
+            this.toast.success('¡Notificaciones activadas para todas tus tiendas!');
         } catch {
             this.toast.error('No pudimos activar las notificaciones en este navegador.');
         } finally {
@@ -922,16 +1011,31 @@ export class BuyerPortalComponent implements OnInit {
 
     statusLabel(status: string): string {
         switch (status) {
-            case 'Pending': return '⏳ Pendiente';
-            case 'Confirmed': return '✅ Confirmado';
-            case 'Shipped': return '📦 Empacado';
-            case 'InRoute': return '🚚 En camino';
-            case 'InTransit': return '🚗 Llegando';
-            case 'Delivered': return '🎉 Entregado';
-            case 'NotDelivered': return '⚠️ No entregado';
-            case 'Postponed': return '📅 Pospuesto';
-            case 'Canceled': return '❌ Cancelado';
+            case 'Pending': return 'Pendiente';
+            case 'Confirmed': return 'Confirmado';
+            case 'Shipped': return 'Empacado';
+            case 'InRoute': return 'En camino';
+            case 'InTransit': return 'Llegando';
+            case 'Delivered': return 'Entregado';
+            case 'NotDelivered': return 'No entregado';
+            case 'Postponed': return 'Pospuesto';
+            case 'Canceled': return 'Cancelado';
             default: return status;
+        }
+    }
+
+    statusIcon(status: string): AppIconName {
+        switch (status) {
+            case 'Pending': return 'clock';
+            case 'Confirmed': return 'check-circle';
+            case 'Shipped': return 'package';
+            case 'InRoute': return 'truck';
+            case 'InTransit': return 'navigation';
+            case 'Delivered': return 'party';
+            case 'NotDelivered': return 'alert-triangle';
+            case 'Postponed': return 'calendar';
+            case 'Canceled': return 'x-circle';
+            default: return 'package';
         }
     }
 }

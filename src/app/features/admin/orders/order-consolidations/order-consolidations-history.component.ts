@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { OrderConsolidationDto, OrderSummaryDto } from '../../../../core/models';
+import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 
 interface HistoryOwnerGroup {
   key: string;
@@ -14,7 +15,7 @@ interface HistoryOwnerGroup {
 @Component({
   selector: 'app-order-consolidations-history',
   standalone: true,
-  imports: [CurrencyPipe, DatePipe],
+  imports: [CurrencyPipe, DatePipe, AppIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './order-consolidations-history.component.css',
   template: `
@@ -25,22 +26,33 @@ interface HistoryOwnerGroup {
           <h2 id="history-title">Bolsas consolidadas</h2>
           <p>Consulta qué pedidos se reunieron, quién es la clienta principal y cuánto conserva cada cuenta.</p>
         </div>
-        <button type="button" class="small-button" (click)="createAnother.emit()">＋ Preparar otra</button>
+        <button type="button" class="small-button" (click)="createAnother.emit()">
+          <app-icon name="plus" [size]="15" />
+          Preparar otra
+        </button>
       </div>
 
       @if (loading) {
-        <div class="loading-state" role="status"><span class="loading-heart">♡</span> Cargando historial…</div>
+        <div class="loading-state" role="status">
+          <span class="loading-heart" aria-hidden="true"><app-icon name="heart" [size]="24" /></span>
+          Cargando historial…
+        </div>
       } @else if (!consolidations.length) {
-        <div class="empty-state"><span aria-hidden="true">📚</span><h3>Aún no hay bolsas guardadas</h3><p>Cuando reúnas pedidos, aquí verás el historial completo de cada bolsa.</p><button type="button" class="primary-button" (click)="createAnother.emit()">Preparar primera bolsa</button></div>
+        <div class="empty-state">
+          <span class="icon-tile icon-tile-lg" aria-hidden="true"><app-icon name="layers" [size]="26" /></span>
+          <h3>Aún no hay bolsas guardadas</h3>
+          <p>Cuando reúnas pedidos, aquí verás el historial completo de cada bolsa.</p>
+          <button type="button" class="primary-button" (click)="createAnother.emit()">Preparar primera bolsa</button>
+        </div>
       } @else {
         <div class="history-list">
           @for (consolidation of consolidations; track consolidation.id) {
             <article class="history-card">
               <button type="button" class="history-card-toggle" (click)="toggleHistory(consolidation.id)" [attr.aria-expanded]="expandedId === consolidation.id">
-                <span class="history-bag" aria-hidden="true">🛍️</span>
+                <span class="history-bag" aria-hidden="true"><app-icon name="shopping-bag" [size]="20" /></span>
                 <span class="history-main"><strong>Bolsa #{{ consolidation.id }}</strong><small>{{ consolidation.createdAtUtc | date:'d MMM y, h:mm a' }} · {{ consolidation.orders.length }} pedidos</small><span>Entrega a <b>{{ consolidation.primaryClientName }}</b> · {{ consolidation.primaryAddress }}</span></span>
                 <span class="history-total"><strong>{{ consolidation.total | currency:'MXN':'symbol-narrow':'1.2-2' }}</strong><small>Debe {{ consolidation.balanceDue | currency:'MXN':'symbol-narrow':'1.2-2' }}</small></span>
-                <span class="history-chevron" aria-hidden="true">{{ expandedId === consolidation.id ? '⌃' : '⌄' }}</span>
+                <span class="history-chevron" aria-hidden="true"><app-icon [name]="expandedId === consolidation.id ? 'chevron-up' : 'chevron-down'" [size]="18" /></span>
               </button>
               @if (expandedId === consolidation.id) {
                 <div class="history-detail">
@@ -53,7 +65,10 @@ interface HistoryOwnerGroup {
                       }
                     </section>
                   }
-                  <div class="history-route-note">📍 Destino elegido: {{ consolidation.primaryAddress }} <span>· Esta bolsa se mostrará como una sola parada al armar una ruta.</span></div>
+                  <div class="history-route-note">
+                    <app-icon name="map-pin" [size]="14" />
+                    <span>Destino elegido: {{ consolidation.primaryAddress }} <span class="history-route-sub">· Esta bolsa se mostrará como una sola parada al armar una ruta.</span></span>
+                  </div>
                 </div>
               }
             </article>

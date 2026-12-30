@@ -7,6 +7,7 @@ import { TandaService } from '../../../core/services/tanda.service';
 import { ApiService } from '../../../core/services/api.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { ClientDto, CreateTandaDto, TandaDto, TandaProductDto, TandaStatus } from '../../../core/models';
+import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import {
   areTandaPlacesComplete,
   assignClientToPlace,
@@ -29,24 +30,30 @@ interface TandaForm {
   selector: 'app-tandas',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, AppIconComponent],
   template: `
     <div class="relative min-h-[calc(100dvh-6rem)] overflow-x-clip -m-4 p-3 sm:p-4 lg:-m-8 lg:p-8 bg-gradient-to-br from-pink-50/70 via-white to-purple-50/70">
       <div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-        <div class="absolute -right-16 top-16 text-7xl opacity-25 blur-[1px]">✨</div>
-        <div class="absolute -left-10 bottom-32 text-7xl opacity-20">🌸</div>
-        <div class="absolute right-[18%] top-[35%] text-4xl opacity-20">♡</div>
+        <div class="absolute -right-20 top-10 h-64 w-64 rounded-full bg-pink-200/30 blur-3xl"></div>
+        <div class="absolute -left-16 bottom-24 h-72 w-72 rounded-full bg-purple-200/25 blur-3xl"></div>
+        <div class="absolute right-[18%] top-[38%] h-48 w-48 rounded-full bg-rose-200/25 blur-3xl"></div>
       </div>
 
       <div class="relative z-10 mx-auto max-w-6xl space-y-5 pb-28 lg:pb-8">
-        <header class="flex items-center justify-between gap-3 animate-slide-down">
-          <div class="min-w-0">
-            <p class="mb-1 text-[10px] font-black uppercase tracking-[0.18em] text-pink-500">Organización bonita</p>
-            <h1 class="font-display text-3xl font-black leading-none text-pink-950 sm:text-4xl">Mis tandas 💕</h1>
-            <p class="mt-2 text-xs font-medium text-pink-500 sm:text-sm">Pagos, comprobantes y turnos, pasito a pasito.</p>
+        <header class="page-header animate-slide-down">
+          <div class="page-title-group">
+            <span class="icon-tile icon-tile-lg" aria-hidden="true">
+              <app-icon name="repeat" [size]="26" />
+            </span>
+            <div class="min-w-0">
+              <p class="page-eyebrow">Organización bonita</p>
+              <h1 class="page-title">Mis tandas</h1>
+              <p class="page-subtitle">Pagos, comprobantes y turnos, pasito a pasito.</p>
+            </div>
           </div>
-          <button type="button" (click)="openCreateModal()" class="btn-coquette btn-pink shrink-0 !min-h-11 !rounded-2xl px-3 text-xs shadow-lg sm:px-5 sm:text-sm">
-            <span class="text-base">＋</span> <span class="hidden sm:inline">Nueva tanda</span><span class="sm:hidden">Nueva</span>
+          <button type="button" (click)="openCreateModal()" class="btn-coquette btn-pink shrink-0 !min-h-11 !rounded-2xl px-4 text-xs shadow-lg sm:px-5 sm:text-sm">
+            <app-icon name="plus" [size]="17" />
+            <span class="hidden sm:inline">Nueva tanda</span><span class="sm:hidden">Nueva</span>
           </button>
         </header>
 
@@ -72,7 +79,9 @@ interface TandaForm {
         <section class="rounded-[1.45rem] border border-white/80 bg-white/65 p-3 shadow-[inset_2px_3px_10px_rgba(193,106,161,0.08),8px_10px_24px_rgba(193,106,161,0.08)] backdrop-blur-md" aria-label="Buscar y filtrar tandas">
           <label class="relative block">
             <span class="sr-only">Buscar tanda o producto</span>
-            <span class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-lg text-pink-400">⌕</span>
+            <span class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-pink-400">
+              <app-icon name="search" [size]="17" />
+            </span>
             <input class="input-coquette !h-11 !rounded-2xl !bg-white/90 pl-11 text-[16px] sm:text-sm"
                    type="search"
                    [ngModel]="searchQuery()"
@@ -107,7 +116,9 @@ interface TandaForm {
             @for (tanda of filteredTandas(); track tanda.id) {
               <a [routerLink]="['/admin/tandas', tanda.id]"
                  class="tanda-card-anim group flex min-h-[94px] items-center gap-3 rounded-[1.35rem] border border-white/80 bg-white/85 p-3 shadow-[8px_10px_24px_rgba(193,106,161,0.1)] backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[10px_14px_30px_rgba(193,106,161,0.16)] focus:outline-none focus:ring-2 focus:ring-pink-300 sm:gap-4 sm:p-4">
-                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-pink-100 to-purple-100 text-xl shadow-inner sm:h-12 sm:w-12">{{ tanda.product ? '🎁' : '🪄' }}</span>
+                <span class="icon-tile sm:h-12 sm:w-12" aria-hidden="true">
+                  <app-icon [name]="tanda.product ? 'gift' : 'wand'" [size]="22" />
+                </span>
                 <span class="min-w-0 flex-1">
                   <span class="flex min-w-0 flex-wrap items-center gap-1.5">
                     <span class="truncate text-sm font-black text-pink-950 sm:text-base">{{ tanda.name }}</span>
@@ -132,21 +143,27 @@ interface TandaForm {
                     <span class="block text-sm font-black text-pink-700">{{ tanda.weeklyAmount | currency:'MXN':'symbol-narrow':'1.0-0' }}</span>
                     <span class="mt-0.5 block text-[10px] font-semibold text-pink-400">por semana</span>
                   </span>
-                  <span class="text-xl font-light text-pink-300">›</span>
+                  <app-icon name="chevron-right" [size]="18" class="text-pink-300 group-hover:translate-x-0.5 transition-transform" />
                 </span>
               </a>
             } @empty {
               <div class="card-coquette p-10 text-center sm:p-16">
                 @if (tandas().length === 0) {
-                  <div class="mb-4 text-5xl">🦋</div>
-                  <h3 class="mb-2 text-xl font-black text-pink-900">Aún no hay tandas</h3>
+                  <div class="icon-tile icon-tile-lg mx-auto mb-4" aria-hidden="true">
+                    <app-icon name="sparkles" [size]="28" />
+                  </div>
+                  <h3 class="mb-2 text-xl font-extrabold text-pink-900">Aún no hay tandas</h3>
                   <p class="mb-6 text-sm font-medium text-pink-500">Crea tu primera tanda y controla abonos, comprobantes y turnos.</p>
-                  <button type="button" (click)="openCreateModal()" class="btn-coquette btn-pink mx-auto">Nueva tanda ✨</button>
+                  <button type="button" (click)="openCreateModal()" class="btn-coquette btn-pink min-h-11 mx-auto">
+                    <app-icon name="plus" [size]="16" /> Nueva tanda
+                  </button>
                 } @else {
-                  <div class="mb-4 text-5xl">🔎</div>
-                  <h3 class="mb-2 text-xl font-black text-pink-900">No encontré tandas</h3>
+                  <div class="icon-tile icon-tile-lg mx-auto mb-4" aria-hidden="true">
+                    <app-icon name="search" [size]="28" />
+                  </div>
+                  <h3 class="mb-2 text-xl font-extrabold text-pink-900">No encontré tandas</h3>
                   <p class="mb-6 text-sm font-medium text-pink-500">Prueba con otra búsqueda o limpia los filtros.</p>
-                  <button type="button" (click)="clearTandaFilters()" class="btn-coquette btn-pink mx-auto">Ver todas</button>
+                  <button type="button" (click)="clearTandaFilters()" class="btn-coquette btn-pink min-h-11 mx-auto">Ver todas</button>
                 }
               </div>
             }
@@ -162,8 +179,9 @@ interface TandaForm {
           <div class="card-coquette bg-white p-4 sm:p-6 lg:p-8 w-full max-w-6xl relative z-10 animate-scale-in max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-1.5rem)] overflow-y-auto overscroll-contain scrollbar-hide">
             <div class="flex flex-wrap items-start justify-between gap-3 mb-6">
               <div>
-                <h3 id="create-tanda-title" class="text-2xl font-black text-pink-900 flex items-center gap-3">
-                  <span class="text-3xl animate-heartbeat">🎀</span> Configurar Tanda
+                <h3 id="create-tanda-title" class="text-2xl font-extrabold text-pink-900 flex items-center gap-3">
+                  <span class="icon-tile" aria-hidden="true"><app-icon name="gift" [size]="22" /></span>
+                  Configurar Tanda
                 </h3>
                 <p class="text-xs font-semibold text-pink-400 mt-1">
                   Define moneda, costo, producto y quién ocupará cada lugar de entrega.
@@ -181,12 +199,16 @@ interface TandaForm {
               <div class="grid grid-cols-1 lg:grid-cols-[minmax(280px,0.85fr)_minmax(380px,1.15fr)] gap-6">
                 <div class="space-y-4">
                   <div>
-                    <label class="label-coquette">🌸 Nombre de la Tanda</label>
+                    <label class="label-coquette inline-flex items-center gap-1.5">
+                      <app-icon name="tag" [size]="13" /> Nombre de la Tanda
+                    </label>
                     <input class="input-coquette text-[16px]" name="name" [(ngModel)]="newTanda.name" placeholder="Ej. Tanda #1 Sartenes" required />
                   </div>
 
                   <div class="relative">
-                    <label class="label-coquette">🎁 Producto del Catálogo</label>
+                    <label class="label-coquette inline-flex items-center gap-1.5">
+                      <app-icon name="gift" [size]="13" /> Producto del Catálogo
+                    </label>
                     <div class="relative">
                       <input class="input-coquette pr-10 text-[16px]"
                              placeholder="Buscar o capturar producto..."
@@ -194,7 +216,9 @@ interface TandaForm {
                              name="productSearch"
                              (input)="onProductSearch()" />
                       @if (selectedProduct()) {
-                        <span class="absolute right-3 top-1/2 -translate-y-1/2 text-emerald-500">✔</span>
+                        <span class="absolute right-3 top-1/2 -translate-y-1/2 text-emerald-500">
+                          <app-icon name="check-circle" [size]="17" />
+                        </span>
                       }
                     </div>
 
@@ -210,14 +234,18 @@ interface TandaForm {
                     }
 
                     @if (productSearch.length > 2 && !selectedProduct() && productResults().length === 0) {
-                      <p class="text-[10px] text-pink-400 mt-1 italic">✨ Nuevo: "{{ productSearch }}" se agregará al catálogo.</p>
+                      <p class="text-[10px] text-pink-500 mt-1 inline-flex items-center gap-1">
+                        <app-icon name="sparkles" [size]="12" /> Nuevo: "{{ productSearch }}" se agregará al catálogo.
+                      </p>
                     }
                   </div>
 
                   <!-- Moneda y Valor del Artículo -->
                   <div class="p-3 bg-pink-50/70 border border-pink-100 rounded-2xl space-y-3">
                     <div class="flex items-center justify-between gap-2">
-                      <span class="text-xs font-black text-pink-900">💵 Moneda y Valor del Artículo</span>
+                      <span class="inline-flex items-center gap-1.5 text-xs font-black text-pink-900">
+                        <app-icon name="banknote" [size]="15" /> Moneda y Valor del Artículo
+                      </span>
                       <div class="flex rounded-xl bg-white p-0.5 border border-pink-200">
                         <button type="button" (click)="setCurrency('MXN')"
                                 [class.bg-pink-500]="newTanda.currency === 'MXN'"
@@ -267,20 +295,26 @@ interface TandaForm {
 
                   <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                      <label class="label-coquette">📅 Lugares / semanas</label>
+                      <label class="label-coquette inline-flex items-center gap-1.5">
+                        <app-icon name="calendar" [size]="13" /> Lugares / semanas
+                      </label>
                       <input class="input-coquette text-[16px]" type="number" name="weeks"
                              [ngModel]="newTanda.totalWeeks"
                              (ngModelChange)="onTotalWeeksChange($event)"
                              min="1" max="52" required />
                     </div>
                     <div>
-                      <label class="label-coquette">💰 Abono semanal (MXN)</label>
+                      <label class="label-coquette inline-flex items-center gap-1.5">
+                        <app-icon name="coins" [size]="13" /> Abono semanal (MXN)
+                      </label>
                       <input class="input-coquette text-[16px]" type="number" name="amount" [(ngModel)]="newTanda.weeklyAmount" min="0.01" step="0.01" required />
                     </div>
                   </div>
 
                   <div>
-                    <label class="label-coquette">📅 Fecha de inicio</label>
+                    <label class="label-coquette inline-flex items-center gap-1.5">
+                      <app-icon name="calendar" [size]="13" /> Fecha de inicio
+                    </label>
                     <input class="input-coquette text-[16px]" type="date" name="startDate" [(ngModel)]="newTanda.startDate" required />
                   </div>
 
@@ -312,7 +346,9 @@ interface TandaForm {
                            (focus)="showPlaceSuggestions.set(true)"
                            (blur)="hidePlaceSuggestions()"
                            placeholder="Buscar clienta por nombre o teléfono..." />
-                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-pink-400">🔍</span>
+                    <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-pink-400">
+                      <app-icon name="search" [size]="16" />
+                    </span>
 
                     @if (showPlaceSuggestions()) {
                       <div class="absolute top-full left-0 right-0 z-50 mt-1 rounded-2xl bg-white p-2 border border-pink-100 shadow-2xl overflow-y-auto max-h-52">
@@ -362,16 +398,22 @@ interface TandaForm {
                           </div>
 
                           <div class="ml-auto flex items-center gap-1">
-                            <button type="button" title="Subir" [disabled]="place.assignedTurn === 1"
+                            <button type="button" title="Subir" aria-label="Subir lugar" [disabled]="place.assignedTurn === 1"
                                     (click)="movePlace(place.assignedTurn, -1, $event)"
-                                    class="w-9 h-9 rounded-lg bg-pink-50 text-pink-500 font-black disabled:opacity-30">↑</button>
-                            <button type="button" title="Bajar" [disabled]="place.assignedTurn === newTanda.totalWeeks"
+                                    class="flex h-10 w-10 items-center justify-center rounded-lg bg-pink-50 text-pink-600 disabled:opacity-30">
+                              <app-icon name="arrow-up" [size]="15" />
+                            </button>
+                            <button type="button" title="Bajar" aria-label="Bajar lugar" [disabled]="place.assignedTurn === newTanda.totalWeeks"
                                     (click)="movePlace(place.assignedTurn, 1, $event)"
-                                    class="w-9 h-9 rounded-lg bg-pink-50 text-pink-500 font-black disabled:opacity-30">↓</button>
+                                    class="flex h-10 w-10 items-center justify-center rounded-lg bg-pink-50 text-pink-600 disabled:opacity-30">
+                              <app-icon name="arrow-down" [size]="15" />
+                            </button>
                             @if (place.client) {
-                              <button type="button" title="Quitar clienta"
+                              <button type="button" title="Quitar clienta" aria-label="Quitar clienta"
                                       (click)="clearPlace(place.assignedTurn, $event)"
-                                      class="w-9 h-9 rounded-lg bg-rose-50 text-rose-500 font-black">×</button>
+                                      class="flex h-10 w-10 items-center justify-center rounded-lg bg-rose-50 text-rose-500">
+                                <app-icon name="x" [size]="15" />
+                              </button>
                             }
                           </div>
                         </div>
@@ -398,12 +440,13 @@ interface TandaForm {
               </div>
 
               <div class="pt-2 flex flex-col-reverse sm:flex-row gap-3 justify-end border-t border-pink-100">
-                <button type="button" (click)="showCreateModal.set(false)" class="btn-coquette btn-ghost sm:min-w-36 justify-center">Regresar</button>
-                <button type="submit" [disabled]="isSaving() || !canCreateTanda()" class="btn-coquette btn-pink sm:min-w-52 justify-center shadow-lg disabled:opacity-50 disabled:cursor-not-allowed">
+                <button type="button" (click)="showCreateModal.set(false)" class="btn-coquette btn-ghost min-h-11 sm:min-w-36 justify-center">Regresar</button>
+                <button type="submit" [disabled]="isSaving() || !canCreateTanda()" class="btn-coquette btn-pink min-h-11 sm:min-w-52 justify-center shadow-lg disabled:opacity-50 disabled:cursor-not-allowed">
                   @if (isSaving()) {
                     <span class="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
                   } @else {
-                    Crear con {{ newTanda.totalWeeks }} lugares ✨
+                    <app-icon name="sparkles" [size]="16" />
+                    <span>Crear con {{ newTanda.totalWeeks }} lugares</span>
                   }
                 </button>
               </div>
@@ -520,7 +563,7 @@ export class TandasComponent implements OnInit {
       },
       error: () => {
         this.loadingTandas.set(false);
-        this.toastService.error('No se pudieron cargar las tandas 😿');
+        this.toastService.error('No se pudieron cargar las tandas');
       },
     });
   }
@@ -658,7 +701,7 @@ export class TandasComponent implements OnInit {
     } else {
       this.tandaService.createProduct(this.productSearch).subscribe({
         next: p => {
-          this.toastService.info('✨ Producto agregado al catálogo');
+          this.toastService.info('Producto agregado al catálogo');
           this.finishCreateTanda(p.id);
         },
         error: () => {
@@ -690,7 +733,7 @@ export class TandasComponent implements OnInit {
 
     this.tandaService.createTanda(dto).subscribe({
       next: () => {
-        this.toastService.success('Tanda creada con éxito 🎀');
+        this.toastService.success('Tanda creada con éxito');
         this.showCreateModal.set(false);
         this.isSaving.set(false);
         this.loadTandas();

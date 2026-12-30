@@ -5,26 +5,26 @@ import { BrandService } from './brand.service';
 import { SubscriptionService } from './subscription.service';
 import { BusinessMeDto, SubscriptionAccountStateDto } from '../models';
 
-const FEATURE_LABELS: Record<string, { label: string; emoji: string; plan: 'Básico' | 'Pro' | 'Elite' }> = {
-    ManualOrders: { label: 'Pedidos manuales', emoji: '📝', plan: 'Básico' },
-    ClientDirectory: { label: 'Directorio de clientas', emoji: '👩‍💼', plan: 'Básico' },
-    PublicTrackingLink: { label: 'Link público de rastreo', emoji: '🔗', plan: 'Básico' },
-    OrderStatusPush: { label: 'Notificaciones push de pedido', emoji: '🔔', plan: 'Básico' },
-    ClientAccount: { label: 'Cuenta para la clienta', emoji: '👛', plan: 'Básico' },
-    Loyalty: { label: 'RegiPuntos / Lealtad', emoji: '💖', plan: 'Básico' },
-    TandasRaffles: { label: 'Tandas y sorteos', emoji: '🎉', plan: 'Pro' },
-    Pos: { label: 'Punto de venta', emoji: '🛒', plan: 'Pro' },
-    LabelPrinting: { label: 'Inventario y etiquetas', emoji: '🏷️', plan: 'Pro' },
-    VipDrops: { label: 'Lanzamientos VIP', emoji: '👑', plan: 'Pro' },
-    TrafficRouteOptimization: { label: 'Optimización de rutas con tráfico', emoji: '🚦', plan: 'Elite' },
-    Exports: { label: 'Exportar reportes', emoji: '📤', plan: 'Elite' },
-    PrioritySupport: { label: 'Soporte prioritario', emoji: '🛟', plan: 'Elite' },
+const FEATURE_LABELS: Record<string, { label: string; icon: string; plan: 'Básico' | 'Pro' | 'Elite' }> = {
+    ManualOrders: { label: 'Pedidos manuales', icon: 'file-text', plan: 'Básico' },
+    ClientDirectory: { label: 'Directorio de clientas', icon: 'users', plan: 'Básico' },
+    PublicTrackingLink: { label: 'Link público de rastreo', icon: 'link', plan: 'Básico' },
+    OrderStatusPush: { label: 'Notificaciones push de pedido', icon: 'bell', plan: 'Básico' },
+    ClientAccount: { label: 'Cuenta para la clienta', icon: 'wallet', plan: 'Básico' },
+    Loyalty: { label: 'RegiPuntos / Lealtad', icon: 'heart', plan: 'Básico' },
+    TandasRaffles: { label: 'Tandas y sorteos', icon: 'repeat', plan: 'Pro' },
+    Pos: { label: 'Punto de venta', icon: 'shopping-cart', plan: 'Pro' },
+    LabelPrinting: { label: 'Inventario y etiquetas', icon: 'tag', plan: 'Pro' },
+    VipDrops: { label: 'Lanzamientos VIP', icon: 'crown', plan: 'Pro' },
+    TrafficRouteOptimization: { label: 'Optimización de rutas con tráfico', icon: 'route', plan: 'Elite' },
+    Exports: { label: 'Exportar reportes', icon: 'download', plan: 'Elite' },
+    PrioritySupport: { label: 'Soporte prioritario', icon: 'life-buoy', plan: 'Elite' },
 };
 
 export interface FeatureDescriptor {
     key: string;
     label: string;
-    emoji: string;
+    icon: string;
     requiredPlan: 'Básico' | 'Pro' | 'Elite';
     enabled: boolean;
 }
@@ -71,7 +71,7 @@ export class BusinessBootstrapService {
             .map(([key, info]) => ({
                 key,
                 label: info.label,
-                emoji: info.emoji,
+                icon: info.icon,
                 requiredPlan: info.plan,
                 enabled: enabled.has(key),
             }))

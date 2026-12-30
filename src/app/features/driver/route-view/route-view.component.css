@@ -1,5 +1,6 @@
 :host {
     display: block;
+    font-family: var(--font-body, 'Quicksand', sans-serif);
 }
 
 .pb-safe {
@@ -99,10 +100,11 @@
 
 /* Map markers styling overrides */
 ::ng-deep .gm-style-iw {
-    background-color: rgba(0,0,0,0.9) !important;
+    background-color: rgba(24, 14, 24, 0.94) !important;
     color: white !important;
     border-radius: 20px !important;
     padding: 0 !important;
+    font-family: var(--font-body, 'Quicksand', sans-serif) !important;
 }
 
 ::ng-deep .gm-style-iw-d {
@@ -126,9 +128,9 @@
 .chat-modal, .bottom-modal {
     width: 100%;
     max-width: 500px;
-    background: rgba(20, 20, 20, 0.95);
-    border-radius: 3rem 3rem 0 0;
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(24, 14, 24, 0.96);
+    border-radius: 2.5rem 2.5rem 0 0;
+    border: 1px solid rgba(249, 168, 212, 0.22);
     animation: slide-up 0.3s cubic-bezier(0.16, 1, 0.3, 1);
     overflow: hidden;
 }

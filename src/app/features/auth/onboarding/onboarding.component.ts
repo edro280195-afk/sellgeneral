@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { BrandService } from '../../../core/services/brand.service';
+import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import {
     AuthMembershipDto,
     BusinessOnboardingResponse,
@@ -13,7 +14,8 @@ type WizardStep = 'datos' | 'listo';
 
 @Component({
     selector: 'app-onboarding',
-    imports: [FormsModule],
+    standalone: true,
+    imports: [FormsModule, AppIconComponent],
     template: `
         <div class="onboarding-page bg-gradient-to-br from-pink-50 via-rose-50 to-purple-50">
             <div class="max-w-5xl mx-auto">
@@ -49,12 +51,15 @@ type WizardStep = 'datos' | 'listo';
                         <div class="bg-white rounded-3xl shadow-xl p-6 sm:p-8">
                             @switch (currentStep()) {
                                 @case ('datos') {
-                                    <h1 class="text-2xl font-bold text-gray-800 mb-1">Cuéntanos de tu tienda</h1>
-                                    <p class="text-gray-500 text-sm mb-6">Lo básico para empezar. El resto lo afinamos después.</p>
+                                    <h1 class="text-2xl font-extrabold text-pink-950 mb-1">Cuéntanos de tu tienda</h1>
+                                    <p class="text-pink-700/80 text-sm mb-6">Lo básico para empezar. El resto lo afinamos después.</p>
 
                                     <form (ngSubmit)="nextFromDatos()" class="space-y-4">
                                         <div>
-                                            <label class="label-coquette">🏷️ Nombre de la tienda</label>
+                                            <label class="label-coquette inline-flex items-center gap-1.5">
+                                                <app-icon name="tag" [size]="14" />
+                                                <span>Nombre de la tienda</span>
+                                            </label>
                                             <input
                                                 type="text"
                                                 class="input-coquette"
@@ -63,11 +68,14 @@ type WizardStep = 'datos' | 'listo';
                                                 name="name"
                                                 maxlength="150"
                                                 required />
-                                            <p class="text-xs text-gray-400 mt-1">Lo verán tus clientas en cada pedido.</p>
+                                            <p class="text-xs text-pink-600/80 mt-1">Lo verán tus clientas en cada pedido.</p>
                                         </div>
 
                                         <div>
-                                            <label class="label-coquette">📍 Ciudad (opcional)</label>
+                                            <label class="label-coquette inline-flex items-center gap-1.5">
+                                                <app-icon name="map-pin" [size]="14" />
+                                                <span>Ciudad (opcional)</span>
+                                            </label>
                                             <input
                                                 type="text"
                                                 class="input-coquette"
@@ -78,7 +86,7 @@ type WizardStep = 'datos' | 'listo';
                                         </div>
 
                                         @if (errorMsg()) {
-                                            <div class="bg-red-50 border border-red-200 text-red-700 rounded-xl p-3 text-sm">
+                                            <div class="bg-rose-50 border border-rose-200 text-rose-800 rounded-xl p-3 text-sm font-semibold">
                                                 {{ errorMsg() }}
                                             </div>
                                         }
@@ -92,7 +100,7 @@ type WizardStep = 'datos' | 'listo';
                                                 <span>Creando tu tienda…</span>
                                             } @else {
                                                 <span>Crear mi tienda</span>
-                                                <span>✨</span>
+                                                <app-icon name="sparkles" [size]="16" />
                                             }
                                         </button>
                                     </form>
@@ -106,7 +114,7 @@ type WizardStep = 'datos' | 'listo';
                         <!-- Celebración -->
                         <section class="done-hero">
                             <div class="done-emoji-ring">
-                                <span class="done-emoji">✨</span>
+                                <span class="done-emoji text-pink-600"><app-icon name="sparkles" [size]="36" /></span>
                                 <span class="ring-dot d1"></span>
                                 <span class="ring-dot d2"></span>
                                 <span class="ring-dot d3"></span>
@@ -120,7 +128,7 @@ type WizardStep = 'datos' | 'listo';
 
                             @if (isTrialActive()) {
                                 <div class="done-trial">
-                                    <span class="done-trial-icon">🎁</span>
+                                    <span class="done-trial-icon text-pink-600"><app-icon name="gift" [size]="22" /></span>
                                     <div>
                                         <strong>Tu prueba Pro de 14 días ya está activa.</strong>
                                         <p>Te quedan {{ daysLeft() }} {{ daysLeft() === 1 ? 'día' : 'días' }} para usar todas las herramientas, sin costo ni tarjeta.</p>
@@ -128,7 +136,7 @@ type WizardStep = 'datos' | 'listo';
                                 </div>
                             } @else if (subscription()?.isLocked === false) {
                                 <div class="done-trial">
-                                    <span class="done-trial-icon">💖</span>
+                                    <span class="done-trial-icon text-pink-600"><app-icon name="heart" [size]="22" /></span>
                                     <div>
                                         <strong>Tu tienda ya está activa.</strong>
                                         <p>Puedes empezar a capturar pedidos de inmediato.</p>
@@ -136,7 +144,7 @@ type WizardStep = 'datos' | 'listo';
                                 </div>
                             } @else {
                                 <div class="done-trial">
-                                    <span class="done-trial-icon">🌸</span>
+                                    <span class="done-trial-icon text-pink-600"><app-icon name="info" [size]="22" /></span>
                                     <div>
                                         <strong>No pudimos activar la prueba en esta cuenta.</strong>
                                         <p>Tu tienda se creó, pero necesita una revisión antes de empezar a usarse.</p>
@@ -365,7 +373,7 @@ export class OnboardingComponent {
     nextFromDatos(): void {
         const n = this.name.trim();
         if (!n) {
-            this.errorMsg.set('El nombre de la tienda es obligatorio 🌸');
+            this.errorMsg.set('El nombre de la tienda es obligatorio.');
             return;
         }
         if (n.length > 150) {

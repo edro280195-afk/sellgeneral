@@ -85,16 +85,16 @@ export interface ClientResolveResult {
     </div>
   `,
     styles: [`
-    .resolver-shell { font-size: 0.875rem; }
+    .resolver-shell { font-size: 0.875rem; font-family: var(--font-body, 'Quicksand', sans-serif); }
     .resolver-card {
       border-radius: 14px;
       padding: 12px 14px;
-      background: rgba(255, 255, 255, 0.7);
-      border: 1px solid rgba(255, 192, 215, 0.6);
-      box-shadow: 0 6px 16px rgba(255, 182, 200, 0.15);
+      background: rgba(255, 252, 254, 0.92);
+      border: 1px solid rgba(239, 190, 215, 0.7);
+      box-shadow: 0 6px 16px rgba(219, 39, 119, 0.08);
       backdrop-filter: blur(6px);
     }
-    .resolver-card.use { border-color: rgba(199, 119, 184, 0.6); }
+    .resolver-card.use { border-color: rgba(219, 39, 119, 0.4); }
     .resolver-card.choose { background: rgba(255, 251, 254, 0.85); }
     .resolver-card.create { padding: 6px 12px; background: transparent; border: none; box-shadow: none; }
     .resolver-loading {
@@ -148,10 +148,11 @@ export interface ClientResolveResult {
       display: flex; gap: 8px; margin-top: 10px; align-items: center; flex-wrap: wrap;
     }
     .btn-primary {
-      background: linear-gradient(135deg, #c777b8, #9d5990);
+      background: linear-gradient(135deg, #f472b6, #db2777);
       color: white; border: none;
+      min-height: 36px;
       padding: 6px 14px; border-radius: 999px;
-      font-size: 0.85rem; font-weight: 600;
+      font-size: 0.85rem; font-weight: 700;
       cursor: pointer;
     }
     .btn-primary:hover { filter: brightness(1.08); }

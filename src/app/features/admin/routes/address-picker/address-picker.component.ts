@@ -2,39 +2,49 @@ import { Component, EventEmitter, Input, Output, OnInit, signal, ViewChild, Elem
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { GoogleMap } from '@angular/google-maps';
+import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 
 @Component({
   selector: 'app-address-picker',
   standalone: true,
-  imports: [CommonModule, FormsModule, GoogleMap],
+  imports: [CommonModule, FormsModule, GoogleMap, AppIconComponent],
   template: `
-    <div class="fixed inset-0 z-[5000] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center animate-fade-in address-picker-overlay" (click)="onCancel()">
-      <div class="bg-white w-full max-w-2xl rounded-t-[2.5rem] sm:rounded-[2.5rem] flex flex-col overflow-hidden animate-slide-up shadow-2xl address-picker-panel" (click)="$event.stopPropagation()">
+    <div class="fixed inset-0 z-[5000] bg-pink-950/50 backdrop-blur-sm flex items-end sm:items-center justify-center animate-fade-in address-picker-overlay" (click)="onCancel()">
+      <div class="bg-white w-full max-w-2xl rounded-t-[2.5rem] sm:rounded-[2.5rem] flex flex-col overflow-hidden animate-slide-up shadow-2xl border border-pink-100 address-picker-panel" (click)="$event.stopPropagation()">
         
         <!-- Header -->
         <div class="address-picker-header px-6 pt-7 pb-4 shrink-0 relative">
-          <div class="absolute top-2 left-1/2 -translate-x-1/2 w-12 h-1.5 bg-gray-200 rounded-full sm:hidden"></div>
+          <div class="absolute top-2 left-1/2 -translate-x-1/2 w-12 h-1.5 bg-pink-200 rounded-full sm:hidden"></div>
           
-          <div class="flex items-center justify-between mb-4">
-            <div>
-              <h2 class="text-xl sm:text-2xl font-black text-pink-900 leading-tight">Elegir dirección de entrega</h2>
-              <p class="text-xs text-pink-400 font-bold uppercase tracking-widest mt-0.5">Ubica el punto exacto ✨</p>
+          <div class="flex items-center justify-between gap-3 mb-4">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="icon-tile icon-tile-sm" aria-hidden="true">
+                <app-icon name="map-pin" [size]="18" />
+              </span>
+              <div class="min-w-0">
+                <h2 class="text-xl sm:text-2xl font-black text-pink-900 leading-tight truncate">Elegir dirección de entrega</h2>
+                <p class="text-xs text-pink-500 font-bold uppercase tracking-widest mt-0.5">Ubica el punto exacto</p>
+              </div>
             </div>
-            <button class="w-11 h-11 min-w-[44px] min-h-[44px] shrink-0 rounded-full bg-gray-100 flex items-center justify-center text-gray-500 hover:bg-gray-200 transition-all" aria-label="Cerrar selector de dirección" (click)="onCancel()">✕</button>
+            <button type="button" class="w-11 h-11 min-w-[44px] min-h-[44px] shrink-0 rounded-full bg-pink-50 flex items-center justify-center text-pink-500 hover:bg-pink-100 transition-all" aria-label="Cerrar selector de dirección" (click)="onCancel()">
+              <app-icon name="x" [size]="18" />
+            </button>
           </div>
 
           <!-- Search Bar -->
           <div class="relative group">
-            <span class="absolute left-4 top-1/2 -translate-y-1/2 text-xl group-focus-within:scale-110 transition-transform">🔍</span>
+            <span class="absolute left-4 top-1/2 -translate-y-1/2 text-pink-400 pointer-events-none group-focus-within:text-pink-600 transition-colors">
+              <app-icon name="search" [size]="18" />
+            </span>
             <input #searchInput type="text" 
                    [(ngModel)]="searchText"
                    placeholder="Escribe la dirección o lugar..."
-                   class="w-full pl-12 pr-4 py-4 rounded-2xl bg-gray-50 border-2 border-transparent focus:border-pink-300 focus:bg-white outline-none text-sm font-medium shadow-inner transition-all" />
+                   class="w-full min-h-12 pl-12 pr-4 py-3.5 rounded-2xl bg-pink-50/40 border-2 border-pink-100 focus:border-pink-300 focus:bg-white outline-none text-sm font-medium text-pink-950 placeholder:text-pink-300 shadow-inner transition-all" />
           </div>
         </div>
 
         <!-- Map Area -->
-        <div class="flex-1 relative bg-gray-100 min-h-0">
+        <div class="flex-1 relative bg-pink-50/30 min-h-0">
           <google-map height="100%" width="100%" 
                       [center]="center" 
                       [zoom]="17" 
@@ -61,16 +71,16 @@ import { GoogleMap } from '@angular/google-maps';
 
           <!-- Current Address Feedback -->
           <div class="absolute bottom-6 left-6 right-6 z-20 pointer-events-none">
-            <div class="bg-white/90 backdrop-blur-md p-4 rounded-3xl shadow-2xl border border-white flex items-center gap-4 animate-fade-in-up pointer-events-auto">
-              <div class="w-12 h-12 bg-pink-50 rounded-2xl flex items-center justify-center text-2xl shrink-0 border border-pink-100 shadow-inner">
-                📍
+            <div class="card-coquette p-4 flex items-center gap-3.5 animate-fade-in-up pointer-events-auto">
+              <div class="icon-tile shrink-0" aria-hidden="true">
+                <app-icon name="map-pin" [size]="20" />
               </div>
               <div class="flex-1 min-w-0">
-                <p class="text-[10px] font-black text-pink-400 uppercase tracking-widest mb-0.5">Ubicación Actual</p>
+                <p class="text-[10px] font-black text-pink-500 uppercase tracking-widest mb-0.5">Ubicación Actual</p>
                 @if (isGeocoding) {
                   <div class="flex items-center gap-2">
                     <div class="w-3 h-3 border-2 border-pink-200 border-t-pink-500 rounded-full animate-spin"></div>
-                    <p class="text-sm font-bold text-pink-900/40 italic">Buscando dirección...</p>
+                    <p class="text-sm font-bold text-pink-900/50 italic">Buscando dirección...</p>
                   </div>
                 } @else {
                   <p class="text-sm font-bold text-pink-900 truncate">{{ currentAddress || 'Mueve el mapa para buscar...' }}</p>
@@ -80,22 +90,23 @@ import { GoogleMap } from '@angular/google-maps';
           </div>
 
           <!-- My Location Button -->
-          <button class="absolute top-4 right-4 z-20 w-12 h-12 bg-white rounded-2xl shadow-xl flex items-center justify-center text-2xl border border-gray-100 active:scale-95 transition-all"
+          <button type="button" class="absolute top-4 right-4 z-20 w-12 h-12 min-w-[44px] min-h-[44px] bg-white rounded-2xl shadow-xl flex items-center justify-center text-pink-600 border border-pink-100 hover:bg-pink-50 active:scale-95 transition-all"
                   (click)="useMyLocation()" title="Mi ubicación" aria-label="Usar mi ubicación">
-            🎯
+            <app-icon name="target" [size]="20" />
           </button>
         </div>
 
         <!-- Footer Actions -->
-        <div class="address-picker-actions px-6 py-6 bg-white border-t border-gray-100 shrink-0 flex gap-4">
-          <button class="flex-1 py-4 rounded-2xl border-2 border-gray-100 text-gray-400 font-bold text-base hover:bg-gray-50 transition-all"
+        <div class="address-picker-actions px-6 py-5 bg-white border-t border-pink-100 shrink-0 flex gap-3">
+          <button type="button" class="flex-1 min-h-12 py-3.5 rounded-2xl border-2 border-pink-100 text-pink-600 font-bold text-sm hover:bg-pink-50 transition-all"
                   (click)="onCancel()">
             Cancelar
           </button>
-          <button class="flex-[2] py-4 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 text-white font-black text-base shadow-xl shadow-pink-200 hover:shadow-2xl hover:-translate-y-1 transition-all active:scale-95 disabled:opacity-30 disabled:shadow-none"
+          <button type="button" class="flex-[2] min-h-12 inline-flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 text-white font-black text-sm shadow-lg shadow-pink-200 hover:shadow-xl hover:-translate-y-0.5 transition-all active:scale-95 disabled:opacity-30 disabled:shadow-none"
                   [disabled]="!currentAddress || isGeocoding"
                   (click)="onConfirm()">
-            Confirmar Lugar ✨
+            <app-icon name="check-circle" [size]="18" />
+            <span>Confirmar Lugar</span>
           </button>
         </div>
 
@@ -103,6 +114,9 @@ import { GoogleMap } from '@angular/google-maps';
     </div>
   `,
   styles: [`
+    :host {
+      font-family: var(--font-body, 'Quicksand', sans-serif);
+    }
     .address-picker-overlay {
       box-sizing: border-box;
       padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);

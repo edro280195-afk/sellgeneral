@@ -5,22 +5,32 @@
       <div class="lib-head">
         <div>
           <p class="kicker">ESTUDIO VISUAL DE ETIQUETAS</p>
-          <h2>Diseña para cualquier impresora y tamaño ✨</h2>
+          <h2>Diseña para cualquier impresora y tamaño</h2>
           <p class="sub">Crea tantas plantillas como necesites (4×6", 80×50, 50×50, 50×30 o medida libre en milímetros) para bolsas, cajas y artículos.</p>
         </div>
-        <button type="button" class="btn-pri" (click)="openCreateModal('OrderPackage')">+ Nueva plantilla</button>
+        <button type="button" class="btn-pri" (click)="openCreateModal('OrderPackage')">
+          <app-icon name="plus" [size]="16" /> Nueva plantilla
+        </button>
       </div>
 
       <!-- Filtros por uso -->
       <div class="filter-bar">
         <button type="button" [class.active]="kindFilter() === 'ALL'" (click)="kindFilter.set('ALL')">Todas ({{ templates().length }})</button>
-        <button type="button" [class.active]="kindFilter() === 'OrderPackage'" (click)="kindFilter.set('OrderPackage')">🛍️ Bolsas de pedidos</button>
-        <button type="button" [class.active]="kindFilter() === 'InventoryBox'" (click)="kindFilter.set('InventoryBox')">📦 Cajas de bodega</button>
-        <button type="button" [class.active]="kindFilter() === 'InventoryItem'" (click)="kindFilter.set('InventoryItem')">🏷️ Artículos / SKU</button>
+        <button type="button" [class.active]="kindFilter() === 'OrderPackage'" (click)="kindFilter.set('OrderPackage')">
+          <app-icon name="shopping-bag" [size]="14" /> Bolsas de pedidos
+        </button>
+        <button type="button" [class.active]="kindFilter() === 'InventoryBox'" (click)="kindFilter.set('InventoryBox')">
+          <app-icon name="box" [size]="14" /> Cajas de bodega
+        </button>
+        <button type="button" [class.active]="kindFilter() === 'InventoryItem'" (click)="kindFilter.set('InventoryItem')">
+          <app-icon name="tag" [size]="14" /> Artículos / SKU
+        </button>
       </div>
 
       @if (loadingLibrary()) {
-        <div class="empty-box">Cargando tus plantillas… ✨</div>
+        <div class="empty-box">
+          <span class="inline-row"><app-icon name="sparkles" [size]="18" /> Cargando tus plantillas…</span>
+        </div>
       } @else if (filteredTemplates().length > 0) {
         <div class="tpl-grid">
           @for (tpl of filteredTemplates(); track tpl.id) {
@@ -28,18 +38,29 @@
               <div class="tpl-top">
                 <span class="size-badge">{{ tpl.widthMm }} × {{ tpl.heightMm }} mm</span>
                 @if (tpl.isDefault) {
-                  <span class="def-badge">⭐ Predeterminada</span>
+                  <span class="def-badge"><app-icon name="star" [size]="11" [filled]="true" /> Predeterminada</span>
                 }
               </div>
-              <div class="tpl-kind">{{ kindIcon(tpl.kind) }} {{ kindShortLabel(tpl.kind) }} · v{{ tpl.publishedVersionNumber || 1 }}</div>
+              <div class="tpl-kind">
+                <app-icon [name]="kindIcon(tpl.kind)" [size]="14" />
+                <span>{{ kindShortLabel(tpl.kind) }} · v{{ tpl.publishedVersionNumber || 1 }}</span>
+              </div>
               <h3>{{ tpl.name }}</h3>
               <p class="tpl-desc">{{ tpl.description || (tpl.mediaSize === 'Custom' ? 'Medida libre editable en milímetros' : 'Formato estándar compatible') }}</p>
               <div class="tpl-actions" (click)="$event.stopPropagation()">
-                <button type="button" class="btn-sec sm" (click)="openTemplate(tpl.id)">✏️ Editar</button>
-                <button type="button" class="btn-ghost sm" (click)="duplicateAsCustom(tpl, $event)" title="Duplicar en medida libre">📋 Duplicar</button>
+                <button type="button" class="btn-sec sm" (click)="openTemplate(tpl.id)">
+                  <app-icon name="edit" [size]="13" /> Editar
+                </button>
+                <button type="button" class="btn-ghost sm" (click)="duplicateAsCustom(tpl, $event)" title="Duplicar en medida libre">
+                  <app-icon name="copy" [size]="13" /> Duplicar
+                </button>
                 @if (!tpl.isDefault) {
-                  <button type="button" class="btn-ghost sm" (click)="setAsDefault(tpl.id, $event)" title="Marcar como predeterminada">⭐</button>
-                  <button type="button" class="btn-ghost danger sm" (click)="archiveTemplate(tpl, $event)" title="Archivar">🗑️</button>
+                  <button type="button" class="btn-ghost sm" (click)="setAsDefault(tpl.id, $event)" title="Marcar como predeterminada" aria-label="Marcar como predeterminada">
+                    <app-icon name="star" [size]="14" />
+                  </button>
+                  <button type="button" class="btn-ghost danger sm" (click)="archiveTemplate(tpl, $event)" title="Archivar" aria-label="Archivar plantilla">
+                    <app-icon name="trash" [size]="14" />
+                  </button>
                 }
               </div>
             </article>
@@ -47,13 +68,21 @@
         </div>
       } @else {
         <div class="empty-box">
-          <div class="empty-emoji">🎀</div>
+          <div class="icon-tile icon-tile-lg" aria-hidden="true">
+            <app-icon name="tag" [size]="28" />
+          </div>
           <h3>Empieza con un tamaño popular o crea uno a tu medida</h3>
           <p>No importa si usas Rollo, Munbyn, NIIMBOT, Phomemo, Zebra, térmica genérica de 58/80mm o tu impresora de casa en hoja Carta.</p>
           <div class="quick-starters">
-            <button type="button" class="btn-pri" (click)="openQuickDefault('OrderPackage', 'Shipping4x6')">🛍️ Bolsa 4×6" (101.6×152.4 mm)</button>
-            <button type="button" class="btn-sec" (click)="openQuickDefault('OrderPackage', 'Square50x50')">🎀 Bolsa 50×50 mm</button>
-            <button type="button" class="btn-sec" (click)="openCreateModal('OrderPackage')">📐 Elegir otro tamaño</button>
+            <button type="button" class="btn-pri" (click)="openQuickDefault('OrderPackage', 'Shipping4x6')">
+              <app-icon name="shopping-bag" [size]="15" /> Bolsa 4×6" (101.6×152.4 mm)
+            </button>
+            <button type="button" class="btn-sec" (click)="openQuickDefault('OrderPackage', 'Square50x50')">
+              <app-icon name="tag" [size]="15" /> Bolsa 50×50 mm
+            </button>
+            <button type="button" class="btn-sec" (click)="openCreateModal('OrderPackage')">
+              <app-icon name="ruler" [size]="15" /> Elegir otro tamaño
+            </button>
           </div>
         </div>
       }
@@ -76,7 +105,9 @@
     <section class="editor-shell">
       <header class="ed-top">
         <div class="ed-left">
-          <button type="button" class="btn-sec sm" (click)="backToLibrary()">← Plantillas</button>
+          <button type="button" class="btn-sec sm" (click)="backToLibrary()">
+            <app-icon name="arrow-left" [size]="14" /> Plantillas
+          </button>
           <input type="text" class="name-edit"
                  [ngModel]="editingMetaName()"
                  (ngModelChange)="editingMetaName.set($event)"
@@ -87,14 +118,20 @@
         </div>
 
         <div class="ed-right">
-          <button type="button" class="btn-ghost sm" (click)="testOutput('print')" title="Imprimir etiqueta de prueba">🖨️ Probar</button>
-          <button type="button" class="btn-ghost sm" (click)="testOutput('pdf')" title="Descargar PDF de prueba">📄 PDF</button>
-          <button type="button" class="btn-ghost sm" (click)="testOutput('share-pdf')" title="Compartir prueba a app de impresora">📲</button>
+          <button type="button" class="btn-ghost sm" (click)="testOutput('print')" title="Imprimir etiqueta de prueba">
+            <app-icon name="printer" [size]="14" /> Probar
+          </button>
+          <button type="button" class="btn-ghost sm" (click)="testOutput('pdf')" title="Descargar PDF de prueba">
+            <app-icon name="file-text" [size]="14" /> PDF
+          </button>
+          <button type="button" class="btn-ghost sm" (click)="testOutput('share-pdf')" title="Compartir prueba a app de impresora" aria-label="Compartir prueba a app de impresora">
+            <app-icon name="share" [size]="14" />
+          </button>
           <button type="button" class="btn-sec sm" [disabled]="saving() || publishing() || errorIssues().length > 0" (click)="saveDraft(false)">
             {{ saving() ? 'Guardando…' : 'Guardar' }}
           </button>
           <button type="button" class="btn-pri sm" [disabled]="saving() || publishing() || errorIssues().length > 0" (click)="saveDraft(true)">
-            {{ publishing() ? 'Publicando…' : '✨ Publicar' }}
+            <app-icon name="sparkles" [size]="14" /> {{ publishing() ? 'Publicando…' : 'Publicar' }}
           </button>
         </div>
       </header>
@@ -102,12 +139,24 @@
       <div class="ed-body" [class.drawer-open]="mobileDrawerOpen()">
         <!-- Rail lateral -->
         <nav class="tool-rail" aria-label="Herramientas">
-          <button type="button" [class.active]="activeTab() === 'elements'" (click)="activeTab.set('elements'); mobileDrawerOpen.set(true)">➕<span>Agregar</span></button>
-          <button type="button" [class.active]="activeTab() === 'fields'" (click)="activeTab.set('fields'); mobileDrawerOpen.set(true)">🔗<span>Datos</span></button>
-          <button type="button" [class.active]="activeTab() === 'images'" (click)="activeTab.set('images'); mobileDrawerOpen.set(true)">🖼️<span>Logos</span></button>
-          <button type="button" [class.active]="activeTab() === 'size'" (click)="activeTab.set('size'); mobileDrawerOpen.set(true)">📐<span>Tamaño</span></button>
-          <button type="button" [class.active]="activeTab() === 'layers'" (click)="activeTab.set('layers'); mobileDrawerOpen.set(true)">📑<span>Capas</span></button>
-          <button type="button" [class.active]="activeTab() === 'properties'" (click)="activeTab.set('properties'); mobileDrawerOpen.set(true)">⚙️<span>Ajustes</span></button>
+          <button type="button" [class.active]="activeTab() === 'elements'" (click)="activeTab.set('elements'); mobileDrawerOpen.set(true)">
+            <app-icon name="plus" [size]="18" /><span>Agregar</span>
+          </button>
+          <button type="button" [class.active]="activeTab() === 'fields'" (click)="activeTab.set('fields'); mobileDrawerOpen.set(true)">
+            <app-icon name="link" [size]="18" /><span>Datos</span>
+          </button>
+          <button type="button" [class.active]="activeTab() === 'images'" (click)="activeTab.set('images'); mobileDrawerOpen.set(true)">
+            <app-icon name="image" [size]="18" /><span>Logos</span>
+          </button>
+          <button type="button" [class.active]="activeTab() === 'size'" (click)="activeTab.set('size'); mobileDrawerOpen.set(true)">
+            <app-icon name="ruler" [size]="18" /><span>Tamaño</span>
+          </button>
+          <button type="button" [class.active]="activeTab() === 'layers'" (click)="activeTab.set('layers'); mobileDrawerOpen.set(true)">
+            <app-icon name="layers" [size]="18" /><span>Capas</span>
+          </button>
+          <button type="button" [class.active]="activeTab() === 'properties'" (click)="activeTab.set('properties'); mobileDrawerOpen.set(true)">
+            <app-icon name="settings" [size]="18" /><span>Ajustes</span>
+          </button>
         </nav>
 
         <!-- Panel izquierdo -->
@@ -123,18 +172,20 @@
                 @case ('properties') { PROPIEDADES }
               }
             </span>
-            <button type="button" class="close-drawer" (click)="mobileDrawerOpen.set(false)">✕</button>
+            <button type="button" class="close-drawer" (click)="mobileDrawerOpen.set(false)" aria-label="Cerrar panel">
+              <app-icon name="x" [size]="16" />
+            </button>
           </div>
 
           @switch (activeTab()) {
             @case ('elements') {
               <div class="add-grid">
-                <button type="button" (click)="addElement('text')"><b>Aa</b><span>Texto libre</span></button>
-                <button type="button" (click)="addElement('data')"><b>≡</b><span>Dato auto</span></button>
-                <button type="button" (click)="addElement('qr')"><b>QR</b><span>Código QR</span></button>
-                <button type="button" (click)="addElement('barcode')"><b>|||</b><span>Barras</span></button>
-                <button type="button" (click)="addElement('shape')"><b>□</b><span>Marco / Caja</span></button>
-                <button type="button" (click)="addElement('line')"><b>—</b><span>Línea</span></button>
+                <button type="button" (click)="addElement('text')"><app-icon name="type" [size]="20" /><span>Texto libre</span></button>
+                <button type="button" (click)="addElement('data')"><app-icon name="file-text" [size]="20" /><span>Dato auto</span></button>
+                <button type="button" (click)="addElement('qr')"><app-icon name="qr-code" [size]="20" /><span>Código QR</span></button>
+                <button type="button" (click)="addElement('barcode')"><app-icon name="barcode" [size]="20" /><span>Barras</span></button>
+                <button type="button" (click)="addElement('shape')"><app-icon name="box" [size]="20" /><span>Marco / Caja</span></button>
+                <button type="button" (click)="addElement('line')"><app-icon name="minus" [size]="20" /><span>Línea</span></button>
               </div>
               <p class="tip">Arrastra elementos directamente sobre la etiqueta. Doble clic en un texto para editarlo ahí mismo; usa Shift + clic para alinear varios.</p>
             }
@@ -154,7 +205,10 @@
             @case ('images') {
               <label class="upload-box" [class.busy]="uploadingAsset()">
                 <input type="file" accept="image/png,image/jpeg,image/webp" (change)="uploadAsset($event)" [disabled]="uploadingAsset()" />
-                <span>{{ uploadingAsset() ? 'Subiendo…' : '📤 Subir logo o sello' }}</span>
+                <span class="inline-row">
+                  <app-icon name="upload" [size]="16" />
+                  {{ uploadingAsset() ? 'Subiendo…' : 'Subir logo o sello' }}
+                </span>
                 <small>PNG, JPG o WEBP · máx. 3 MB</small>
               </label>
               <div class="asset-grid">
@@ -162,7 +216,9 @@
                   <div class="asset-tile" (click)="addImageAsset(asset)">
                     <img [src]="asset.url" [alt]="asset.name" />
                     <span>{{ asset.name }}</span>
-                    <button type="button" class="del-asset" (click)="deleteAsset(asset, $event)" aria-label="Eliminar imagen">×</button>
+                    <button type="button" class="del-asset" (click)="deleteAsset(asset, $event)" aria-label="Eliminar imagen">
+                      <app-icon name="x" [size]="12" />
+                    </button>
                   </div>
                 } @empty {
                   <p class="tip">Sube el logo de tu tienda para imprimirlo en todas tus etiquetas.</p>
@@ -185,7 +241,9 @@
                              (change)="changeCanvasSize(d.canvas.widthMm, +$any($event.target).value)" />
                     </label>
                   </div>
-                  <button type="button" class="btn-sec full" (click)="flipCanvasOrientation()">🔄 Girar orientación ({{ d.canvas.heightMm }} × {{ d.canvas.widthMm }})</button>
+                  <button type="button" class="btn-sec full" (click)="flipCanvasOrientation()">
+                    <app-icon name="refresh" [size]="15" /> Girar orientación ({{ d.canvas.heightMm }} × {{ d.canvas.widthMm }})
+                  </button>
                   <p class="kicker mt">CAMBIAR A UN PRESET</p>
                   <div class="preset-mini-list">
                     @for (p of presets; track p.id) {
@@ -200,7 +258,9 @@
                 <div class="fixed-notice">
                   <p>Esta plantilla usa el formato fijo <strong>{{ d.canvas.widthMm }} × {{ d.canvas.heightMm }} mm</strong>.</p>
                   <p>¿Quieres ajustarla a otra medida de rollo o etiqueta?</p>
-                  <button type="button" class="btn-pri full" (click)="duplicateActiveAsCustom()">✨ Duplicar en medida libre</button>
+                  <button type="button" class="btn-pri full" (click)="duplicateActiveAsCustom()">
+                    <app-icon name="sparkles" [size]="15" /> Duplicar en medida libre
+                  </button>
                 </div>
               }
             }
@@ -211,8 +271,8 @@
                   <button type="button" class="layer-item" [class.selected]="isSelected(el.id)" (click)="selectElement(el.id, $event.shiftKey)">
                     <span class="l-type">{{ elementTypeLabel(el.type) }}</span>
                     <span class="l-name">{{ elementDisplayName(el) }}</span>
-                    @if (el.locked) { <small>🔒</small> }
-                    @else if (!el.visible) { <small>👁️‍🗨️</small> }
+                    @if (el.locked) { <app-icon name="lock" [size]="13" /> }
+                    @else if (!el.visible) { <app-icon name="eye-off" [size]="13" /> }
                   </button>
                 }
               </div>
@@ -228,15 +288,23 @@
         <main class="canvas-zone">
           <div class="canvas-bar">
             <div class="bar-group">
-              <button type="button" [disabled]="!canUndo()" (click)="undo()" title="Deshacer">↶</button>
-              <button type="button" [disabled]="!canRedo()" (click)="redo()" title="Rehacer">↷</button>
+              <button type="button" [disabled]="!canUndo()" (click)="undo()" title="Deshacer" aria-label="Deshacer">
+                <app-icon name="undo" [size]="14" />
+              </button>
+              <button type="button" [disabled]="!canRedo()" (click)="redo()" title="Rehacer" aria-label="Rehacer">
+                <app-icon name="undo" [size]="14" class="flip-x" />
+              </button>
               <button type="button" [class.on]="showGrid()" (click)="showGrid.set(!showGrid())">Cuadrícula</button>
               <button type="button" [class.on]="snapEnabled()" (click)="snapEnabled.set(!snapEnabled())">Imán</button>
               <button type="button" [class.on]="showRulers()" (click)="showRulers.set(!showRulers())">Reglas</button>
             </div>
             <div class="bar-group">
-              <button type="button" [class.on]="previewColorMode() === 'thermal'" (click)="previewColorMode.set('thermal')">🖤 Térmico</button>
-              <button type="button" [class.on]="previewColorMode() === 'color'" (click)="previewColorMode.set('color')">🎨 Color</button>
+              <button type="button" [class.on]="previewColorMode() === 'thermal'" (click)="previewColorMode.set('thermal')">
+                <app-icon name="printer" [size]="13" /> Térmico
+              </button>
+              <button type="button" [class.on]="previewColorMode() === 'color'" (click)="previewColorMode.set('color')">
+                <app-icon name="palette" [size]="13" /> Color
+              </button>
               <select [ngModel]="zoom()" (ngModelChange)="zoom.set(+$event)" aria-label="Zoom">
                 <option [value]="60">60%</option>
                 <option [value]="80">80%</option>
@@ -313,7 +381,10 @@
 
           @if (issues().length > 0) {
             <div class="issues-bar" [class.has-err]="errorIssues().length > 0">
-              <strong>{{ errorIssues().length > 0 ? '⚠️ Revisa antes de publicar:' : '💡 Sugerencia:' }}</strong>
+              <strong class="inline-row">
+                <app-icon [name]="errorIssues().length > 0 ? 'alert-triangle' : 'lightbulb'" [size]="14" />
+                {{ errorIssues().length > 0 ? 'Revisa antes de publicar:' : 'Sugerencia:' }}
+              </strong>
               @for (issue of issues(); track issue.message + (issue.elementId || '')) {
                 <span [class.warn]="issue.severity === 'warning'">{{ issue.message }}</span>
               }
@@ -333,7 +404,9 @@
               · {{ dirty() ? 'Cambios sin guardar' : 'Guardado' }}
             </p>
             @if (!activeTemplate()!.isDefault) {
-              <button type="button" class="btn-sec sm full" (click)="setAsDefault(activeTemplate()!.id)">⭐ Marcar predeterminada</button>
+              <button type="button" class="btn-sec sm full" (click)="setAsDefault(activeTemplate()!.id)">
+                <app-icon name="star" [size]="14" /> Marcar predeterminada
+              </button>
             }
             @if (historicalVersions().length > 1) {
               <div class="ver-list">
@@ -347,7 +420,8 @@
       </div>
 
       <button type="button" class="mobile-fab" (click)="mobileDrawerOpen.set(!mobileDrawerOpen())">
-        {{ mobileDrawerOpen() ? '✕ Cerrar herramientas' : '🛠️ Herramientas' }}
+        <app-icon [name]="mobileDrawerOpen() ? 'x' : 'wrench'" [size]="15" />
+        {{ mobileDrawerOpen() ? 'Cerrar herramientas' : 'Herramientas' }}
       </button>
     </section>
 
@@ -365,21 +439,35 @@
           </div>
           @if (selectedElements().length >= 3) {
             <div class="pair-btns">
-              <button type="button" (click)="distributeMultiple('horizontal')">↔ Distribuir H</button>
-              <button type="button" (click)="distributeMultiple('vertical')">↕ Distribuir V</button>
+              <button type="button" (click)="distributeMultiple('horizontal')">
+                <app-icon name="arrow-left-right" [size]="13" /> Distribuir H
+              </button>
+              <button type="button" (click)="distributeMultiple('vertical')">
+                <app-icon name="arrow-up-down" [size]="13" /> Distribuir V
+              </button>
             </div>
           }
-          <button type="button" class="btn-sec sm full" (click)="duplicateSelected()">📋 Duplicar</button>
-          <button type="button" class="btn-danger sm full" (click)="removeSelected()">🗑️ Eliminar editables</button>
+          <button type="button" class="btn-sec sm full" (click)="duplicateSelected()">
+            <app-icon name="copy" [size]="14" /> Duplicar
+          </button>
+          <button type="button" class="btn-danger sm full" (click)="removeSelected()">
+            <app-icon name="trash" [size]="14" /> Eliminar editables
+          </button>
         </div>
       } @else if (primarySelected(); as el) {
         <div class="prop-group">
           <div class="prop-head">
             <strong>{{ elementTypeLabel(el.type) }}</strong>
             <div class="mini-btns">
-              <button type="button" (click)="duplicateSelected()" title="Duplicar">📋</button>
-              <button type="button" [class.on]="el.locked" (click)="toggleLock(el.id)" title="Bloquear">{{ el.locked ? '🔒' : '🔓' }}</button>
-              <button type="button" [class.on]="!el.visible" (click)="toggleVisible(el.id)" title="Ocultar">{{ el.visible ? '👁️' : '🙈' }}</button>
+              <button type="button" (click)="duplicateSelected()" title="Duplicar" aria-label="Duplicar">
+                <app-icon name="copy" [size]="14" />
+              </button>
+              <button type="button" [class.on]="el.locked" (click)="toggleLock(el.id)" title="Bloquear" aria-label="Bloquear o desbloquear">
+                <app-icon [name]="el.locked ? 'lock' : 'unlock'" [size]="14" />
+              </button>
+              <button type="button" [class.on]="!el.visible" (click)="toggleVisible(el.id)" title="Ocultar" aria-label="Mostrar u ocultar">
+                <app-icon [name]="el.visible ? 'eye' : 'eye-off'" [size]="14" />
+              </button>
             </div>
           </div>
 
@@ -471,16 +559,23 @@
           }
 
           @if (el.type === 'qr' || el.type === 'barcode') {
-            <button type="button" class="btn-sec sm full" [disabled]="!!el.locked" (click)="applySafeCodeSize(el)">✓ Aplicar tamaño seguro escaneable</button>
+            <button type="button" class="btn-sec sm full" [disabled]="!!el.locked" (click)="applySafeCodeSize(el)">
+              <app-icon name="check" [size]="14" /> Aplicar tamaño seguro escaneable
+            </button>
           }
 
           <div class="pair-btns">
-            <button type="button" [disabled]="!!el.locked" (click)="moveLayer(el.id, 'front')">⬆️ Al frente</button>
-            <button type="button" [disabled]="!!el.locked" (click)="moveLayer(el.id, 'back')">⬇️ Al fondo</button>
+            <button type="button" [disabled]="!!el.locked" (click)="moveLayer(el.id, 'front')">
+              <app-icon name="arrow-up" [size]="13" /> Al frente
+            </button>
+            <button type="button" [disabled]="!!el.locked" (click)="moveLayer(el.id, 'back')">
+              <app-icon name="arrow-down" [size]="13" /> Al fondo
+            </button>
           </div>
 
           <button type="button" class="btn-danger sm full" [disabled]="!!el.locked || isRequiredElement(el)" (click)="removeSelected()">
-            {{ isRequiredElement(el) ? '🔒 Dato obligatorio protegido' : '🗑️ Eliminar elemento' }}
+            <app-icon [name]="isRequiredElement(el) ? 'lock' : 'trash'" [size]="14" />
+            {{ isRequiredElement(el) ? 'Dato obligatorio protegido' : 'Eliminar elemento' }}
           </button>
         </div>
       } @else {
@@ -498,15 +593,23 @@
             <p class="kicker">NUEVA PLANTILLA</p>
             <h3>Elige el tipo y tamaño de etiqueta</h3>
           </div>
-          <button type="button" class="close-btn" (click)="showCreateModal.set(false)">✕</button>
+          <button type="button" class="close-btn" (click)="showCreateModal.set(false)" aria-label="Cerrar">
+            <app-icon name="x" [size]="16" />
+          </button>
         </div>
 
         <div class="modal-body">
           <label class="blk">¿Para qué la vas a usar?
             <div class="seg-3">
-              <button type="button" [class.on]="newKind() === 'OrderPackage'" (click)="newKind.set('OrderPackage')">🛍️ Bolsa pedido</button>
-              <button type="button" [class.on]="newKind() === 'InventoryBox'" (click)="newKind.set('InventoryBox')">📦 Caja bodega</button>
-              <button type="button" [class.on]="newKind() === 'InventoryItem'" (click)="newKind.set('InventoryItem')">🏷️ Artículo SKU</button>
+              <button type="button" [class.on]="newKind() === 'OrderPackage'" (click)="newKind.set('OrderPackage')">
+                <app-icon name="shopping-bag" [size]="14" /> Bolsa pedido
+              </button>
+              <button type="button" [class.on]="newKind() === 'InventoryBox'" (click)="newKind.set('InventoryBox')">
+                <app-icon name="box" [size]="14" /> Caja bodega
+              </button>
+              <button type="button" [class.on]="newKind() === 'InventoryItem'" (click)="newKind.set('InventoryItem')">
+                <app-icon name="tag" [size]="14" /> Artículo SKU
+              </button>
             </div>
           </label>
 
@@ -533,7 +636,9 @@
               <input type="number" [min]="minHeight" [max]="maxHeight" step="0.5"
                      [ngModel]="newCustomHeight()" (ngModelChange)="newPresetId.set('custom'); newCustomHeight.set(+$event)" />
             </label>
-            <button type="button" class="btn-sec sm" (click)="flipModalOrientation()" title="Girar horizontal/vertical">🔄 Girar</button>
+            <button type="button" class="btn-sec sm" (click)="flipModalOrientation()" title="Girar horizontal/vertical">
+              <app-icon name="refresh" [size]="14" /> Girar
+            </button>
           </div>
 
           <label class="chk">
@@ -545,7 +650,7 @@
         <div class="modal-foot">
           <button type="button" class="btn-sec" (click)="showCreateModal.set(false)">Cancelar</button>
           <button type="button" class="btn-pri" [disabled]="creating()" (click)="createTemplate()">
-            {{ creating() ? 'Creando…' : 'Crear y abrir diseñador ✨' }}
+            <app-icon name="sparkles" [size]="15" /> {{ creating() ? 'Creando…' : 'Crear y abrir diseñador' }}
           </button>
         </div>
       </div>

@@ -37,19 +37,19 @@ export function buildOrderMessage(data: OrderMessageData): string {
     const deliveryDate = formatSpanishDate(deliveryIso);
     const pickupLimit = formatSpanishDate(pickupLimitIso);
     const lines = [
-        `Hola ${name}, aquí te dejo tu resumen de compra ✅🛍️`,
+        `Hola ${name}, aquí te dejo tu resumen de compra.`,
         `Revisa tu pedido, reporta tu pago, activa avisos y sigue tu entrega aquí:`,
         data.publicLink,
         ''
     ];
 
-    if (deliveryDate) lines.push(`📅 Fecha de entrega: ${deliveryDate}.`);
-    if (pickupLimit) lines.push(`⏰ Fecha límite para pasar a recoger tu pedido: ${pickupLimit}.`);
+    if (deliveryDate) lines.push(`Fecha de entrega: ${deliveryDate}.`);
+    if (pickupLimit) lines.push(`Fecha límite para pasar a recoger tu pedido: ${pickupLimit}.`);
 
     lines.push(
         '',
-        `💡 Tip: instala Neni's App desde tu enlace para ver todas tus compras con tus vendedoras y recibir notificaciones al instante.`,
-        'Cualquier duda quedamos al pendiente. ❤️✨'
+        `Tip: instala Neni's App desde tu enlace para ver todas tus compras con tus vendedoras y recibir notificaciones al instante.`,
+        'Cualquier duda quedamos al pendiente.'
     );
     return lines.join('\n');
 }
@@ -65,12 +65,12 @@ export function buildPaymentReminderMessage(
         currency: 'MXN'
     });
     return [
-        `Hola ${name} 💕`,
+        `Hola ${name},`,
         `Te recuerdo que tu pedido tiene un saldo pendiente de ${balance}.`,
         '',
         'Consulta tu pedido y paga desde este enlace:',
         publicLink,
         '',
-        '¿Cómo te gustaría pagarlo? Quedo al pendiente ✨🛍️'
+        '¿Cómo te gustaría pagarlo? Quedo al pendiente.'
     ].join('\n');
 }

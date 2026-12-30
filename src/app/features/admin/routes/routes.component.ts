@@ -13,6 +13,7 @@ import { RouteDto, RouteDeliveryDto, OrderSummaryDto, AvailableTandaDto, DriverE
 import { environment } from '../../../../environments/environment';
 import { RouteOptimizerComponent } from './route-optimizer/route-optimizer.component';
 import { AddressEditorV2Component } from '../clients/address-editor-v2/address-editor-v2.component';
+import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 
 // Base del backend (sin /api) para construir URLs absolutas de imágenes
 const API_BASE = environment.apiUrl.replace(/\/api\/?$/, '');
@@ -45,20 +46,21 @@ interface GeocodedOrder extends OrderSummaryDto {
     MapInfoWindow,
     DragDropModule,
     RouteOptimizerComponent,
-    AddressEditorV2Component
+    AddressEditorV2Component,
+    AppIconComponent
   ],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   template: `
     <div class="relative min-w-0">
 
       <!-- ═══ PARALLAX FLOATING ELEMENTS ═══ -->
-      <div class="fixed inset-0 pointer-events-none overflow-hidden z-0">
-        <div class="absolute text-6xl opacity-[0.04] animate-float" [style.top.px]="80" [style.left.%]="5">🚗</div>
-        <div class="absolute text-5xl opacity-[0.05] animate-float" style="animation-delay:1s" [style.top.px]="200" [style.right.%]="8">📦</div>
-        <div class="absolute text-4xl opacity-[0.04] animate-float" style="animation-delay:2s" [style.top.px]="400" [style.left.%]="70">🗺️</div>
-        <div class="absolute text-5xl opacity-[0.03] animate-float" style="animation-delay:3s" [style.top.px]="600" [style.left.%]="20">💎</div>
-        <div class="absolute text-3xl opacity-[0.05] animate-sparkle" style="animation-delay:0.5s" [style.top.px]="150" [style.left.%]="45">✨</div>
-        <div class="absolute text-4xl opacity-[0.04] animate-float" style="animation-delay:4s" [style.top.px]="700" [style.right.%]="15">🌸</div>
+      <div class="fixed inset-0 pointer-events-none overflow-hidden z-0" aria-hidden="true">
+        <div class="absolute text-pink-400 opacity-[0.06] animate-float" [style.top.px]="80" [style.left.%]="5"><app-icon name="truck" [size]="54" /></div>
+        <div class="absolute text-pink-400 opacity-[0.06] animate-float" style="animation-delay:1s" [style.top.px]="200" [style.right.%]="8"><app-icon name="package" [size]="46" /></div>
+        <div class="absolute text-pink-400 opacity-[0.05] animate-float" style="animation-delay:2s" [style.top.px]="400" [style.left.%]="70"><app-icon name="map" [size]="40" /></div>
+        <div class="absolute text-pink-400 opacity-[0.04] animate-float" style="animation-delay:3s" [style.top.px]="600" [style.left.%]="20"><app-icon name="gem" [size]="46" /></div>
+        <div class="absolute text-pink-400 opacity-[0.06] animate-sparkle" style="animation-delay:0.5s" [style.top.px]="150" [style.left.%]="45"><app-icon name="sparkles" [size]="32" /></div>
+        <div class="absolute text-pink-400 opacity-[0.05] animate-float" style="animation-delay:4s" [style.top.px]="700" [style.right.%]="15"><app-icon name="flower" [size]="40" /></div>
       </div>
 
       <!-- ═══════════════════════════════════════════════════
@@ -82,8 +84,8 @@ interface GeocodedOrder extends OrderSummaryDto {
                 
                 <!-- Pulsing Core -->
                 <div class="absolute inset-16 bg-gradient-to-tr from-fuchsia-600 to-indigo-600 rounded-full blur-2xl animate-pulse opacity-60"></div>
-                <div class="absolute inset-[72px] bg-white/10 backdrop-blur-md border border-white/30 rounded-full flex items-center justify-center z-10 overflow-hidden shadow-[0_0_50px_rgba(236,72,153,0.5)]">
-                  <div class="text-5xl animate-bounce">🛰️</div>
+                <div class="absolute inset-[72px] bg-white/10 backdrop-blur-md border border-white/30 rounded-full flex items-center justify-center z-10 overflow-hidden shadow-[0_0_50px_rgba(236,72,153,0.5)] text-pink-200">
+                  <app-icon name="radio" [size]="42" class="animate-pulse" />
                 </div>
 
                 <!-- Orbiting Particles -->
@@ -138,10 +140,12 @@ interface GeocodedOrder extends OrderSummaryDto {
              <div class="relative w-32 h-32 mb-12 flex items-center justify-center">
                  <div class="absolute inset-0 bg-pink-500 rounded-full blur-[40px] animate-[pulse_1.5s_ease-in-out_infinite] opacity-60"></div>
                  <div class="absolute w-24 h-24 bg-white/10 border border-white/30 rounded-full animate-[ping_1.5s_cubic-bezier(0,0,0.2,1)_infinite]"></div>
-                 <div class="absolute flex items-center justify-center text-6xl drop-shadow-[0_0_15px_rgba(255,255,255,0.8)] animate-bounce">🎙️</div>
+                 <div class="absolute flex items-center justify-center text-white drop-shadow-[0_0_15px_rgba(255,255,255,0.8)] animate-bounce">
+                   <app-icon name="mic" [size]="48" />
+                 </div>
              </div>
              
-             <h3 class="text-sm font-semibold text-white tracking-[0.4em] uppercase mb-4 font-sans animate-pulse">
+             <h3 class="text-sm font-semibold text-white tracking-[0.4em] uppercase mb-4 animate-pulse">
                 Te estoy escuchando...
              </h3>
              <p class="text-pink-200/80 font-light tracking-wide text-xs">Habla ahora (Ej: "Susana, Mary y Ana")</p>
@@ -155,7 +159,7 @@ interface GeocodedOrder extends OrderSummaryDto {
                  </div>
              </div>
              
-             <h3 class="text-sm font-semibold text-white/80 tracking-[0.4em] uppercase mb-8 font-sans">
+             <h3 class="text-sm font-semibold text-white/80 tracking-[0.4em] uppercase mb-8">
                 Analizando Voz
              </h3>
              <div class="h-6 relative w-full max-w-md text-center flex justify-center mt-2">
@@ -166,39 +170,46 @@ interface GeocodedOrder extends OrderSummaryDto {
       }
 
       <!-- ═══ HEADER ═══ -->
-      <div class="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8 animate-slide-down">
-        <div>
-          <h1 class="text-2xl sm:text-3xl font-black text-pink-900 tracking-tight">🚗 Centro de Entregas</h1>
-          <p class="text-xs sm:text-sm text-pink-400 font-semibold mt-1">Monitorea y gestiona tus rutas en tiempo real</p>
+      <div class="relative z-10 page-header mb-6 animate-slide-down">
+        <div class="page-title-group">
+          <span class="icon-tile" aria-hidden="true">
+            <app-icon name="truck" [size]="22" />
+          </span>
+          <div class="min-w-0">
+            <h1 class="page-title">Centro de Entregas</h1>
+            <p class="page-subtitle">Monitorea y gestiona tus rutas en tiempo real</p>
+          </div>
         </div>
         <div class="flex gap-2 w-full sm:w-auto">
-          <button class="flex-1 sm:flex-none group flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-white/80 backdrop-blur-lg border border-pink-100 text-pink-600 font-bold text-sm shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all"
+          <button type="button" class="flex-1 sm:flex-none min-h-11 group inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-2xl bg-white/90 backdrop-blur-lg border border-pink-100 text-pink-700 font-bold text-sm shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all"
                   (click)="loadRoutes()">
-            <span class="transition-transform group-active:rotate-180" [class.animate-spin]="loading()">🔄</span> Actualizar
+            <app-icon name="refresh" [size]="16" class="transition-transform group-active:rotate-180" [class.animate-spin]="loading()" />
+            <span>Actualizar</span>
           </button>
-          <button class="flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 text-white font-bold text-sm shadow-lg shadow-pink-200 hover:shadow-xl hover:-translate-y-0.5 transition-all active:scale-95"
+          <button type="button" class="flex-1 sm:flex-none min-h-11 inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 text-white font-bold text-sm shadow-lg shadow-pink-200 hover:shadow-xl hover:-translate-y-0.5 transition-all active:scale-95"
                   routerLink="/admin/routes/new">
-            ✨ Nueva Ruta
+            <app-icon name="sparkles" [size]="16" />
+            <span>Nueva Ruta</span>
           </button>
         </div>
       </div>
 
       <!-- ═══ KPI STRIP ═══ -->
-      <div class="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-3 mb-8">
-        <div class="bg-white/70 backdrop-blur-xl rounded-2xl p-4 border border-white shadow-sm animate-slide-up">
+      <div class="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+        <div class="card-coquette p-4 animate-slide-up">
           <p class="text-[10px] font-black uppercase tracking-widest text-pink-400 mb-1">Total Rutas</p>
           <p class="text-2xl font-black text-pink-900">{{ routes().length }}</p>
         </div>
-        <div class="bg-white/70 backdrop-blur-xl rounded-2xl p-4 border border-white shadow-sm animate-slide-up" style="animation-delay:60ms">
-          <p class="text-[10px] font-black uppercase tracking-widest text-amber-400 mb-1">Pendientes</p>
+        <div class="card-coquette p-4 animate-slide-up" style="animation-delay:60ms">
+          <p class="text-[10px] font-black uppercase tracking-widest text-amber-500 mb-1">Pendientes</p>
           <p class="text-2xl font-black text-amber-600">{{ routesByStatus('Pending') }}</p>
         </div>
-        <div class="bg-white/70 backdrop-blur-xl rounded-2xl p-4 border border-white shadow-sm animate-slide-up" style="animation-delay:120ms">
-          <p class="text-[10px] font-black uppercase tracking-widest text-blue-400 mb-1">En Camino</p>
-          <p class="text-2xl font-black text-blue-600">{{ routesByStatus('Active') }}</p>
+        <div class="card-coquette p-4 animate-slide-up" style="animation-delay:120ms">
+          <p class="text-[10px] font-black uppercase tracking-widest text-sky-500 mb-1">En Camino</p>
+          <p class="text-2xl font-black text-sky-600">{{ routesByStatus('Active') }}</p>
         </div>
-        <div class="bg-white/70 backdrop-blur-xl rounded-2xl p-4 border border-white shadow-sm animate-slide-up" style="animation-delay:180ms">
-          <p class="text-[10px] font-black uppercase tracking-widest text-emerald-400 mb-1">Completadas</p>
+        <div class="card-coquette p-4 animate-slide-up" style="animation-delay:180ms">
+          <p class="text-[10px] font-black uppercase tracking-widest text-emerald-500 mb-1">Completadas</p>
           <p class="text-2xl font-black text-emerald-600">{{ routesByStatus('Completed') }}</p>
         </div>
       </div>
@@ -206,28 +217,45 @@ interface GeocodedOrder extends OrderSummaryDto {
       <!-- ═══ PULSO OPERATIVO (OVERVIEW) ═══ -->
       @if (overview(); as ov) {
         @if (ov.readyOrdersCount > 0 || ov.readyTandasCount > 0 || ov.unsettledCompletedRoutesCount > 0) {
-          <div class="relative z-10 mb-5 flex flex-wrap items-center gap-2 rounded-2xl border border-pink-100 bg-white/80 px-4 py-3 text-xs font-bold text-pink-900 shadow-sm">
+          <div class="relative z-10 mb-5 card-coquette flex flex-wrap items-center gap-2 px-4 py-3 text-xs font-bold text-pink-900">
             <span class="text-pink-500 font-black uppercase tracking-wider text-[10px]">Pendiente por armar:</span>
-            <span class="rounded-full bg-pink-50 px-2.5 py-1 text-pink-700 border border-pink-100">📦 {{ ov.readyOrdersCount }} pedido{{ ov.readyOrdersCount === 1 ? '' : 's' }}</span>
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-pink-50 px-2.5 py-1 text-pink-700 border border-pink-100">
+              <app-icon name="package" [size]="13" />
+              <span>{{ ov.readyOrdersCount }} pedido{{ ov.readyOrdersCount === 1 ? '' : 's' }}</span>
+            </span>
             @if (ov.readyOrdersWithoutCoords > 0) {
-              <span class="rounded-full bg-amber-50 px-2.5 py-1 text-amber-700 border border-amber-200">⚠️ {{ ov.readyOrdersWithoutCoords }} sin coordenadas</span>
+              <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-amber-700 border border-amber-200">
+                <app-icon name="alert-triangle" [size]="13" />
+                <span>{{ ov.readyOrdersWithoutCoords }} sin coordenadas</span>
+              </span>
             }
             @if (ov.readyTandasCount > 0) {
-              <span class="rounded-full bg-fuchsia-50 px-2.5 py-1 text-fuchsia-700 border border-fuchsia-100">✨ {{ ov.readyTandasCount }} tanda{{ ov.readyTandasCount === 1 ? '' : 's' }}</span>
+              <span class="inline-flex items-center gap-1.5 rounded-full bg-fuchsia-50 px-2.5 py-1 text-fuchsia-700 border border-fuchsia-100">
+                <app-icon name="sparkles" [size]="13" />
+                <span>{{ ov.readyTandasCount }} tanda{{ ov.readyTandasCount === 1 ? '' : 's' }}</span>
+              </span>
             }
             @if (ov.unsettledCompletedRoutesCount > 0) {
-              <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-700 border border-emerald-200">💰 {{ ov.unsettledCompletedRoutesCount }} sin corte</span>
+              <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-700 border border-emerald-200">
+                <app-icon name="coins" [size]="13" />
+                <span>{{ ov.unsettledCompletedRoutesCount }} sin corte</span>
+              </span>
             }
-            <a routerLink="/admin/routes/new" class="ml-auto text-pink-600 font-black hover:underline">Armar ruta ahora →</a>
+            <a routerLink="/admin/routes/new" class="ml-auto inline-flex items-center gap-1 text-pink-600 font-black hover:underline">
+              <span>Armar ruta ahora</span>
+              <app-icon name="arrow-right" [size]="14" />
+            </a>
           </div>
         }
       }
 
       <!-- ═══ MOTOR PARA ORDENAR RUTAS (ORS / LOCAL) ═══ -->
-      <section class="relative z-10 mb-5 rounded-3xl border border-pink-100/70 bg-white/85 p-4 shadow-sm sm:flex sm:items-center sm:justify-between sm:gap-5"
+      <section class="relative z-10 mb-5 card-coquette p-4 sm:flex sm:items-center sm:justify-between sm:gap-5"
                aria-labelledby="routesEngineTitle">
         <div class="flex min-w-0 items-start gap-3">
-          <span class="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-pink-100 to-violet-100 text-xl shadow-inner" aria-hidden="true">🛣️</span>
+          <span class="icon-tile icon-tile-violet" aria-hidden="true">
+            <app-icon name="route" [size]="20" />
+          </span>
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">
               <h2 id="routesEngineTitle" class="text-sm font-black text-pink-900">Motor para ordenar rutas</h2>
@@ -283,18 +311,27 @@ interface GeocodedOrder extends OrderSummaryDto {
                   [class]="routeStatusFilter()==='Completed' ? 'bg-emerald-500 text-white border-emerald-500 shadow-md' : 'bg-white/70 text-gray-500 border-gray-100 hover:border-emerald-200'"
                   [attr.aria-pressed]="routeStatusFilter()==='Completed'" (click)="setRouteStatusFilter('Completed')">Finalizadas ({{ routesByStatus('Completed') }})</button>
         </div>
-        <span class="text-[10px] text-pink-300 font-mono">⟳ Actualizado {{ refreshAgo() || 'ahora' }}</span>
+        <span class="inline-flex items-center gap-1.5 text-[11px] text-pink-400 font-semibold">
+          <app-icon name="refresh" [size]="12" />
+          <span>Actualizado {{ refreshAgo() || 'ahora' }}</span>
+        </span>
         </div>
         @if (filteredRoutes().length > 0) {
           <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-pink-800" aria-live="polite">
             <span>Mostrando {{ routePageItems().length }} de {{ filteredRoutes().length }} rutas</span>
             @if (routePageCount() > 1) {
               <div class="flex items-center gap-2">
-                <button type="button" class="min-h-11 rounded-xl border border-pink-100 bg-white/70 px-3 font-bold disabled:opacity-50"
-                        (click)="goToRoutePage(visibleRoutePage() - 1)" [disabled]="visibleRoutePage() <= 1"><span class="sm:hidden">←</span><span class="hidden sm:inline">← Anterior</span></button>
+                <button type="button" class="min-h-11 inline-flex items-center gap-1 rounded-xl border border-pink-100 bg-white/80 px-3 font-bold disabled:opacity-50"
+                        (click)="goToRoutePage(visibleRoutePage() - 1)" [disabled]="visibleRoutePage() <= 1">
+                  <app-icon name="arrow-left" [size]="14" />
+                  <span class="hidden sm:inline">Anterior</span>
+                </button>
                 <span class="whitespace-nowrap">{{ visibleRoutePage() }} / {{ routePageCount() }}</span>
-                <button type="button" class="min-h-11 rounded-xl border border-pink-100 bg-white/70 px-3 font-bold disabled:opacity-50"
-                        (click)="goToRoutePage(visibleRoutePage() + 1)" [disabled]="visibleRoutePage() >= routePageCount()"><span class="sm:hidden">→</span><span class="hidden sm:inline">Siguiente →</span></button>
+                <button type="button" class="min-h-11 inline-flex items-center gap-1 rounded-xl border border-pink-100 bg-white/80 px-3 font-bold disabled:opacity-50"
+                        (click)="goToRoutePage(visibleRoutePage() + 1)" [disabled]="visibleRoutePage() >= routePageCount()">
+                  <span class="hidden sm:inline">Siguiente</span>
+                  <app-icon name="arrow-right" [size]="14" />
+                </button>
               </div>
             }
           </div>
@@ -310,38 +347,47 @@ interface GeocodedOrder extends OrderSummaryDto {
 
         <!-- ═══ EMPTY STATE ═══ -->
         @if (routes().length === 0) {
-          <div class="relative z-10 bg-white/60 backdrop-blur-xl rounded-3xl border-2 border-dashed border-pink-200 p-16 text-center animate-bounce-in">
-            <p class="text-5xl mb-4">🛣️</p>
-            <p class="text-pink-500 font-bold text-lg">No hay rutas activas</p>
-            <p class="text-pink-300 text-sm mt-1">Ve a Pedidos, selecciona varios y crea una ruta mágica 💕</p>
+          <div class="relative z-10 card-coquette border-2 border-dashed border-pink-200 p-12 sm:p-16 text-center animate-bounce-in">
+            <span class="icon-tile icon-tile-lg mx-auto mb-4" aria-hidden="true">
+              <app-icon name="route" [size]="28" />
+            </span>
+            <p class="text-pink-900 font-black text-lg">No hay rutas activas</p>
+            <p class="text-pink-400 text-sm mt-1">Ve a Pedidos, selecciona varios y crea una ruta nueva.</p>
           </div>
         }
 
         @if (routes().length > 0 && filteredRoutes().length === 0) {
-          <div class="relative z-10 rounded-3xl border border-pink-100 bg-white/80 p-8 text-center">
-            <p class="text-3xl">🔎</p>
-            <p class="mt-2 font-bold text-pink-900">No encontramos rutas</p>
-            <p class="mt-1 text-sm text-pink-700">Prueba otro nombre, número o clienta.</p>
+          <div class="relative z-10 card-coquette p-10 text-center">
+            <span class="icon-tile mx-auto mb-3" aria-hidden="true">
+              <app-icon name="search" [size]="22" />
+            </span>
+            <p class="mt-2 font-black text-pink-900">No encontramos rutas</p>
+            <p class="mt-1 text-sm text-pink-500">Prueba otro nombre, número o clienta.</p>
           </div>
         }
 
         <!-- ═══ GOD MODE: LIVE RADAR (Phase 38) ═══ -->
         @if (routes().length > 0) {
-          <div class="relative z-10 mb-8 bg-white/80 backdrop-blur-xl rounded-3xl border border-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden animate-slide-down">
-             <div class="p-4 border-b border-pink-50 flex justify-between items-center bg-gradient-to-r from-pink-50 to-purple-50 cursor-pointer select-none"
+          <div class="relative z-10 mb-8 card-coquette overflow-hidden animate-slide-down">
+             <div class="p-4 border-b border-pink-100/70 flex justify-between items-center bg-gradient-to-r from-pink-50/90 to-purple-50/70 cursor-pointer select-none"
                   (click)="collapsedRadar.set(!collapsedRadar())">
                <div class="flex items-center gap-3">
-                 <span class="text-2xl animate-pulse">📡</span>
+                 <span class="icon-tile icon-tile-sm" aria-hidden="true">
+                   <app-icon name="radio" [size]="18" class="animate-pulse" />
+                 </span>
                  <div>
                    <h3 class="text-lg font-black text-pink-900 leading-none">Radar Global en Vivo</h3>
                    <div class="flex items-center gap-2 mt-1">
                      <p class="text-[10px] text-pink-500 font-bold uppercase tracking-tight">God Mode</p>
-                     <span class="text-[10px] text-pink-300 font-bold">{{ collapsedRadar() ? '➕ Mostrar' : '➖ Ocultar' }}</span>
+                     <span class="inline-flex items-center gap-1 text-[10px] text-pink-500 font-bold">
+                       <app-icon [name]="collapsedRadar() ? 'plus' : 'minus'" [size]="11" />
+                       <span>{{ collapsedRadar() ? 'Mostrar' : 'Ocultar' }}</span>
+                     </span>
                    </div>
                  </div>
                </div>
-               <span class="px-2 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-blue-100/80 text-blue-700 text-[10px] sm:text-xs font-bold font-mono border border-blue-200 flex items-center gap-1.5 shadow-sm">
-                 <span class="w-1.5 h-1.5 sm:w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span>
+               <span class="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-blue-100/80 text-blue-700 text-[10px] sm:text-xs font-bold border border-blue-200 flex items-center gap-1.5 shadow-sm">
+                 <span class="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-blue-500 animate-pulse"></span>
                  {{ activeDriversCount() }} <span class="hidden sm:inline">Choferes</span> Activos
                </span>
              </div>
@@ -353,12 +399,15 @@ interface GeocodedOrder extends OrderSummaryDto {
                </div>
                <!-- Live Event Feed Preview -->
                <div class="h-10 bg-gray-900 border-t border-gray-800 flex items-center px-4 overflow-hidden">
-                  <span class="text-gray-400 text-[10px] font-mono font-bold shrink-0 mr-3">📟 EVENT LOG:</span>
+                  <span class="inline-flex items-center gap-1.5 text-gray-300 text-[10px] font-mono font-bold shrink-0 mr-3">
+                    <app-icon name="radio" [size]="12" class="text-emerald-400" />
+                    <span>EVENT LOG:</span>
+                  </span>
                   <div class="flex-1 overflow-hidden" style="white-space: nowrap; text-overflow: ellipsis;">
                      @if (latestEvent()) {
                        <span class="text-emerald-400 text-[10px] font-mono animate-fade-in-down">{{ latestEvent() }}</span>
                      } @else {
-                       <span class="text-gray-600 text-[10px] font-mono italic">Escuchando la red (SignalR)...</span>
+                       <span class="text-gray-500 text-[10px] font-mono italic">Escuchando la red (SignalR)...</span>
                      }
                   </div>
                </div>
@@ -369,43 +418,46 @@ interface GeocodedOrder extends OrderSummaryDto {
         <!-- ═══ ROUTE CARDS ═══ -->
         <div class="relative z-10 space-y-5">
           @for (route of routePageItems(); track route.id; let i = $index) {
-            <div class="group bg-white/80 backdrop-blur-xl rounded-3xl border border-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden hover:shadow-[0_15px_40px_rgb(244,114,182,0.12)] transition-all duration-300 animate-slide-up"
+            <div class="group card-coquette overflow-hidden transition-all duration-300 animate-slide-up"
                  [style.animation-delay]="(i * 70) + 'ms'">
 
               <!-- Card Header -->
               <div class="p-4 sm:p-5 pb-3 cursor-pointer select-none" (click)="toggleRouteExpand(route.id)">
                 <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                   <div class="flex items-center gap-3 w-full sm:w-auto">
-                    <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center text-lg sm:text-xl shadow-inner border border-pink-100 transition-transform duration-500"
+                    <div class="icon-tile transition-transform duration-500"
                          [class.rotate-12]="expandedRouteIds().has(route.id)"
-                         [class]="route.status === 'Active' ? 'bg-blue-50' : route.status === 'Completed' ? 'bg-emerald-50' : 'bg-pink-50'">
-                      {{ route.status === 'Active' ? '🚀' : route.status === 'Completed' ? '✅' : '🏎️' }}
+                         [class.icon-tile-sky]="route.status === 'Active'"
+                         [class.icon-tile-emerald]="route.status === 'Completed'"
+                         aria-hidden="true">
+                      <app-icon [name]="route.status === 'Active' ? 'rocket' : route.status === 'Completed' ? 'check-circle' : 'truck'" [size]="20" />
                     </div>
                     <div class="flex-1 min-w-0">
                       <div class="flex items-center gap-2">
                         <h3 class="text-base sm:text-lg font-black text-pink-900 truncate">{{ route.name || ('Ruta #' + route.id) }}</h3>
                         <button type="button"
-                                class="w-7 h-7 rounded-lg bg-pink-50 text-pink-400 hover:bg-pink-100 hover:text-pink-600 flex items-center justify-center text-xs shrink-0"
+                                class="w-8 h-8 rounded-xl bg-pink-50 text-pink-500 hover:bg-pink-100 hover:text-pink-700 flex items-center justify-center shrink-0 transition-colors"
                                 title="Renombrar ruta"
+                                aria-label="Renombrar ruta"
                                 (click)="$event.stopPropagation(); openRenameModal(route)">
-                          ✏️
+                          <app-icon name="edit" [size]="14" />
                         </button>
-                        <span class="text-pink-300 text-xs transition-transform duration-300" 
-                              [class.rotate-180]="expandedRouteIds().has(route.id)">▼</span>
+                        <app-icon name="chevron-down" [size]="16" class="text-pink-400 transition-transform duration-300" [class.rotate-180]="expandedRouteIds().has(route.id)" />
                       </div>
                       <p class="text-[10px] sm:text-xs text-pink-400 font-semibold">Ruta #{{ route.id }} · {{ route.createdAt | date:'d MMM yyyy, h:mm a' }}</p>
                     </div>
                   </div>
                   <div class="flex items-center justify-between sm:justify-end gap-3 w-full sm:w-auto border-t sm:border-t-0 pt-2 sm:pt-0 border-pink-50">
-                    <span class="px-3 py-1 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-widest"
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-widest"
                           [class]="getStatusClasses(route.status)">
-                      {{ getStatusLabel(route.status) }}
+                      <app-icon [name]="getStatusIcon(route.status)" [size]="12" />
+                      <span>{{ getStatusLabel(route.status) }}</span>
                     </span>
                     <div class="text-right">
                       <p class="text-[10px] sm:text-xs text-pink-400 font-semibold">
                         {{ getOrderCount(route) }} pedidos
                         @if (getTandaCount(route) > 0) {
-                          · <span class="text-fuchsia-500">{{ getTandaCount(route) }} tandas ✨</span>
+                          · <span class="text-fuchsia-600 font-bold">{{ getTandaCount(route) }} tandas</span>
                         }
                       </p>
                       <p class="text-base sm:text-lg font-black text-pink-900">{{ getRouteTotal(route) | currency:'MXN':'symbol-narrow':'1.0-0' }}</p>
@@ -417,48 +469,54 @@ interface GeocodedOrder extends OrderSummaryDto {
               <!-- Progress Bar -->
               <div class="px-5 mb-3">
                 <div class="flex justify-between items-center mb-1.5">
-                  <span class="text-[10px] font-black uppercase tracking-widest text-gray-400">Progreso</span>
+                  <span class="text-[10px] font-black uppercase tracking-widest text-pink-400">Progreso</span>
                   <span class="text-xs font-bold text-pink-600">{{ getResolved(route) }}/{{ route.deliveries.length }} resueltas</span>
                 </div>
-                <div class="h-2 bg-gray-100 rounded-full overflow-hidden">
+                <div class="h-2 bg-pink-50 rounded-full overflow-hidden">
                   <div class="h-full bg-gradient-to-r from-pink-400 via-fuchsia-500 to-violet-500 rounded-full transition-all duration-700 ease-out"
                        [style.width.%]="getProgress(route)"></div>
                 </div>
               </div>
 
               <!-- Action Chips -->
-              <div class="px-4 sm:px-5 pb-3 flex flex-wrap gap-2">
-                <button class="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2.5 sm:py-2 rounded-xl bg-pink-50 text-pink-600 text-xs font-bold border border-pink-100 hover:bg-pink-100 active:scale-95 transition-all"
-                        (click)="openMap(route)">
-                  🗺️ <span class="hidden sm:inline">Mapa</span>
+              <div class="px-4 sm:px-5 pb-3.5 flex flex-wrap gap-2">
+                <button type="button" class="min-h-11 flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-pink-50 text-pink-700 text-xs font-bold border border-pink-100 hover:bg-pink-100 active:scale-95 transition-all"
+                        (click)="openMap(route)" aria-label="Ver mapa de la ruta">
+                  <app-icon name="map" [size]="15" />
+                  <span class="hidden sm:inline">Mapa</span>
                 </button>
-                <button class="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2.5 sm:py-2 rounded-xl bg-blue-50 text-blue-600 text-xs font-bold border border-blue-100 hover:bg-blue-100 active:scale-95 transition-all"
-                        (click)="copyDriverLink(route)">
-                  📋 <span class="hidden sm:inline">Link</span>
+                <button type="button" class="min-h-11 flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-50 text-sky-700 text-xs font-bold border border-sky-100 hover:bg-sky-100 active:scale-95 transition-all"
+                        (click)="copyDriverLink(route)" aria-label="Copiar enlace para chofer">
+                  <app-icon name="link" [size]="15" />
+                  <span class="hidden sm:inline">Link</span>
                 </button>
-                <button class="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2.5 sm:py-2 rounded-xl bg-purple-50 text-purple-600 text-xs font-bold border border-purple-100 hover:bg-purple-100 active:scale-95 transition-all"
-                        (click)="optimizeRoute(route.id)">
-                  🧩 <span class="hidden sm:inline">Optimizar</span>
+                <button type="button" class="min-h-11 flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-violet-50 text-violet-700 text-xs font-bold border border-violet-100 hover:bg-violet-100 active:scale-95 transition-all"
+                        (click)="optimizeRoute(route.id)" aria-label="Optimizar ruta">
+                  <app-icon name="puzzle" [size]="15" />
+                  <span class="hidden sm:inline">Optimizar</span>
                 </button>
                 @if (route.status !== 'Completed') {
-                  <button class="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2.5 sm:py-2 rounded-xl bg-rose-50 text-rose-600 text-xs font-bold border border-rose-100 hover:bg-rose-100 active:scale-95 transition-all"
-                          (click)="router.navigate(['/admin/routes', route.id, 'edit'])">
-                    🔄 <span class="hidden sm:inline">Rearmar</span>
+                  <button type="button" class="min-h-11 flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold border border-rose-100 hover:bg-rose-100 active:scale-95 transition-all"
+                          (click)="router.navigate(['/admin/routes', route.id, 'edit'])" aria-label="Rearmar ruta">
+                    <app-icon name="refresh" [size]="15" />
+                    <span class="hidden sm:inline">Rearmar</span>
                   </button>
                 }
-                <button class="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2.5 sm:py-2 rounded-xl bg-green-50 text-green-600 text-xs font-bold border border-green-100 hover:bg-green-100 active:scale-95 transition-all"
-                        (click)="shareWhatsApp(route)">
-                  📱 <span class="hidden sm:inline">WhatsApp</span>
+                <button type="button" class="min-h-11 flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold border border-emerald-100 hover:bg-emerald-100 active:scale-95 transition-all"
+                        (click)="shareWhatsApp(route)" aria-label="Compartir por WhatsApp">
+                  <app-icon name="smartphone" [size]="15" />
+                  <span class="hidden sm:inline">WhatsApp</span>
                 </button>
                 @if (canLiquidateRoute(route)) {
-                  <button type="button" class="min-h-11 flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold border border-emerald-200 hover:bg-emerald-100 active:scale-95 transition-all"
+                  <button type="button" class="min-h-11 flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold border border-emerald-200 hover:bg-emerald-100 active:scale-95 transition-all"
                           (click)="$event.stopPropagation(); openCorteModal(route)">
-                    💰 <span>Corte de caja</span>
+                    <app-icon name="coins" [size]="15" />
+                    <span>Corte de caja</span>
                   </button>
                 }
-                <button class="sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2.5 sm:py-2 rounded-xl bg-red-50 text-red-500 text-xs font-bold border border-red-100 hover:bg-red-100 active:scale-95 transition-all sm:ml-auto"
-                        (click)="deleteRoute(route.id)">
-                  🗑️
+                <button type="button" class="min-h-11 min-w-11 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 text-rose-600 text-xs font-bold border border-rose-100 hover:bg-rose-100 active:scale-95 transition-all sm:ml-auto"
+                        (click)="deleteRoute(route.id)" aria-label="Eliminar ruta" title="Eliminar ruta">
+                  <app-icon name="trash" [size]="15" />
                 </button>
               </div>
 
@@ -474,13 +532,19 @@ interface GeocodedOrder extends OrderSummaryDto {
                           {{ d.sortOrder }}
                         </div>
                         <div class="flex-1 min-w-0">
-                          <p class="text-sm font-bold text-gray-800 truncate flex items-center gap-2">
-                            {{ d.clientName }}
+                          <p class="text-sm font-bold text-pink-950 truncate flex items-center gap-2 flex-wrap">
+                            <span>{{ d.clientName }}</span>
                             @if (d.consolidationId != null) {
-                              <span class="text-[9px] px-1.5 py-0.5 bg-violet-100 text-violet-700 rounded-md font-black uppercase tracking-wider">🛍️ Bolsa #{{ d.consolidationId }} · pedido de {{ d.consolidationOwnerName }}</span>
+                              <span class="inline-flex items-center gap-1 text-[9px] px-2 py-0.5 bg-violet-100 text-violet-700 rounded-full font-black uppercase tracking-wider">
+                                <app-icon name="shopping-bag" [size]="10" />
+                                <span>Bolsa #{{ d.consolidationId }} · pedido de {{ d.consolidationOwnerName }}</span>
+                              </span>
                             }
                             @if (d.kind === 'Tanda') {
-                              <span class="text-[9px] px-1.5 py-0.5 bg-fuchsia-100 text-fuchsia-700 rounded-md font-black uppercase tracking-wider">✨ Tanda</span>
+                              <span class="inline-flex items-center gap-1 text-[9px] px-2 py-0.5 bg-fuchsia-100 text-fuchsia-700 rounded-full font-black uppercase tracking-wider">
+                                <app-icon name="sparkles" [size]="10" />
+                                <span>Tanda</span>
+                              </span>
                             }
                           </p>
                           @if (d.kind === 'Tanda') {
@@ -489,19 +553,29 @@ interface GeocodedOrder extends OrderSummaryDto {
                             </p>
                           }
                           @if (d.alternativeAddress || d.clientAddress) {
-                            <p class="text-[11px] text-gray-400 truncate">📍 {{ d.alternativeAddress || d.clientAddress }}</p>
+                            <p class="text-[11px] text-gray-500 flex items-center gap-1 min-w-0">
+                              <app-icon name="map-pin" [size]="12" class="shrink-0 text-pink-400" />
+                              <span class="truncate">{{ d.alternativeAddress || d.clientAddress }}</span>
+                            </p>
                           }
                           @if (d.arrivedAt && d.status === 'InTransit') {
-                            <p class="text-[10px] text-blue-500 font-bold animate-pulse">🚪 En puerta: {{ getDoorTimeMinutes(d) }} min</p>
+                            <p class="text-[10px] text-blue-600 font-bold animate-pulse inline-flex items-center gap-1">
+                              <app-icon name="door" [size]="12" />
+                              <span>En puerta: {{ getDoorTimeMinutes(d) }} min</span>
+                            </p>
                           }
                           @if (d.arrivedAt && d.status === 'Delivered' && d.deliveredAt) {
-                            <p class="text-[10px] text-emerald-500 font-bold">🚪 {{ getDoorTimeMinutes(d) }} min en puerta</p>
+                            <p class="text-[10px] text-emerald-600 font-bold inline-flex items-center gap-1">
+                              <app-icon name="door" [size]="12" />
+                              <span>{{ getDoorTimeMinutes(d) }} min en puerta</span>
+                            </p>
                           }
                           @if (d.notes) {
                             <button type="button"
-                                    class="inline-flex items-center gap-1 mt-1 max-w-full px-2 py-0.5 rounded-lg bg-violet-50 border border-violet-100 text-[10px] font-semibold text-violet-600 text-left hover:bg-violet-100"
+                                    class="inline-flex items-center gap-1 mt-1 max-w-full px-2 py-0.5 rounded-lg bg-violet-50 border border-violet-100 text-[10px] font-semibold text-violet-700 text-left hover:bg-violet-100"
                                     (click)="$event.stopPropagation(); openNoteSheet(route, d)">
-                              📝 <span class="truncate">{{ d.notes }}</span>
+                              <app-icon name="file-text" [size]="12" class="shrink-0" />
+                              <span class="truncate">{{ d.notes }}</span>
                             </button>
                           }
                           @if (d.evidenceUrls && d.evidenceUrls.length > 0) {
@@ -516,40 +590,54 @@ interface GeocodedOrder extends OrderSummaryDto {
                           }
                         </div>
                         <div class="text-right shrink-0 flex items-center gap-2">
-                          <div class="flex flex-col items-end">
-                            <p class="text-sm font-black text-pink-600">{{ d.total | currency:'MXN':'symbol-narrow':'1.0-0' }}</p>
-                            <span class="text-xs">{{ d.status === 'Delivered' ? '✅' : d.status === 'NotDelivered' ? '❌' : d.status === 'InTransit' ? '🏃' : '⏳' }}</span>
+                          <div class="flex flex-col items-end gap-0.5">
+                            <p class="text-sm font-black text-pink-700">{{ d.total | currency:'MXN':'symbol-narrow':'1.0-0' }}</p>
+                            @if (d.status === 'Delivered') {
+                              <app-icon name="check-circle" [size]="14" class="text-emerald-600" />
+                            } @else if (d.status === 'NotDelivered') {
+                              <app-icon name="x-circle" [size]="14" class="text-rose-500" />
+                            } @else if (d.status === 'InTransit') {
+                              <app-icon name="navigation" [size]="14" class="text-blue-500" />
+                            } @else {
+                              <app-icon name="clock" [size]="14" class="text-amber-500" />
+                            }
                           </div>
                           @if (route.status !== 'Completed' && d.status !== 'Delivered') {
                             <button type="button"
-                                    class="w-8 h-8 rounded-xl bg-violet-50 text-violet-500 hover:bg-violet-100 flex items-center justify-center text-xs border border-violet-100 active:scale-90 transition-all shrink-0"
+                                    class="w-9 h-9 rounded-xl bg-violet-50 text-violet-600 hover:bg-violet-100 flex items-center justify-center border border-violet-100 active:scale-90 transition-all shrink-0"
                                     (click)="$event.stopPropagation(); openNoteSheet(route, d)"
-                                    [title]="d.notes ? 'Editar nota para el chofer' : 'Agregar nota para el chofer'">
-                              📝
+                                    [title]="d.notes ? 'Editar nota para el chofer' : 'Agregar nota para el chofer'"
+                                    [attr.aria-label]="d.notes ? 'Editar nota para el chofer' : 'Agregar nota para el chofer'">
+                              <app-icon name="file-text" [size]="15" />
                             </button>
                           }
-                          <button class="w-7 h-7 rounded-full bg-pink-50 text-pink-500 hover:bg-pink-100 flex items-center justify-center text-[10px] transition-all relative group shadow-sm border border-pink-100 shrink-0"
+                          <button type="button" class="w-9 h-9 rounded-full bg-pink-50 text-pink-600 hover:bg-pink-100 flex items-center justify-center transition-all relative group shadow-sm border border-pink-100 shrink-0"
                                   (click)="$event.stopPropagation(); openAdminChat(route.id, d.deliveryId, d.clientName)"
-                                  title="Chat con la Clienta">
-                             💬
+                                  title="Chat con la Clienta"
+                                  aria-label="Chat con la Clienta">
+                             <app-icon name="message-circle" [size]="15" />
                              @if (unreadChatsIds().has(d.deliveryId)) {
                                <span class="absolute -top-1 -right-1 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-white animate-ping"></span>
                              }
                           </button>
                           @if (route.status !== 'Completed') {
-                            <!-- ↑/↓ buttons -->
+                            <!-- Botones subir/bajar -->
                             <div class="flex flex-col gap-0.5">
-                              <button (click)="moveDelivery(route, di, -1)" [disabled]="di === 0"
-                                      class="w-7 h-7 rounded-lg bg-pink-50 text-pink-400 hover:bg-pink-100 flex items-center justify-center text-xs font-bold active:scale-90 transition-all disabled:opacity-20"
-                                      title="Mover arriba">↑</button>
-                              <button (click)="moveDelivery(route, di, 1)" [disabled]="di === route.deliveries.length - 1"
-                                      class="w-7 h-7 rounded-lg bg-pink-50 text-pink-400 hover:bg-pink-100 flex items-center justify-center text-xs font-bold active:scale-90 transition-all disabled:opacity-20"
-                                      title="Mover abajo">↓</button>
+                              <button type="button" (click)="moveDelivery(route, di, -1)" [disabled]="di === 0"
+                                      class="w-8 h-8 rounded-lg bg-pink-50 text-pink-500 hover:bg-pink-100 flex items-center justify-center active:scale-90 transition-all disabled:opacity-20"
+                                      title="Mover arriba" aria-label="Mover arriba">
+                                <app-icon name="arrow-up" [size]="13" />
+                              </button>
+                              <button type="button" (click)="moveDelivery(route, di, 1)" [disabled]="di === route.deliveries.length - 1"
+                                      class="w-8 h-8 rounded-lg bg-pink-50 text-pink-500 hover:bg-pink-100 flex items-center justify-center active:scale-90 transition-all disabled:opacity-20"
+                                      title="Mover abajo" aria-label="Mover abajo">
+                                <app-icon name="arrow-down" [size]="13" />
+                              </button>
                             </div>
-                            <button class="w-7 h-7 rounded-full bg-red-50 text-red-400 hover:bg-red-100 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-xs"
+                            <button type="button" class="w-8 h-8 rounded-full bg-rose-50 text-rose-500 hover:bg-rose-100 flex items-center justify-center opacity-70 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
                                     (click)="$event.stopPropagation(); removeDeliveryFromRoute(route, d)"
-                                    title="Quitar de ruta">
-                              🗑️
+                                    title="Quitar de ruta" aria-label="Quitar de ruta">
+                              <app-icon name="trash" [size]="14" />
                             </button>
                           }
                         </div>
@@ -561,9 +649,10 @@ interface GeocodedOrder extends OrderSummaryDto {
                   @if (route.status !== 'Completed' && route.status !== 'Canceled') {
                     <div class="border-t border-pink-50 bg-pink-50/50 p-4">
                       @if (routeStopPicker()?.routeId !== route.id) {
-                        <button type="button" class="min-h-11 w-full rounded-xl border border-pink-200 bg-white px-4 text-sm font-bold text-pink-700 transition-colors hover:bg-pink-50"
+                        <button type="button" class="min-h-11 w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-pink-200 bg-white px-4 text-sm font-bold text-pink-700 transition-colors hover:bg-pink-50"
                                 (click)="openRouteStopPicker(route, 'Order')">
-                          ＋ Agregar pedido o tanda
+                          <app-icon name="plus" [size]="16" />
+                          <span>Agregar pedido o tanda</span>
                         </button>
                       } @else {
                         <div class="flex flex-wrap items-center gap-2">
@@ -574,7 +663,9 @@ interface GeocodedOrder extends OrderSummaryDto {
                           <button type="button" class="min-h-11 rounded-xl px-3 text-xs font-bold"
                                   [class]="routeStopPicker()?.kind === 'Tanda' ? 'bg-fuchsia-600 text-white' : 'bg-white text-fuchsia-700 border border-fuchsia-100'"
                                   (click)="openRouteStopPicker(route, 'Tanda')">Tandas</button>
-                          <button type="button" aria-label="Cerrar selector" class="min-h-11 min-w-11 rounded-xl bg-white text-gray-500" (click)="closeRouteStopPicker()">×</button>
+                          <button type="button" aria-label="Cerrar selector" class="min-h-11 min-w-11 inline-flex items-center justify-center rounded-xl bg-white text-pink-500" (click)="closeRouteStopPicker()">
+                            <app-icon name="x" [size]="16" />
+                          </button>
                         </div>
                         <label class="mt-3 block">
                           <span class="sr-only">Buscar pedido o tanda</span>
@@ -584,9 +675,10 @@ interface GeocodedOrder extends OrderSummaryDto {
                         <div class="mt-3 max-h-52 space-y-2 overflow-y-auto overscroll-contain pr-1">
                           @if (routeStopPicker()?.kind === 'Order') {
                             @for (po of filteredRouteOrders(); track po.id) {
-                              <button type="button" class="min-h-11 w-full rounded-xl border border-pink-100 bg-white px-3 py-2 text-left text-xs font-semibold text-pink-900 hover:border-pink-300"
+                              <button type="button" class="min-h-11 w-full flex items-center justify-between gap-2 rounded-xl border border-pink-100 bg-white px-3 py-2 text-left text-xs font-semibold text-pink-900 hover:border-pink-300"
                                       (click)="addOrderToRoute(route, po.id)">
-                                <span class="font-black">Pedido #{{ po.id }}</span> · {{ po.clientName }} <span class="float-right text-pink-500">＋</span>
+                                <span class="truncate"><strong class="font-black">Pedido #{{ po.id }}</strong> · {{ po.clientName }}</span>
+                                <app-icon name="plus" [size]="14" class="shrink-0 text-pink-500" />
                               </button>
                             } @empty {
                               <p class="py-3 text-center text-xs text-pink-500">No hay pedidos pendientes que coincidan.</p>
@@ -595,9 +687,10 @@ interface GeocodedOrder extends OrderSummaryDto {
                             <p class="py-3 text-center text-xs text-fuchsia-600">Cargando tandas disponibles…</p>
                           } @else {
                             @for (tanda of filteredRouteTandas(); track tanda.tandaParticipantId) {
-                              <button type="button" class="min-h-11 w-full rounded-xl border border-fuchsia-100 bg-white px-3 py-2 text-left text-xs font-semibold text-fuchsia-950 hover:border-fuchsia-300"
+                              <button type="button" class="min-h-11 w-full flex items-center justify-between gap-2 rounded-xl border border-fuchsia-100 bg-white px-3 py-2 text-left text-xs font-semibold text-fuchsia-950 hover:border-fuchsia-300"
                                       (click)="addTandaToRoute(route, tanda)">
-                                <span class="font-black">{{ tanda.clientName }}</span> · {{ tanda.tandaName }} · Semana {{ tanda.week }} <span class="float-right text-fuchsia-500">＋</span>
+                                <span class="truncate"><strong class="font-black">{{ tanda.clientName }}</strong> · {{ tanda.tandaName }} · Semana {{ tanda.week }}</span>
+                                <app-icon name="plus" [size]="14" class="shrink-0 text-fuchsia-500" />
                               </button>
                             } @empty {
                               <p class="py-3 text-center text-xs text-fuchsia-600">No hay entregas de tanda disponibles.</p>
@@ -610,13 +703,16 @@ interface GeocodedOrder extends OrderSummaryDto {
 
                   <!-- Failed Deliveries -->
                   @if (getFailedDeliveries(route).length > 0) {
-                    <div class="mx-5 mb-4 mt-2 rounded-2xl bg-red-50 border border-red-100 p-3 animate-pulse-subtle">
-                      <p class="text-xs font-black text-red-500 mb-2">😿 No entregados:</p>
+                    <div class="mx-5 mb-4 mt-2 rounded-2xl bg-rose-50 border border-rose-100 p-3 animate-pulse-subtle">
+                      <p class="text-xs font-black text-rose-600 mb-2 inline-flex items-center gap-1.5">
+                        <app-icon name="alert-circle" [size]="14" />
+                        <span>No entregados:</span>
+                      </p>
                       @for (d of getFailedDeliveries(route); track d.deliveryId) {
-                        <div class="text-xs text-red-600">
+                        <div class="text-xs text-rose-700">
                           <p><strong>{{ d.clientName }}:</strong> {{ d.failureReason || 'Sin motivo registrado' }}</p>
                           @if (d.notes) {
-                            <p class="mt-0.5 break-words text-red-500">Detalle: {{ d.notes }}</p>
+                            <p class="mt-0.5 break-words text-rose-600">Detalle: {{ d.notes }}</p>
                           }
                         </div>
                       }
@@ -625,16 +721,24 @@ interface GeocodedOrder extends OrderSummaryDto {
 
                   <!-- ═══ RESUMEN POST-RUTA (solo cuando Completed) ═══ -->
                   @if (route.status === 'Completed') {
-                    <div class="mx-4 mb-4 mt-2 rounded-2xl bg-gradient-to-br from-slate-50 to-pink-50 border border-pink-100 overflow-hidden animate-fade-in-down">
-                      <div class="px-4 pt-4 pb-2 border-b border-pink-100/60">
-                        <div class="flex items-center justify-between">
+                    <div class="mx-4 mb-4 mt-2 rounded-2xl bg-gradient-to-br from-white to-pink-50 border border-pink-100 overflow-hidden animate-fade-in-down">
+                      <div class="px-4 pt-4 pb-2.5 border-b border-pink-100/60">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
                           <div class="flex items-center gap-2">
-                            <span class="text-lg">📋</span>
+                            <span class="icon-tile icon-tile-sm" aria-hidden="true">
+                              <app-icon name="clipboard" [size]="15" />
+                            </span>
                             <span class="text-sm font-black text-pink-900">Resumen de Ruta</span>
                           </div>
-                          <div class="flex gap-3 text-[10px] font-mono text-pink-400">
-                            <span>⏱ {{ getRouteDuration(route) }}</span>
-                            <span>✅ {{ getResolved(route) }}/{{ route.deliveries.length }} resueltas</span>
+                          <div class="flex gap-3 text-[11px] font-semibold text-pink-500">
+                            <span class="inline-flex items-center gap-1">
+                              <app-icon name="clock" [size]="12" />
+                              <span>{{ getRouteDuration(route) }}</span>
+                            </span>
+                            <span class="inline-flex items-center gap-1">
+                              <app-icon name="check-circle" [size]="12" class="text-emerald-500" />
+                              <span>{{ getResolved(route) }}/{{ route.deliveries.length }} resueltas</span>
+                            </span>
                           </div>
                         </div>
                       </div>
@@ -643,17 +747,20 @@ interface GeocodedOrder extends OrderSummaryDto {
                       <div class="px-4 py-3 space-y-2.5 max-h-64 overflow-y-auto">
                         @for (ev of getRouteSummaryEvents(route); track $index) {
                           <div class="flex gap-2.5 items-start">
-                            <span class="text-sm shrink-0 mt-0.5">{{ ev.emoji }}</span>
+                            <span class="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-lg"
+                                  [class]="ev.color === 'emerald' ? 'bg-emerald-100 text-emerald-700' : ev.color === 'red' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'">
+                              <app-icon [name]="ev.icon" [size]="12" />
+                            </span>
                             <div class="flex-1 min-w-0">
-                              <p class="text-[11px] font-semibold text-gray-700 leading-tight">{{ ev.text }}</p>
+                              <p class="text-[11px] font-semibold text-pink-950 leading-tight">{{ ev.text }}</p>
                               @if (ev.time) {
-                                <p class="text-[9px] text-gray-400 font-mono mt-0.5">{{ ev.time | date:'h:mm a' }}</p>
+                                <p class="text-[9px] text-pink-400 font-mono mt-0.5">{{ ev.time | date:'h:mm a' }}</p>
                               }
                             </div>
                           </div>
                         }
                         @if (getRouteSummaryEvents(route).length === 0) {
-                          <p class="text-xs text-pink-300 italic text-center py-2">Sin eventos registrados</p>
+                          <p class="text-xs text-pink-400 italic text-center py-2">Sin eventos registrados</p>
                         }
                       </div>
 
@@ -685,17 +792,25 @@ interface GeocodedOrder extends OrderSummaryDto {
            SHEET: NOTA PARA EL CHOFER
            ═══════════════════════════════════════════════════ -->
       @if (noteSheet(); as ns) {
-        <div class="fixed inset-0 z-[3250] bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+        <div class="fixed inset-0 z-[3250] bg-pink-950/45 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
              (click)="noteSheet.set(null)">
-          <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl p-5 space-y-3"
+          <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl border border-pink-100 p-5 space-y-3"
                (click)="$event.stopPropagation()">
-            <div class="flex items-center justify-between">
-              <div>
-                <h3 class="text-base font-black text-pink-900">📝 Nota para el chofer</h3>
-                <p class="text-xs text-pink-500 font-semibold">{{ ns.delivery.clientName }}</p>
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="icon-tile icon-tile-sm" aria-hidden="true">
+                  <app-icon name="file-text" [size]="16" />
+                </span>
+                <div class="min-w-0">
+                  <h3 class="text-base font-black text-pink-900">Nota para el chofer</h3>
+                  <p class="text-xs text-pink-500 font-semibold truncate">{{ ns.delivery.clientName }}</p>
+                </div>
               </div>
-              <button type="button" class="w-9 h-9 rounded-full bg-pink-50 text-pink-500 font-bold"
-                      (click)="noteSheet.set(null)">✕</button>
+              <button type="button" class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-pink-50 text-pink-500 hover:bg-pink-100 inline-flex items-center justify-center shrink-0"
+                      aria-label="Cerrar nota"
+                      (click)="noteSheet.set(null)">
+                <app-icon name="x" [size]="17" />
+              </button>
             </div>
             <div>
               <textarea rows="3" maxlength="500" style="font-size:16px"
@@ -717,10 +832,13 @@ interface GeocodedOrder extends OrderSummaryDto {
                         [disabled]="savingNote()"
                         (click)="noteDraft.set(''); saveNote()">Quitar</button>
               }
-              <button type="button" class="flex-1 min-h-11 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-xs font-black shadow-md disabled:opacity-50"
+              <button type="button" class="flex-1 min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-xs font-black shadow-md disabled:opacity-50"
                       [disabled]="savingNote()"
                       (click)="saveNote()">
-                {{ savingNote() ? 'Guardando...' : 'Guardar nota ✨' }}
+                @if (!savingNote()) {
+                  <app-icon name="check" [size]="15" />
+                }
+                <span>{{ savingNote() ? 'Guardando...' : 'Guardar nota' }}</span>
               </button>
             </div>
           </div>
@@ -731,14 +849,22 @@ interface GeocodedOrder extends OrderSummaryDto {
            MODAL: RENOMBRAR RUTA
            ═══════════════════════════════════════════════════ -->
       @if (renameTarget(); as rt) {
-        <div class="fixed inset-0 z-[3250] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+        <div class="fixed inset-0 z-[3250] bg-pink-950/45 backdrop-blur-sm flex items-center justify-center p-4"
              (click)="renameTarget.set(null)">
-          <div class="bg-white w-full max-w-sm rounded-3xl shadow-2xl p-5 space-y-4"
+          <div class="bg-white w-full max-w-sm rounded-3xl shadow-2xl border border-pink-100 p-5 space-y-4"
                (click)="$event.stopPropagation()">
-            <div class="flex items-center justify-between">
-              <h3 class="text-base font-black text-pink-900">✏️ Renombrar Ruta #{{ rt.id }}</h3>
-              <button type="button" class="w-9 h-9 rounded-full bg-pink-50 text-pink-500 font-bold"
-                      (click)="renameTarget.set(null)">✕</button>
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-base font-black text-pink-900 inline-flex items-center gap-2">
+                <span class="icon-tile icon-tile-sm" aria-hidden="true">
+                  <app-icon name="edit" [size]="16" />
+                </span>
+                <span>Renombrar Ruta #{{ rt.id }}</span>
+              </h3>
+              <button type="button" class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-pink-50 text-pink-500 hover:bg-pink-100 inline-flex items-center justify-center shrink-0"
+                      aria-label="Cerrar renombrar ruta"
+                      (click)="renameTarget.set(null)">
+                <app-icon name="x" [size]="17" />
+              </button>
             </div>
             <input type="text" maxlength="100" style="font-size:16px"
                    [ngModel]="renameDraft()" (ngModelChange)="renameDraft.set($event)"
@@ -748,10 +874,13 @@ interface GeocodedOrder extends OrderSummaryDto {
             <div class="flex gap-2">
               <button type="button" class="flex-1 min-h-11 rounded-xl bg-pink-50 text-pink-600 text-xs font-bold"
                       (click)="renameTarget.set(null)">Cancelar</button>
-              <button type="button" class="flex-1 min-h-11 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-xs font-black shadow-md disabled:opacity-50"
+              <button type="button" class="flex-1 min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-xs font-black shadow-md disabled:opacity-50"
                       [disabled]="savingRename() || !renameDraft().trim()"
                       (click)="saveRename()">
-                {{ savingRename() ? 'Guardando...' : 'Guardar ✨' }}
+                @if (!savingRename()) {
+                  <app-icon name="check" [size]="15" />
+                }
+                <span>{{ savingRename() ? 'Guardando...' : 'Guardar' }}</span>
               </button>
             </div>
           </div>
@@ -774,8 +903,10 @@ interface GeocodedOrder extends OrderSummaryDto {
                     <h2 id="routeSettlementTitle" class="text-lg font-black">Liquidación de chofer</h2>
                     <p class="mt-1 text-sm text-white/90">Ruta #{{ route.id }} · {{ route.deliveries.length }} paradas resueltas</p>
                   </div>
-                  <button type="button" class="min-h-11 min-w-11 shrink-0 rounded-full bg-white/15 text-xl" aria-label="Cerrar liquidación"
-                          [disabled]="liquidating()" (click)="closeCorte()">×</button>
+                  <button type="button" class="min-h-11 min-w-11 shrink-0 rounded-full bg-white/15 inline-flex items-center justify-center text-white" aria-label="Cerrar liquidación"
+                          [disabled]="liquidating()" (click)="closeCorte()">
+                    <app-icon name="x" [size]="18" />
+                  </button>
                 </div>
               </header>
               <div class="space-y-4 px-5 py-5 font-mono text-sm">
@@ -847,38 +978,48 @@ interface GeocodedOrder extends OrderSummaryDto {
           <div class="min-h-0 bg-white w-full max-w-xl rounded-t-3xl sm:rounded-3xl max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex flex-col overflow-hidden animate-scale-in shadow-2xl" (click)="$event.stopPropagation()">
 
             <div class="px-6 pt-6 pb-4 border-b border-pink-50">
-              <div class="flex items-center justify-between">
-                <h2 class="text-xl font-black text-pink-900">🗺️ Nueva Ruta</h2>
+              <div class="flex items-center justify-between gap-2">
+                <h2 class="text-xl font-black text-pink-900 inline-flex items-center gap-2.5">
+                  <span class="icon-tile icon-tile-sm" aria-hidden="true">
+                    <app-icon name="map" [size]="18" />
+                  </span>
+                  <span>Nueva Ruta</span>
+                </h2>
                 
-                <div class="flex items-center gap-3">
+                <div class="flex items-center gap-2">
                   <!-- AI Voice Button -->
-                  <button class="flex items-center gap-2 px-4 py-2 rounded-2xl bg-gradient-to-r from-purple-500 to-indigo-500 text-white font-bold text-sm shadow-md shadow-purple-200 hover:shadow-lg hover:scale-105 active:scale-95 transition-all"
-                          (click)="startVoiceSelection()">
-                    🎙️ <span class="hidden sm:inline">Armar por Voz</span>
+                  <button type="button" class="min-h-11 inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-gradient-to-r from-purple-500 to-indigo-500 text-white font-bold text-sm shadow-md shadow-purple-200 hover:shadow-lg hover:scale-105 active:scale-95 transition-all"
+                          (click)="startVoiceSelection()" aria-label="Armar ruta por voz">
+                    <app-icon name="mic" [size]="16" />
+                    <span class="hidden sm:inline">Armar por Voz</span>
                   </button>
 
-                  <button class="w-8 h-8 rounded-full bg-pink-50 flex items-center justify-center text-pink-400 hover:bg-pink-100 text-lg" (click)="showCreateModal.set(false)">×</button>
+                  <button type="button" class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-pink-50 flex items-center justify-center text-pink-500 hover:bg-pink-100" aria-label="Cerrar nueva ruta" (click)="showCreateModal.set(false)">
+                    <app-icon name="x" [size]="18" />
+                  </button>
                 </div>
               </div>
-              <p class="text-xs text-pink-400 font-semibold mt-1">Selecciona los pedidos para esta ruta</p>
+              <p class="text-xs text-pink-400 font-semibold mt-1.5">Selecciona los pedidos para esta ruta</p>
 
               <!-- Search and Filters Bar -->
               <div class="mt-4 flex gap-2">
                 <div class="relative flex-1">
-                  <span class="absolute left-3 top-1/2 -translate-y-1/2 text-pink-300">🔍</span>
+                  <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-pink-400 pointer-events-none">
+                    <app-icon name="search" [size]="16" />
+                  </span>
                   <input type="text" 
                          [ngModel]="searchQuery()" 
                          (ngModelChange)="searchQuery.set($event)"
                          placeholder="Buscar por nombre o teléfono..." 
-                         class="w-full pl-9 pr-4 py-2.5 rounded-2xl bg-pink-50/50 border border-pink-100 text-sm focus:ring-2 focus:ring-pink-500 outline-none transition-all" />
+                         class="w-full min-h-11 pl-10 pr-4 py-2.5 rounded-2xl bg-pink-50/50 border border-pink-100 text-sm focus:ring-2 focus:ring-pink-500 outline-none transition-all" />
                 </div>
-                <button class="px-4 py-2.5 rounded-2xl bg-white border border-pink-100 text-pink-600 font-bold text-xs hover:bg-pink-50 transition-all"
+                <button type="button" class="min-h-11 px-4 py-2.5 rounded-2xl bg-white border border-pink-100 text-pink-600 font-bold text-xs hover:bg-pink-50 transition-all"
                         (click)="selectAllFiltered()">
                   Todo
                 </button>
-                <button class="px-3 py-2.5 rounded-2xl bg-white border border-pink-100 text-gray-400 font-bold text-xs hover:bg-gray-50 transition-all"
-                        (click)="deselectAll()" title="Deseleccionar todos">
-                  ✕
+                <button type="button" class="min-h-11 min-w-11 px-3 py-2.5 rounded-2xl bg-white border border-pink-100 text-pink-400 font-bold text-xs hover:bg-pink-50 inline-flex items-center justify-center transition-all"
+                        (click)="deselectAll()" title="Deseleccionar todos" aria-label="Deseleccionar todos">
+                  <app-icon name="x" [size]="16" />
                 </button>
               </div>
 
@@ -887,15 +1028,15 @@ interface GeocodedOrder extends OrderSummaryDto {
                 <div class="flex gap-2 mt-3">
                   <div class="flex-1 bg-emerald-50 rounded-xl p-2.5 text-center border border-emerald-100">
                     <p class="text-lg font-black text-emerald-600">{{ ordersWithAddress() }}</p>
-                    <p class="text-[9px] font-bold uppercase tracking-wide text-emerald-400">Con dirección</p>
+                    <p class="text-[9px] font-bold uppercase tracking-wide text-emerald-500">Con dirección</p>
                   </div>
                   <div class="flex-1 bg-amber-50 rounded-xl p-2.5 text-center border border-amber-100">
                     <p class="text-lg font-black text-amber-600">{{ ordersWithoutAddress() }}</p>
-                    <p class="text-[9px] font-bold uppercase tracking-wide text-amber-400">Sin dirección</p>
+                    <p class="text-[9px] font-bold uppercase tracking-wide text-amber-500">Sin dirección</p>
                   </div>
                   <div class="flex-1 bg-pink-50 rounded-xl p-2.5 text-center border border-pink-100">
                     <p class="text-lg font-black text-pink-600">{{ selectedOrderIds().size }}</p>
-                    <p class="text-[9px] font-bold uppercase tracking-wide text-pink-400">Seleccionados</p>
+                    <p class="text-[9px] font-bold uppercase tracking-wide text-pink-500">Seleccionados</p>
                   </div>
                 </div>
               }
@@ -904,8 +1045,10 @@ interface GeocodedOrder extends OrderSummaryDto {
             <div class="flex-1 overflow-y-auto px-6 py-4">
               @if (pendingOrders().length === 0) {
                 <div class="text-center py-12">
-                  <p class="text-4xl mb-3">📦</p>
-                  <p class="text-pink-400 font-semibold">No hay pedidos pendientes para asignar</p>
+                  <span class="icon-tile icon-tile-lg mx-auto mb-3" aria-hidden="true">
+                    <app-icon name="package" [size]="26" />
+                  </span>
+                  <p class="text-pink-500 font-semibold">No hay pedidos pendientes para asignar</p>
                 </div>
               } @else {
                 <div class="space-y-2">
@@ -913,7 +1056,7 @@ interface GeocodedOrder extends OrderSummaryDto {
                     <div class="group/order relative flex flex-col p-3 rounded-2xl border transition-all"
                            [class]="selectedOrderIds().has(order.id)
                               ? 'border-pink-300 bg-pink-50/80 shadow-md translate-x-1'
-                              : order.clientAddress ? 'border-gray-100 bg-white/50 hover:bg-white hover:shadow-sm' : 'border-amber-200 bg-amber-50/30 hover:bg-amber-50/60'">
+                              : order.clientAddress ? 'border-pink-100/70 bg-white/60 hover:bg-white hover:shadow-sm' : 'border-amber-200 bg-amber-50/30 hover:bg-amber-50/60'">
                       
                       <div class="flex items-center gap-3">
                         <input type="checkbox" class="w-5 h-5 accent-pink-500 shrink-0 rounded-lg cursor-pointer" [checked]="selectedOrderIds().has(order.id)"
@@ -923,21 +1066,31 @@ interface GeocodedOrder extends OrderSummaryDto {
                           <div class="flex items-center gap-1.5 flex-wrap">
                             <p class="text-sm font-bold text-pink-900 truncate">#{{ order.id }} · {{ order.clientName }}</p>
                             @if (!order.clientAddress) {
-                              <span class="shrink-0 px-1.5 py-0.5 rounded text-[9px] font-black bg-amber-100 text-amber-700 uppercase animate-pulse">⚠️ Sin dir.</span>
+                              <span class="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black bg-amber-100 text-amber-700 uppercase animate-pulse">
+                                <app-icon name="alert-triangle" [size]="10" />
+                                <span>Sin dir.</span>
+                              </span>
                             }
                           </div>
 
                           @if (order.clientAddress) {
                               <p class="text-[11px] text-gray-500 font-medium truncate mt-0.5 flex items-center justify-between group/addr">
-                                <span class="truncate">📍 {{ order.alternativeAddress || order.clientAddress }}</span>
-                                <button (click)="openMagicPicker(order)" class="shrink-0 ml-2 px-3 py-1.5 rounded-xl bg-pink-50 text-pink-500 text-[10px] font-bold hover:bg-pink-100 transition-all flex items-center gap-1 border border-pink-100 shadow-sm active:scale-95">
-                                  ✨ Magic Edit
+                                <span class="inline-flex items-center gap-1 min-w-0 truncate">
+                                  <app-icon name="map-pin" [size]="12" class="shrink-0 text-pink-400" />
+                                  <span class="truncate">{{ order.alternativeAddress || order.clientAddress }}</span>
+                                </span>
+                                <button type="button" (click)="openMagicPicker(order)" class="shrink-0 ml-2 px-3 py-1.5 rounded-xl bg-pink-50 text-pink-600 text-[10px] font-bold hover:bg-pink-100 transition-all inline-flex items-center gap-1 border border-pink-100 shadow-sm active:scale-95">
+                                  <app-icon name="wand" [size]="12" />
+                                  <span>Magic Edit</span>
                                 </button>
                               </p>
                             } @else {
-                              <div class="flex items-center justify-between mt-0.5">
-                                <p class="text-[10px] text-amber-500 italic">Requiere dirección para optimizar</p>
-                                <button (click)="openMagicPicker(order)" class="text-[10px] bg-gradient-to-r from-amber-400 to-orange-400 px-3 py-1.5 rounded-xl text-white font-black hover:shadow-lg transition-all active:scale-95">📍 Ubicar con Magia</button>
+                              <div class="flex items-center justify-between mt-0.5 gap-2">
+                                <p class="text-[10px] text-amber-600 italic">Requiere dirección para optimizar</p>
+                                <button type="button" (click)="openMagicPicker(order)" class="inline-flex items-center gap-1 text-[10px] bg-gradient-to-r from-amber-400 to-orange-400 px-3 py-1.5 rounded-xl text-white font-black hover:shadow-lg transition-all active:scale-95 shrink-0">
+                                  <app-icon name="map-pin" [size]="12" />
+                                  <span>Ubicar con Magia</span>
+                                </button>
                               </div>
                             }
                         </div>
@@ -951,11 +1104,12 @@ interface GeocodedOrder extends OrderSummaryDto {
 
             @if (pendingOrders().length > 0) {
             <div class="px-4 sm:px-6 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] border-t border-pink-50 flex flex-col sm:flex-row gap-3">
-                <button class="flex-1 py-3 rounded-2xl border border-pink-200 text-pink-600 font-bold text-sm hover:bg-pink-50 transition-colors"
+                <button type="button" class="flex-1 min-h-11 py-3 rounded-2xl border border-pink-200 text-pink-600 font-bold text-sm hover:bg-pink-50 transition-colors"
                         (click)="showCreateModal.set(false)">Cancelar</button>
-                <button class="flex-[2] py-3 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 text-white font-bold text-sm shadow-lg shadow-pink-200 disabled:opacity-40 disabled:shadow-none transition-all active:scale-[0.98]"
+                <button type="button" class="flex-[2] min-h-11 inline-flex items-center justify-center gap-1.5 py-3 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 text-white font-bold text-sm shadow-lg shadow-pink-200 disabled:opacity-40 disabled:shadow-none transition-all active:scale-[0.98]"
                         [disabled]="selectedOrderIds().size === 0" (click)="openOptimizer()">
-                  Siguiente: Optimizar ({{ selectedOrderIds().size }}) → 
+                  <span>Siguiente: Optimizar ({{ selectedOrderIds().size }})</span>
+                  <app-icon name="arrow-right" [size]="16" />
                 </button>
               </div>
             }
@@ -982,12 +1136,19 @@ interface GeocodedOrder extends OrderSummaryDto {
           <div class="bg-white w-full max-w-2xl rounded-t-3xl sm:rounded-3xl overflow-hidden flex flex-col animate-scale-in shadow-2xl"
                style="height: 85vh; max-height: 85vh;" (click)="$event.stopPropagation()">
 
-            <div class="px-5 py-3 border-b border-gray-100 flex items-center justify-between shrink-0">
-              <div>
-                <p class="font-black text-pink-900">🗺️ Seguimiento</p>
-                <p class="text-xs text-gray-400">Ruta #{{ mapRoute()?.id }}</p>
+            <div class="px-5 py-3 border-b border-pink-100 flex items-center justify-between shrink-0">
+              <div class="flex items-center gap-2.5">
+                <span class="icon-tile icon-tile-sm" aria-hidden="true">
+                  <app-icon name="map" [size]="16" />
+                </span>
+                <div>
+                  <p class="font-black text-pink-900 leading-tight">Seguimiento</p>
+                  <p class="text-xs text-pink-400 font-semibold">Ruta #{{ mapRoute()?.id }}</p>
+                </div>
               </div>
-              <button class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-gray-500" (click)="closeMap()">✕</button>
+              <button type="button" class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-pink-50 flex items-center justify-center text-pink-500 hover:bg-pink-100" aria-label="Cerrar seguimiento" (click)="closeMap()">
+                <app-icon name="x" [size]="17" />
+              </button>
             </div>
 
             <div class="flex-1 relative bg-gray-100 min-h-0">
@@ -1031,7 +1192,8 @@ interface GeocodedOrder extends OrderSummaryDto {
             </div>
 
             <div class="px-5 py-3 bg-gray-900 text-white text-xs font-semibold flex items-center justify-center gap-2 shrink-0">
-              📍 Ruta planificada · {{ mapDeliveries.length }} paradas
+              <app-icon name="map-pin" [size]="14" class="text-pink-400" />
+              <span>Ruta planificada · {{ mapDeliveries.length }} paradas</span>
             </div>
           </div>
         </div>
@@ -1041,15 +1203,17 @@ interface GeocodedOrder extends OrderSummaryDto {
            MODAL: CHAT DE SOPORTE ADMIN
            ═══════════════════════════════════════════════════ -->
       @if (showAdminChatModal() && currentChatDelivery()) {
-        <div class="fixed inset-0 z-[4000] bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center animate-fade-in" (click)="closeAdminChat()">
-           <div class="bg-white w-full max-w-md sm:rounded-3xl rounded-t-3xl overflow-hidden flex flex-col shadow-2xl animate-scale-in" style="height: 75vh;" (click)="$event.stopPropagation()">
+        <div class="fixed inset-0 z-[4000] bg-pink-950/50 backdrop-blur-sm flex items-end sm:items-center justify-center animate-fade-in" (click)="closeAdminChat()">
+           <div class="bg-white w-full max-w-md sm:rounded-3xl rounded-t-3xl overflow-hidden flex flex-col shadow-2xl border border-pink-100 animate-scale-in" style="height: 75vh;" (click)="$event.stopPropagation()">
                <div class="p-4 bg-gradient-to-r from-pink-500 to-rose-500 relative flex items-center justify-center border-b border-pink-200">
-                  <div class="absolute left-4">
-                     <button class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center transition-colors" (click)="closeAdminChat()">✕</button>
+                  <div class="absolute left-3">
+                     <button type="button" class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center transition-colors" aria-label="Cerrar chat" (click)="closeAdminChat()">
+                       <app-icon name="x" [size]="18" />
+                     </button>
                   </div>
                   <div class="text-center">
-                     <h3 class="text-white font-black leading-none drop-shadow-sm font-display tracking-wide text-lg">Chat Soporte</h3>
-                     <p class="text-pink-100 text-[10px] font-bold uppercase tracking-widest leading-tight">{{ currentChatClientName() }} 🎀</p>
+                     <h3 class="text-white font-black leading-none drop-shadow-sm tracking-wide text-lg">Chat Soporte</h3>
+                     <p class="text-pink-100 text-[10px] font-bold uppercase tracking-widest leading-tight mt-0.5">{{ currentChatClientName() }}</p>
                   </div>
                </div>
                
@@ -1059,16 +1223,19 @@ interface GeocodedOrder extends OrderSummaryDto {
                        <span class="w-10 h-10 rounded-full border-4 border-pink-200 border-t-pink-500 animate-spin"></span>
                     </div>
                  } @else if (adminChatMessages().length === 0) {
-                    <div class="h-full flex flex-col justify-center items-center opacity-60">
-                       <span class="text-5xl mb-3 animate-float">💬</span>
-                       <p class="text-pink-800 font-bold text-center text-sm">Aún no hay mensajes.<br/>¡Escribe para comenzar! 💕</p>
+                    <div class="h-full flex flex-col justify-center items-center opacity-75">
+                       <span class="icon-tile icon-tile-lg mb-3" aria-hidden="true">
+                         <app-icon name="message-circle" [size]="26" />
+                       </span>
+                       <p class="text-pink-800 font-bold text-center text-sm">Aún no hay mensajes.<br/>¡Escribe para comenzar!</p>
                     </div>
                  }
                  @for (m of adminChatMessages(); track m.id) {
                     <div class="flex flex-col max-w-[85%]" [ngClass]="m.sender === 'Admin' ? 'self-end items-end' : 'self-start items-start'">
                        @if (m.sender !== 'Admin') {
-                          <span class="text-[9px] font-black uppercase text-pink-400 ml-2 mb-1 tracking-widest drop-shadow-sm">
-                             {{ m.sender === 'Client' ? 'Clienta 💁🏻‍♀️' : 'Repartidor 🚗' }}
+                          <span class="inline-flex items-center gap-1 text-[9px] font-black uppercase text-pink-500 ml-2 mb-1 tracking-widest">
+                             <app-icon [name]="m.sender === 'Client' ? 'user' : 'truck'" [size]="11" />
+                             <span>{{ m.sender === 'Client' ? 'Clienta' : 'Repartidor' }}</span>
                           </span>
                        }
                        <div class="p-3 shadow-sm border"
@@ -1086,10 +1253,11 @@ interface GeocodedOrder extends OrderSummaryDto {
                   <div class="flex gap-2">
                      <input type="text" [(ngModel)]="newAdminChatMessage" (keyup.enter)="sendAdminChatMessage()"
                             class="flex-1 bg-pink-50 border-2 border-pink-100 rounded-full px-5 text-sm focus:outline-none focus:border-pink-300 focus:ring-4 focus:ring-pink-100 transition-all font-medium placeholder-pink-300"
-                            placeholder="Mensaje... ✍🏻" />
-                     <button (click)="sendAdminChatMessage()" [disabled]="!newAdminChatMessage.trim() || sendingAdminChat()"
+                            placeholder="Escribe un mensaje..." />
+                     <button type="button" (click)="sendAdminChatMessage()" [disabled]="!newAdminChatMessage.trim() || sendingAdminChat()"
+                             aria-label="Enviar mensaje"
                              class="w-12 h-12 shrink-0 bg-gradient-to-br from-pink-500 to-rose-500 text-white rounded-full flex justify-center items-center shadow-lg hover:shadow-pink-300 disabled:opacity-50 transition-all hover:scale-105 active:scale-95">
-                        <span class="text-xl translate-y-[1px]">✨</span>
+                        <app-icon name="send" [size]="18" />
                      </button>
                   </div>
                </div>
@@ -1106,8 +1274,8 @@ interface GeocodedOrder extends OrderSummaryDto {
             <div class="absolute -top-24 -right-24 w-48 h-48 bg-amber-50 rounded-full blur-3xl opacity-50"></div>
 
             <div class="relative z-10">
-              <div class="w-16 h-16 bg-amber-100 rounded-3xl flex items-center justify-center text-3xl mb-6 shadow-inner">
-                ⚠️
+              <div class="icon-tile icon-tile-lg icon-tile-amber mb-6" aria-hidden="true">
+                <app-icon name="alert-triangle" [size]="28" />
               </div>
 
               <h3 class="text-xl font-black text-amber-900 mb-2">
@@ -1128,9 +1296,10 @@ interface GeocodedOrder extends OrderSummaryDto {
                 }
               </div>
 
-              <button (click)="skippedOrdersModal.set(null)"
-                      class="w-full py-4 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 text-white font-black text-sm shadow-lg shadow-pink-200 hover:shadow-xl active:scale-95 transition-all">
-                Entendido ✨
+              <button type="button" (click)="skippedOrdersModal.set(null)"
+                      class="w-full min-h-12 inline-flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 text-white font-black text-sm shadow-lg shadow-pink-200 hover:shadow-xl active:scale-95 transition-all">
+                <app-icon name="check" [size]="16" />
+                <span>Entendido</span>
               </button>
             </div>
           </div>
@@ -1143,14 +1312,18 @@ interface GeocodedOrder extends OrderSummaryDto {
              (click)="lightboxUrl.set(null)">
           <img [src]="lightboxUrl()!" alt="Evidencia de entrega"
                class="max-w-full max-h-full rounded-2xl shadow-2xl border-2 border-white/20 object-contain animate-scale-in" />
-          <button class="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/10 text-white text-xl flex items-center justify-center hover:bg-white/20 transition-all"
-                  (click)="lightboxUrl.set(null)">✕</button>
+          <button type="button" class="absolute top-4 right-4 w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white/15 text-white flex items-center justify-center hover:bg-white/25 transition-all"
+                  aria-label="Cerrar vista previa"
+                  (click)="lightboxUrl.set(null)">
+            <app-icon name="x" [size]="18" />
+          </button>
           <p class="absolute bottom-4 text-white/50 text-xs font-mono">Toca en cualquier lugar para cerrar</p>
         </div>
       }
     </div>
   `,
   styles: [`
+    :host { font-family: var(--font-body, 'Quicksand', sans-serif); }
     .animate-float { animation: float 6s ease-in-out infinite; }
     .animate-sparkle { animation: sparkle 4s ease-in-out infinite; }
     .animate-slide-down { animation: slideDown 0.5s ease-out forwards; }
@@ -1308,7 +1481,7 @@ export class RoutesComponent implements OnInit, OnDestroy {
   toggleRoadOptimizerPreference(): void {
     const next = !this.useRoadOptimizer();
     this.optimizerPreference.setUseRoadOptimizer(next);
-    this.toast.info(next ? 'Motor por calles (ORS) activado 🛣️' : 'Motor local sin costo activado');
+    this.toast.info(next ? 'Motor por calles (ORS) activado' : 'Motor local sin costo activado');
   }
 
   openNoteSheet(route: RouteDto, delivery: RouteDeliveryDto): void {
@@ -1334,7 +1507,7 @@ export class RoutesComponent implements OnInit, OnDestroy {
           deliveries: r.deliveries.map(d => d.deliveryId === ns.delivery.deliveryId ? { ...d, notes: res.notes ?? undefined } : d)
         }));
         this.noteSheet.set(null);
-        this.toast.success(res.notes ? 'Nota guardada para el chofer 📝' : 'Nota eliminada');
+        this.toast.success(res.notes ? 'Nota guardada para el chofer' : 'Nota eliminada');
       },
       error: (err) => {
         this.savingNote.set(false);
@@ -1358,7 +1531,7 @@ export class RoutesComponent implements OnInit, OnDestroy {
         this.savingRename.set(false);
         this.routes.update(list => list.map(r => r.id === rt.id ? { ...r, name: res.name } : r));
         this.renameTarget.set(null);
-        this.toast.success('Nombre de ruta actualizado ✨');
+        this.toast.success('Nombre de ruta actualizado');
       },
       error: (err) => {
         this.savingRename.set(false);
@@ -1782,21 +1955,21 @@ export class RoutesComponent implements OnInit, OnDestroy {
       const time = new Date().toLocaleTimeString('es-MX', { hour12: false });
       if (data && data.status === 'Delivered') {
         this.playSuccessChime();
-        this.latestEvent.set(`[${time}] Entrega exitosa. Chofer marcó pedido como Entregado ✅`);
+        this.latestEvent.set(`[${time}] Entrega exitosa. Chofer marcó pedido como Entregado`);
       } else if (data && data.status === 'NotDelivered') {
-        this.latestEvent.set(`[${time}] ALERTA: Entrega fallida reportada por el chofer ❌`);
+        this.latestEvent.set(`[${time}] ALERTA: Entrega fallida reportada por el chofer`);
       } else if (data && data.amountReceived !== undefined) {
         this.playCashSound();
-        this.latestEvent.set(`[${time}] PAGO RECIBIDO: $${data.amountReceived} ingresado 💵`);
+        this.latestEvent.set(`[${time}] PAGO RECIBIDO: $${data.amountReceived} ingresado`);
       } else {
-        this.latestEvent.set(`[${time}] Actualización de ruta detectada 🔄`);
+        this.latestEvent.set(`[${time}] Actualización de ruta detectada`);
       }
       this.loadRoutes();
     });
 
     this.signalr.expenseAdded$.subscribe((data: any) => {
       const time = new Date().toLocaleTimeString('es-MX', { hour12: false });
-      this.latestEvent.set(`[${time}] GASTO REGISTRADO: $${data.amount} (${data.type}) 💸`);
+      this.latestEvent.set(`[${time}] GASTO REGISTRADO: $${data.amount} (${data.type})`);
       this.loadRoutes();
     });
 
@@ -1816,7 +1989,7 @@ export class RoutesComponent implements OnInit, OnDestroy {
                 next.add(msg.deliveryId);
                 return next;
              });
-             this.toast.info(`💬 Nuevo mensaje de ruta en la entrega #${msg.deliveryId}`);
+             this.toast.info(`Nuevo mensaje de ruta en la entrega #${msg.deliveryId}`);
              this.playCashSound(); // Using cash sound for simplicity for now
           }
        }
@@ -1837,7 +2010,7 @@ export class RoutesComponent implements OnInit, OnDestroy {
                 next.add(msg.deliveryId);
                 return next;
              });
-             this.toast.info(`💬 Nuevo mensaje en la ruta #${msg.deliveryRouteId}`);
+             this.toast.info(`Nuevo mensaje en la ruta #${msg.deliveryRouteId}`);
           }
        }
     });
@@ -2068,7 +2241,7 @@ export class RoutesComponent implements OnInit, OnDestroy {
       type: order.type || 'Nueva'
     }).subscribe({
       next: () => {
-        this.toast.success('Dirección actualizada ✨');
+        this.toast.success('Dirección actualizada');
         order.clientAddress = this.tempAddress;
         this.editingOrderId.set(null);
         this.isSavingAddress.set(false);
@@ -2104,7 +2277,7 @@ export class RoutesComponent implements OnInit, OnDestroy {
       res.deliveryInstructions
     ).subscribe({
       next: () => {
-        this.toast.success('Ubicación guardada con magia ✨');
+        this.toast.success('Ubicación guardada con magia');
         this.isSavingAddress.set(false);
         this.pendingOrders.update(list => list.map(o => o.id === order.id ? {
           ...o,
@@ -2123,12 +2296,12 @@ export class RoutesComponent implements OnInit, OnDestroy {
   }
 
   async optimizeRoute(routeId: number): Promise<void> {
-    this.toast.info(this.useRoadOptimizer() ? 'Optimizando por calles (ORS)... 🛣️' : 'Optimizando ruta... 🧩');
+    this.toast.info(this.useRoadOptimizer() ? 'Optimizando por calles (ORS)...' : 'Optimizando ruta...');
     const pos = await this.getCurrentLocation();
     
     this.api.optimizeRoute(routeId, pos?.lat, pos?.lng, this.useRoadOptimizer()).subscribe({
       next: (res) => {
-        this.toast.success(res?.message || 'Ruta optimizada con éxito 🚀');
+        this.toast.success(res?.message || 'Ruta optimizada con éxito');
         this.loadRoutes();
       },
       error: () => this.toast.error('Error al optimizar')
@@ -2168,8 +2341,13 @@ export class RoutesComponent implements OnInit, OnDestroy {
   }
 
   getStatusLabel(s: string): string {
-    const m: Record<string, string> = { 'Pending': '⏳ Pendiente', 'Active': '🚀 En camino', 'Completed': '✅ Finalizada', 'Canceled': '🚫 Cancelada' };
+    const m: Record<string, string> = { 'Pending': 'Pendiente', 'Active': 'En camino', 'Completed': 'Finalizada', 'Canceled': 'Cancelada' };
     return m[s] || s;
+  }
+
+  getStatusIcon(s: string): string {
+    const m: Record<string, string> = { 'Pending': 'clock', 'Active': 'rocket', 'Completed': 'check-circle', 'Canceled': 'ban' };
+    return m[s] || 'info';
   }
 
   getStatusClasses(s: string): string {
@@ -2231,7 +2409,7 @@ export class RoutesComponent implements OnInit, OnDestroy {
 
     this.api.removeOrderFromRoute(route.id, orderId).subscribe({
       next: () => {
-        this.toast.success(delivery?.consolidationId != null ? 'Bolsa completa removida de la ruta ✨' : 'Pedido removido de la ruta ✨');
+        this.toast.success(delivery?.consolidationId != null ? 'Bolsa completa removida de la ruta' : 'Pedido removido de la ruta');
         this.loadRoutes();
       },
       error: (err) => this.toast.error('Error al remover pedido')
@@ -2243,7 +2421,7 @@ export class RoutesComponent implements OnInit, OnDestroy {
       if (!confirm('¿Seguro que quieres quitar esta tanda de la ruta?')) return;
       this.api.removeTandaFromRoute(route.id, d.tandaParticipantId).subscribe({
         next: () => {
-          this.toast.success('Tanda removida de la ruta ✨');
+          this.toast.success('Tanda removida de la ruta');
           this.loadRoutes();
         },
         error: () => this.toast.error('Error al remover tanda')
@@ -2259,7 +2437,7 @@ export class RoutesComponent implements OnInit, OnDestroy {
     const pos = await this.getCurrentLocation();
     this.api.addOrderToRoute(route.id, orderId, pos?.lat, pos?.lng).subscribe({
       next: () => {
-        this.toast.success('Pedido agregado a la ruta 🚀');
+        this.toast.success('Pedido agregado a la ruta');
         this.closeRouteStopPicker();
         this.loadRoutes();
       },
@@ -2271,7 +2449,7 @@ export class RoutesComponent implements OnInit, OnDestroy {
     const position = await this.getCurrentLocation();
     this.api.addTandaToRoute(route.id, tanda.tandaParticipantId, position?.lat, position?.lng).subscribe({
       next: () => {
-        this.toast.success('Entrega de tanda agregada a la ruta ✨');
+        this.toast.success('Entrega de tanda agregada a la ruta');
         this.closeRouteStopPicker();
         this.loadRoutes();
       },
@@ -2302,7 +2480,7 @@ export class RoutesComponent implements OnInit, OnDestroy {
       filtered.forEach(o => next.add(o.id));
       return next;
     });
-    this.toast.info(`Seleccionados ${filtered.length} pedidos ✨`);
+    this.toast.info(`Seleccionados ${filtered.length} pedidos`);
   }
 
   deselectAll(): void {
@@ -2330,7 +2508,7 @@ export class RoutesComponent implements OnInit, OnDestroy {
     recognition.onresult = (event: any) => {
       const transcript = event.results[0][0].transcript;
       this.isListeningVoice.set(false);
-      this.toast.info(`Escuché: "${transcript}"... Procesando 🧠`);
+      this.toast.info(`Escuché: "${transcript}"... Procesando`);
       this.processVoiceCommandWithGemini(transcript);
     };
 
@@ -2370,7 +2548,7 @@ export class RoutesComponent implements OnInit, OnDestroy {
       }
       const response = {
         selectedOrderIds: zoneOrders.map(o => o.id),
-        aiConfirmationMessage: `Encontré ${zoneOrders.length} pedidos en la zona ${zone} ✨`
+        aiConfirmationMessage: `Encontré ${zoneOrders.length} pedidos en la zona ${zone}`
       } as any;
       this.runOrchestrationSequence(response);
       return;
@@ -2386,7 +2564,7 @@ export class RoutesComponent implements OnInit, OnDestroy {
           this.toast.success(response.aiConfirmationMessage || '¡Ruta armada con éxito!');
           this.runOrchestrationSequence(response);
         } else {
-          this.toast.info(response?.aiConfirmationMessage || '🤖 Gemini no encontró pedidos que coincidan con lo que dijiste.');
+          this.toast.info(response?.aiConfirmationMessage || 'Gemini no encontró pedidos que coincidan con lo que dijiste.');
         }
       },
       error: (err) => {
@@ -2399,7 +2577,7 @@ export class RoutesComponent implements OnInit, OnDestroy {
 
   private async runOrchestrationSequence(response: AiRouteSelectionResponse) {
     this.isOrchestrating.set(true);
-    this.orchestrationFeed.set(["🛰️ Iniciando sistema de orquestación...", "🧭 Analizando las paradas de la ruta..."]);
+    this.orchestrationFeed.set(['Iniciando sistema de orquestación...', 'Analizando las paradas de la ruta...']);
 
     // 1. Reproducir audio si existe
     if (response.audioBase64) {
@@ -2413,7 +2591,7 @@ export class RoutesComponent implements OnInit, OnDestroy {
       if (!order) continue;
 
       this.activeOrchestrationId.set(id);
-      this.orchestrationFeed.update(f => [`📍 Localizando a ${order.clientName}...`, ...f.slice(0, 4)]);
+      this.orchestrationFeed.update(f => [`Localizando a ${order.clientName}...`, ...f.slice(0, 4)]);
 
       // Simular tiempo de "búsqueda" y animación
       await new Promise(r => setTimeout(r, 1200));
@@ -2427,14 +2605,14 @@ export class RoutesComponent implements OnInit, OnDestroy {
 
       // Si tiene dirección, mover el mapa (o simular impacto)
       if (order.clientAddress) {
-        this.orchestrationFeed.update(f => [`✨ ${order.clientName} fijada en el radar`, ...f.slice(0, 4)]);
+        this.orchestrationFeed.update(f => [`${order.clientName} fijada en el radar`, ...f.slice(0, 4)]);
       }
     }
 
     // 3. Finalizar
     await new Promise(r => setTimeout(r, 1000));
-    this.orchestrationFeed.update(f => ["✅ Orquestación completada con éxito", ...f]);
-    this.toast.success(`🤖 ${response.aiConfirmationMessage}`);
+    this.orchestrationFeed.update(f => ['Orquestación completada con éxito', ...f]);
+    this.toast.success(response.aiConfirmationMessage);
 
     setTimeout(() => {
       this.isOrchestrating.set(false);
@@ -2450,7 +2628,7 @@ export class RoutesComponent implements OnInit, OnDestroy {
     route.deliveries.forEach((d, index) => d.sortOrder = index + 1);
     const newOrderIds = route.deliveries.map(d => d.deliveryId);
     this.api.reorderRouteDeliveries(route.id, newOrderIds).subscribe({
-      next: () => this.toast.success('Ruta reordenada ✨🚗'),
+      next: () => this.toast.success('Ruta reordenada'),
       error: () => { this.toast.error('Error al guardar el nuevo orden'); this.loadRoutes(); }
     });
   }
@@ -2464,7 +2642,7 @@ export class RoutesComponent implements OnInit, OnDestroy {
     this.routes.update(rs => [...rs]);
     const newOrderIds = route.deliveries.map(d => d.deliveryId);
     this.api.reorderRouteDeliveries(route.id, newOrderIds).subscribe({
-      next: () => this.toast.success('Ruta reordenada ✨'),
+      next: () => this.toast.success('Ruta reordenada'),
       error: () => { this.toast.error('Error al guardar'); this.loadRoutes(); }
     });
   }
@@ -2483,12 +2661,12 @@ export class RoutesComponent implements OnInit, OnDestroy {
 
   createOptimizedRoute(orderedIds: number[]): void {
     this.showOptimizerModal.set(false);
-    this.toast.info('Creando ruta mágica... ✨🚗');
+    this.toast.info('Creando ruta mágica...');
 
     // Como ya vienen optimizadas del modal, marcamos preOptimized=true.
     this.api.createRoute(orderedIds, false, undefined, true).subscribe({
       next: (res) => {
-        this.toast.success('¡Ruta creada y optimizada con éxito! 🎉');
+        this.toast.success('¡Ruta creada y optimizada con éxito!');
         this.selectedOrderIds.set(new Set());
         this.loadRoutes();
         if (res.skipped && res.skipped.length > 0) {
@@ -2518,7 +2696,7 @@ export class RoutesComponent implements OnInit, OnDestroy {
     const ids = [...this.selectedOrderIds()];
     this.api.createRoute(ids).subscribe({
       next: (res) => {
-        this.toast.success('¡Ruta creada! 🚗✨');
+        this.toast.success('¡Ruta creada!');
         this.showCreateModal.set(false);
         this.selectedOrderIds.set(new Set());
         this.loadRoutes();
@@ -2541,12 +2719,12 @@ export class RoutesComponent implements OnInit, OnDestroy {
   // ═══ DRIVER LINK ═══
   copyDriverLink(route: RouteDto): void {
     const link = this.getDriverLink(route);
-    navigator.clipboard.writeText(link).then(() => this.toast.success('¡Link copiado! 📋✅'));
+    navigator.clipboard.writeText(link).then(() => this.toast.success('¡Link copiado!'));
   }
 
   shareWhatsApp(route: RouteDto): void {
     const link = this.getDriverLink(route);
-    const text = `🚗 Ruta #${route.id}\n📦 ${route.deliveries.length} entregas\n\n🔗 ${link}`;
+    const text = `Ruta #${route.id}\n${route.deliveries.length} entregas\n\n${link}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
   }
 
@@ -2554,7 +2732,7 @@ export class RoutesComponent implements OnInit, OnDestroy {
   deleteRoute(id: number): void {
     if (!confirm('¿Eliminar esta ruta? Los pedidos volverán a estar pendientes.')) return;
     this.api.deleteRoute(id).subscribe({
-      next: () => { this.toast.success('Ruta eliminada 🗑️'); this.loadRoutes(); },
+      next: () => { this.toast.success('Ruta eliminada'); this.loadRoutes(); },
       error: (err) => this.toast.error(err.error?.message || 'Error al eliminar')
     });
   }
@@ -2724,10 +2902,13 @@ export class RoutesComponent implements OnInit, OnDestroy {
       marker.addListener('click', () => {
         const lastSeen = new Date().toLocaleTimeString('es-MX', { hour12: false });
         const content = `
-           <div style="padding: 10px; font-family: sans-serif;">
-             <strong style="color: #ec4899; font-size: 14px;">Chofer Activo</strong><br>
-             <span style="font-size: 11px; color: #666;">ID: ${token.substring(0, 8)}...</span><br>
-             <span style="font-size: 11px; color: #666;">Última vez visto: ${lastSeen}</span>
+           <div style="padding: 10px 12px; font-family: var(--font-body, 'Quicksand', sans-serif); color: #5a2645;">
+             <div style="display:flex; align-items:center; gap:6px; margin-bottom:4px;">
+               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#db2777" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><path d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/><path d="M17 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>
+               <strong style="color: #831843; font-size: 13px; font-weight: 800;">Chofer Activo</strong>
+             </div>
+             <span style="font-size: 11px; color: #93627e; display:block;">ID: ${token.substring(0, 8)}...</span>
+             <span style="font-size: 11px; color: #93627e; display:block;">Última vez visto: ${lastSeen}</span>
            </div>
          `;
         this.godModeMap._globalInfoWindow.setContent(content);
@@ -2972,20 +3153,20 @@ export class RoutesComponent implements OnInit, OnDestroy {
     return `${Math.floor(diffMin / 60)}h ${diffMin % 60}min`;
   }
 
-  getRouteSummaryEvents(route: RouteDto): { emoji: string; text: string; time?: string; color: string }[] {
-    const events: { emoji: string; text: string; time?: string; color: string }[] = [];
+  getRouteSummaryEvents(route: RouteDto): { icon: string; text: string; time?: string; color: string }[] {
+    const events: { icon: string; text: string; time?: string; color: string }[] = [];
     const sorted = [...route.deliveries].sort((a, b) => a.sortOrder - b.sortOrder);
     for (const d of sorted) {
       if (d.status === 'Delivered') {
         const method = d.payments?.length ? d.payments.map(p => `${p.method} $${p.amount}`).join(', ') : d.paymentMethod || '—';
-        events.push({ emoji: '✅', text: `${d.clientName} — $${d.total.toLocaleString('es-MX')} (${method})${d.notes ? ' · ' + d.notes : ''}`, time: d.deliveredAt, color: 'emerald' });
+        events.push({ icon: 'check-circle', text: `${d.clientName} — $${d.total.toLocaleString('es-MX')} (${method})${d.notes ? ' · ' + d.notes : ''}`, time: d.deliveredAt, color: 'emerald' });
       } else if (d.status === 'NotDelivered') {
-        events.push({ emoji: '❌', text: `${d.clientName} — No entregado: ${d.failureReason || 'Sin motivo'}`, time: d.deliveredAt, color: 'red' });
+        events.push({ icon: 'x-circle', text: `${d.clientName} — No entregado: ${d.failureReason || 'Sin motivo'}`, time: d.deliveredAt, color: 'red' });
       }
     }
     if (route.expenses?.length) {
       for (const e of route.expenses) {
-        events.push({ emoji: '💸', text: `Gasto ${e.expenseType}: $${e.amount}${e.notes ? ' · ' + e.notes : ''}`, time: e.date, color: 'amber' });
+        events.push({ icon: 'receipt', text: `Gasto ${e.expenseType}: $${e.amount}${e.notes ? ' · ' + e.notes : ''}`, time: e.date, color: 'amber' });
       }
     }
     return events;

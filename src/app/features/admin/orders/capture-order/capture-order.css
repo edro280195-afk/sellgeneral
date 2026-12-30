@@ -1,4 +1,4 @@
-/* 🎀 Capture Order Local Styles */
+/* Capture Order Local Styles */
 
 /* ═══ Tab Switch ═══ */
 .tab-switch {
@@ -15,6 +15,11 @@
 
 .tab-switch button {
     flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-height: 44px;
     padding: 0.6rem;
     border: none;
     background: transparent;
@@ -41,6 +46,11 @@
 
 /* ═══ Turbo Mode ═══ */
 .turbo-type-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-height: 40px;
     padding: 0.4rem 1rem;
     border: 2px solid rgba(249, 168, 212, 0.3);
     background: white;
@@ -60,6 +70,11 @@
 }
 
 .pin-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-height: 40px;
     padding: 0.4rem 1rem;
     border: 2px dashed #fbbf24;
     background: #fffbeb;
@@ -87,6 +102,9 @@
 }
 
 .pin-remove-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
     padding: 0.3rem 0.8rem;
     background: rgba(255,255,255,0.7);
     border: 1px solid #d97706;
@@ -124,7 +142,9 @@
 }
 
 .turbo-prompt {
-    font-size: 1.5rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     padding: 0 0.5rem;
     user-select: none;
 }
@@ -213,6 +233,9 @@
 }
 
 .last-added-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
     padding: 0.6rem 1rem;
     background: linear-gradient(135deg, #dcfce7, #bbf7d0);
     border: 2px solid #86efac;

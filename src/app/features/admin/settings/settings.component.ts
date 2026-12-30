@@ -8,6 +8,8 @@ import {
   UpdatePayoutAccountRequest,
 } from '../../../core/models';
 import { PayoutAccountsService } from '../../../core/services/payout-accounts.service';
+import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
+import { AppIconName } from '../../../shared/components/app-icon/app-icon.registry';
 
 interface PayoutAccountKindOption {
   value: PayoutAccountKind;
@@ -28,11 +30,13 @@ interface PayoutAccountForm {
 @Component({
   selector: 'app-settings',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, AppIconComponent],
   template: `
     <main class="settings-page">
       <header class="settings-heading">
-        <div class="settings-heading-icon" aria-hidden="true">⚙️</div>
+        <div class="settings-heading-icon icon-tile icon-tile-lg" aria-hidden="true">
+          <app-icon name="settings" [size]="26" />
+        </div>
         <div>
           <p class="settings-eyebrow">Tu tienda, a tu manera</p>
           <h1>Configuración</h1>
@@ -40,7 +44,7 @@ interface PayoutAccountForm {
         </div>
       </header>
 
-      <section class="settings-section" aria-labelledby="payment-settings-title">
+      <section class="settings-section card-coquette" aria-labelledby="payment-settings-title">
         <div class="section-heading">
           <div>
             <p class="section-eyebrow">Cobros de tu tienda</p>
@@ -48,15 +52,23 @@ interface PayoutAccountForm {
             <p>Agrega las CLABEs, cuentas o tarjetas de débito que quieras compartir. Cada tienda administra sus propios datos.</p>
           </div>
           @if (!showForm()) {
-            <button type="button" class="add-account-button" (click)="startCreate()">＋ Agregar cuenta</button>
+            <button type="button" class="add-account-button" (click)="startCreate()">
+              <app-icon name="plus" [size]="16" /> Agregar cuenta
+            </button>
           }
         </div>
 
         @if (notice()) {
-          <div class="settings-notice" role="status" aria-live="polite">{{ notice() }}</div>
+          <div class="settings-notice" role="status" aria-live="polite">
+            <app-icon name="check-circle" [size]="16" />
+            <span>{{ notice() }}</span>
+          </div>
         }
         @if (error()) {
-          <div class="settings-error" role="alert">{{ error() }}</div>
+          <div class="settings-error" role="alert">
+            <app-icon name="alert-circle" [size]="16" />
+            <span>{{ error() }}</span>
+          </div>
         }
 
         @if (showForm()) {
@@ -66,7 +78,9 @@ interface PayoutAccountForm {
                 <h3>{{ editingId() ? 'Editar cuenta' : 'Agregar cuenta de pago' }}</h3>
                 <p>Los números se guardan protegidos. En esta pantalla solo verás una versión enmascarada después de guardarlos.</p>
               </div>
-              <button type="button" class="icon-button" aria-label="Cerrar formulario" (click)="cancelForm()">×</button>
+              <button type="button" class="icon-button" aria-label="Cerrar formulario" (click)="cancelForm()">
+                <app-icon name="x" [size]="18" />
+              </button>
             </div>
 
             <div class="form-grid">
@@ -117,6 +131,7 @@ interface PayoutAccountForm {
             <div class="form-actions">
               <button type="button" class="secondary-button" (click)="cancelForm()" [disabled]="saving()">Cancelar</button>
               <button type="submit" class="save-button" [disabled]="saving()">
+                <app-icon name="save" [size]="15" />
                 {{ saving() ? 'Guardando…' : (editingId() ? 'Guardar cambios' : 'Guardar cuenta') }}
               </button>
             </div>
@@ -127,23 +142,31 @@ interface PayoutAccountForm {
           <div class="empty-state" role="status">Cargando tus cuentas…</div>
         } @else if (!accounts().length && !showForm()) {
           <div class="empty-state empty-state--welcome">
-            <span aria-hidden="true">🏦</span>
+            <div class="icon-tile icon-tile-lg" aria-hidden="true">
+              <app-icon name="landmark" [size]="28" />
+            </div>
             <h3>Aún no agregas cuentas de pago</h3>
             <p>Cuando guardes una, tus clientas podrán verla y copiar sus datos desde sus enlaces de pedidos y tandas.</p>
-            <button type="button" class="add-account-button" (click)="startCreate()">＋ Agregar mi primera cuenta</button>
+            <button type="button" class="add-account-button" (click)="startCreate()">
+              <app-icon name="plus" [size]="16" /> Agregar mi primera cuenta
+            </button>
           </div>
         } @else if (accounts().length) {
           <div class="account-grid" aria-label="Cuentas de pago guardadas">
             @for (account of accounts(); track account.id) {
               <article class="account-card" [class.account-card--default]="account.isDefault">
                 <header class="account-card-heading">
-                  <div class="account-kind-icon" aria-hidden="true">{{ kindIcon(account.kind) }}</div>
+                  <div class="account-kind-icon icon-tile icon-tile-sm" aria-hidden="true">
+                    <app-icon [name]="kindIcon(account.kind)" [size]="19" />
+                  </div>
                   <div class="account-title">
                     <h3>{{ account.alias || account.kindLabel }}</h3>
                     <p>{{ account.bankName || account.kindLabel }}</p>
                   </div>
                   @if (account.isDefault) {
-                    <span class="default-badge">Principal</span>
+                    <span class="default-badge">
+                      <app-icon name="star" [size]="11" [filled]="true" /> Principal
+                    </span>
                   }
                 </header>
 
@@ -165,10 +188,16 @@ interface PayoutAccountForm {
                 } @else {
                   <footer class="account-actions">
                     @if (!account.isDefault) {
-                      <button type="button" class="quiet-button" (click)="makeDefault(account)" [disabled]="saving()">Hacer principal</button>
+                      <button type="button" class="quiet-button" (click)="makeDefault(account)" [disabled]="saving()">
+                        <app-icon name="star" [size]="13" /> Hacer principal
+                      </button>
                     }
-                    <button type="button" class="quiet-button" (click)="startEdit(account)">Editar</button>
-                    <button type="button" class="remove-account-button" (click)="confirmDeleteId.set(account.id)">Quitar</button>
+                    <button type="button" class="quiet-button" (click)="startEdit(account)">
+                      <app-icon name="edit" [size]="13" /> Editar
+                    </button>
+                    <button type="button" class="remove-account-button" (click)="confirmDeleteId.set(account.id)">
+                      <app-icon name="trash" [size]="13" /> Quitar
+                    </button>
                   </footer>
                 }
               </article>
@@ -177,7 +206,10 @@ interface PayoutAccountForm {
         }
       </section>
 
-      <p class="settings-footnote">Tus datos bancarios se guardan cifrados. Solo los enlaces individuales de pedidos y tandas muestran las cuentas activas de esta tienda.</p>
+      <p class="settings-footnote">
+        <app-icon name="shield-check" [size]="14" />
+        <span>Tus datos bancarios se guardan cifrados. Solo los enlaces individuales de pedidos y tandas muestran las cuentas activas de esta tienda.</span>
+      </p>
     </main>
   `,
   styleUrl: './settings.component.css',
@@ -232,12 +264,12 @@ export class SettingsComponent implements OnInit {
     }
   }
 
-  kindIcon(kind: PayoutAccountKind): string {
+  kindIcon(kind: PayoutAccountKind): AppIconName {
     switch (kind) {
-      case 'clabe': return '↔️';
-      case 'debitCard': return '💳';
-      case 'phone': return '📱';
-      default: return '🏦';
+      case 'clabe': return 'arrow-left-right';
+      case 'debitCard': return 'credit-card';
+      case 'phone': return 'smartphone';
+      default: return 'landmark';
     }
   }
 

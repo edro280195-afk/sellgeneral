@@ -21,6 +21,7 @@ import {
   shareMessageToMessenger
 } from '../../../../core/utils/message-sharing.util';
 import { MessageShareDialogComponent } from '../../../../shared/components/message-share-dialog/message-share-dialog.component';
+import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 
 interface CashSaleItem {
   id: string;
@@ -35,7 +36,7 @@ interface CashSaleItem {
 @Component({
   selector: 'app-cash-sales',
   standalone: true,
-  imports: [CommonModule, FormsModule, CurrencyPipe, RouterLink, MessageShareDialogComponent],
+  imports: [CommonModule, FormsModule, CurrencyPipe, RouterLink, MessageShareDialogComponent, AppIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './cash-sales.component.html',
   styleUrl: './cash-sales.component.css'
@@ -219,7 +220,7 @@ export class CashSalesComponent implements OnInit {
 
     if (product && this.updateProductDefaultPrice()) {
       this.tandaService.updateProductPrice(product.id, cashPrice, product.basePrice).subscribe({
-        next: () => this.toast.info(`💾 Precio de contado ($${cashPrice}) guardado para ${product.name}`),
+        next: () => this.toast.info(`Precio de contado ($${cashPrice}) guardado para ${product.name}`),
         error: () => {}
       });
     }
@@ -260,7 +261,7 @@ export class CashSalesComponent implements OnInit {
         this.showNewProductModal.set(false);
         this.tandaProducts.update(list => [...list, created]);
         this.selectProduct(created);
-        this.toast.success(`✨ Artículo "${created.name}" registrado en el catálogo`);
+        this.toast.success(`Artículo "${created.name}" registrado en el catálogo`);
       },
       error: () => {
         this.savingNewProduct.set(false);
@@ -312,7 +313,7 @@ export class CashSalesComponent implements OnInit {
     this.api.createManualOrder(request).subscribe({
       next: orderSummary => {
         this.saving.set(false);
-        this.toast.success(`✨ Venta al contado #${orderSummary.orderNumber || orderSummary.id} registrada`);
+        this.toast.success(`Venta al contado #${orderSummary.orderNumber || orderSummary.id} registrada`);
         this.createdOrder.set(orderSummary);
         this.resetForm();
         this.loadOpenOrders();
@@ -344,7 +345,7 @@ export class CashSalesComponent implements OnInit {
   copyTrackingLink(order: OrderSummaryDto): void {
     const link = order.link?.replace('/o/', '/pedido/') || `${window.location.origin}/pedido/${order.accessToken}`;
     navigator.clipboard.writeText(link).then(() => {
-      this.toast.success('📋 Enlace copiado al portapapeles');
+      this.toast.success('Enlace copiado al portapapeles');
     });
   }
 

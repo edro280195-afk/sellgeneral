@@ -1,0 +1,554 @@
+<div class="studio-wrap">
+  @if (!activeTemplate()) {
+    <!-- ══ BIBLIOTECA DE PLANTILLAS ══ -->
+    <section class="lib-shell">
+      <div class="lib-head">
+        <div>
+          <p class="kicker">ESTUDIO VISUAL DE ETIQUETAS</p>
+          <h2>Diseña para cualquier impresora y tamaño ✨</h2>
+          <p class="sub">Crea tantas plantillas como necesites (4×6", 80×50, 50×50, 50×30 o medida libre en milímetros) para bolsas, cajas y artículos.</p>
+        </div>
+        <button type="button" class="btn-pri" (click)="openCreateModal('OrderPackage')">+ Nueva plantilla</button>
+      </div>
+
+      <!-- Filtros por uso -->
+      <div class="filter-bar">
+        <button type="button" [class.active]="kindFilter() === 'ALL'" (click)="kindFilter.set('ALL')">Todas ({{ templates().length }})</button>
+        <button type="button" [class.active]="kindFilter() === 'OrderPackage'" (click)="kindFilter.set('OrderPackage')">🛍️ Bolsas de pedidos</button>
+        <button type="button" [class.active]="kindFilter() === 'InventoryBox'" (click)="kindFilter.set('InventoryBox')">📦 Cajas de bodega</button>
+        <button type="button" [class.active]="kindFilter() === 'InventoryItem'" (click)="kindFilter.set('InventoryItem')">🏷️ Artículos / SKU</button>
+      </div>
+
+      @if (loadingLibrary()) {
+        <div class="empty-box">Cargando tus plantillas… ✨</div>
+      } @else if (filteredTemplates().length > 0) {
+        <div class="tpl-grid">
+          @for (tpl of filteredTemplates(); track tpl.id) {
+            <article class="tpl-card" (click)="openTemplate(tpl.id)">
+              <div class="tpl-top">
+                <span class="size-badge">{{ tpl.widthMm }} × {{ tpl.heightMm }} mm</span>
+                @if (tpl.isDefault) {
+                  <span class="def-badge">⭐ Predeterminada</span>
+                }
+              </div>
+              <div class="tpl-kind">{{ kindIcon(tpl.kind) }} {{ kindShortLabel(tpl.kind) }} · v{{ tpl.publishedVersionNumber || 1 }}</div>
+              <h3>{{ tpl.name }}</h3>
+              <p class="tpl-desc">{{ tpl.description || (tpl.mediaSize === 'Custom' ? 'Medida libre editable en milímetros' : 'Formato estándar compatible') }}</p>
+              <div class="tpl-actions" (click)="$event.stopPropagation()">
+                <button type="button" class="btn-sec sm" (click)="openTemplate(tpl.id)">✏️ Editar</button>
+                <button type="button" class="btn-ghost sm" (click)="duplicateAsCustom(tpl, $event)" title="Duplicar en medida libre">📋 Duplicar</button>
+                @if (!tpl.isDefault) {
+                  <button type="button" class="btn-ghost sm" (click)="setAsDefault(tpl.id, $event)" title="Marcar como predeterminada">⭐</button>
+                  <button type="button" class="btn-ghost danger sm" (click)="archiveTemplate(tpl, $event)" title="Archivar">🗑️</button>
+                }
+              </div>
+            </article>
+          }
+        </div>
+      } @else {
+        <div class="empty-box">
+          <div class="empty-emoji">🎀</div>
+          <h3>Empieza con un tamaño popular o crea uno a tu medida</h3>
+          <p>No importa si usas Rollo, Munbyn, NIIMBOT, Phomemo, Zebra, térmica genérica de 58/80mm o tu impresora de casa en hoja Carta.</p>
+          <div class="quick-starters">
+            <button type="button" class="btn-pri" (click)="openQuickDefault('OrderPackage', 'Shipping4x6')">🛍️ Bolsa 4×6" (101.6×152.4 mm)</button>
+            <button type="button" class="btn-sec" (click)="openQuickDefault('OrderPackage', 'Square50x50')">🎀 Bolsa 50×50 mm</button>
+            <button type="button" class="btn-sec" (click)="openCreateModal('OrderPackage')">📐 Elegir otro tamaño</button>
+          </div>
+        </div>
+      }
+
+      <!-- Catálogo rápido de tamaños populares -->
+      <div class="presets-strip">
+        <p class="kicker">ARRANQUE RÁPIDO POR TAMAÑO DE ETIQUETA</p>
+        <div class="presets-row">
+          @for (p of presets; track p.id) {
+            <button type="button" class="preset-pill" (click)="openCreateModal(kindFilter() === 'ALL' ? 'OrderPackage' : $any(kindFilter()), p)">
+              <strong>{{ p.name }}</strong>
+              <span>{{ p.badge }}</span>
+            </button>
+          }
+        </div>
+      </div>
+    </section>
+  } @else if (design(); as d) {
+    <!-- ══ EDITOR VISUAL DRAG & DROP ══ -->
+    <section class="editor-shell">
+      <header class="ed-top">
+        <div class="ed-left">
+          <button type="button" class="btn-sec sm" (click)="backToLibrary()">← Plantillas</button>
+          <input type="text" class="name-edit"
+                 [ngModel]="editingMetaName()"
+                 (ngModelChange)="editingMetaName.set($event)"
+                 (blur)="renameActiveTemplate()"
+                 (keydown.enter)="$any($event.target).blur()"
+                 aria-label="Nombre de la plantilla" />
+          <span class="size-badge">{{ d.canvas.widthMm }} × {{ d.canvas.heightMm }} mm</span>
+        </div>
+
+        <div class="ed-right">
+          <button type="button" class="btn-ghost sm" (click)="testOutput('print')" title="Imprimir etiqueta de prueba">🖨️ Probar</button>
+          <button type="button" class="btn-ghost sm" (click)="testOutput('pdf')" title="Descargar PDF de prueba">📄 PDF</button>
+          <button type="button" class="btn-ghost sm" (click)="testOutput('share-pdf')" title="Compartir prueba a app de impresora">📲</button>
+          <button type="button" class="btn-sec sm" [disabled]="saving() || publishing() || errorIssues().length > 0" (click)="saveDraft(false)">
+            {{ saving() ? 'Guardando…' : 'Guardar' }}
+          </button>
+          <button type="button" class="btn-pri sm" [disabled]="saving() || publishing() || errorIssues().length > 0" (click)="saveDraft(true)">
+            {{ publishing() ? 'Publicando…' : '✨ Publicar' }}
+          </button>
+        </div>
+      </header>
+
+      <div class="ed-body" [class.drawer-open]="mobileDrawerOpen()">
+        <!-- Rail lateral -->
+        <nav class="tool-rail" aria-label="Herramientas">
+          <button type="button" [class.active]="activeTab() === 'elements'" (click)="activeTab.set('elements'); mobileDrawerOpen.set(true)">➕<span>Agregar</span></button>
+          <button type="button" [class.active]="activeTab() === 'fields'" (click)="activeTab.set('fields'); mobileDrawerOpen.set(true)">🔗<span>Datos</span></button>
+          <button type="button" [class.active]="activeTab() === 'images'" (click)="activeTab.set('images'); mobileDrawerOpen.set(true)">🖼️<span>Logos</span></button>
+          <button type="button" [class.active]="activeTab() === 'size'" (click)="activeTab.set('size'); mobileDrawerOpen.set(true)">📐<span>Tamaño</span></button>
+          <button type="button" [class.active]="activeTab() === 'layers'" (click)="activeTab.set('layers'); mobileDrawerOpen.set(true)">📑<span>Capas</span></button>
+          <button type="button" [class.active]="activeTab() === 'properties'" (click)="activeTab.set('properties'); mobileDrawerOpen.set(true)">⚙️<span>Ajustes</span></button>
+        </nav>
+
+        <!-- Panel izquierdo -->
+        <aside class="side-panel">
+          <div class="side-head">
+            <span class="kicker">
+              @switch (activeTab()) {
+                @case ('elements') { AGREGAR ELEMENTOS }
+                @case ('fields') { DATOS DINÁMICOS }
+                @case ('images') { GALERÍA DE IMÁGENES }
+                @case ('size') { MEDIDA EN MILÍMETROS }
+                @case ('layers') { CAPAS ({{ d.elements.length }}) }
+                @case ('properties') { PROPIEDADES }
+              }
+            </span>
+            <button type="button" class="close-drawer" (click)="mobileDrawerOpen.set(false)">✕</button>
+          </div>
+
+          @switch (activeTab()) {
+            @case ('elements') {
+              <div class="add-grid">
+                <button type="button" (click)="addElement('text')"><b>Aa</b><span>Texto libre</span></button>
+                <button type="button" (click)="addElement('data')"><b>≡</b><span>Dato auto</span></button>
+                <button type="button" (click)="addElement('qr')"><b>QR</b><span>Código QR</span></button>
+                <button type="button" (click)="addElement('barcode')"><b>|||</b><span>Barras</span></button>
+                <button type="button" (click)="addElement('shape')"><b>□</b><span>Marco / Caja</span></button>
+                <button type="button" (click)="addElement('line')"><b>—</b><span>Línea</span></button>
+              </div>
+              <p class="tip">Arrastra elementos directamente sobre la etiqueta. Doble clic en un texto para editarlo ahí mismo; usa Shift + clic para alinear varios.</p>
+            }
+
+            @case ('fields') {
+              <p class="tip">Se llenan solos con los datos reales del pedido, caja o artículo.</p>
+              <div class="list-stack">
+                @for (f of fields(); track f.key) {
+                  <button type="button" class="field-item" (click)="applyOrInsertField(f.key)">
+                    <span><strong>{{ f.label }}</strong><small>{{ f.example }}</small></span>
+                    @if (f.required) { <em>Obligatorio</em> }
+                  </button>
+                }
+              </div>
+            }
+
+            @case ('images') {
+              <label class="upload-box" [class.busy]="uploadingAsset()">
+                <input type="file" accept="image/png,image/jpeg,image/webp" (change)="uploadAsset($event)" [disabled]="uploadingAsset()" />
+                <span>{{ uploadingAsset() ? 'Subiendo…' : '📤 Subir logo o sello' }}</span>
+                <small>PNG, JPG o WEBP · máx. 3 MB</small>
+              </label>
+              <div class="asset-grid">
+                @for (asset of assets(); track asset.id) {
+                  <div class="asset-tile" (click)="addImageAsset(asset)">
+                    <img [src]="asset.url" [alt]="asset.name" />
+                    <span>{{ asset.name }}</span>
+                    <button type="button" class="del-asset" (click)="deleteAsset(asset, $event)" aria-label="Eliminar imagen">×</button>
+                  </div>
+                } @empty {
+                  <p class="tip">Sube el logo de tu tienda para imprimirlo en todas tus etiquetas.</p>
+                }
+              </div>
+            }
+
+            @case ('size') {
+              @if (activeMediaSize() === 'Custom') {
+                <div class="size-controls">
+                  <div class="dim-pair">
+                    <label>Ancho (mm)
+                      <input type="number" [min]="minWidth" [max]="maxWidth" step="0.5"
+                             [ngModel]="d.canvas.widthMm"
+                             (change)="changeCanvasSize(+$any($event.target).value, d.canvas.heightMm)" />
+                    </label>
+                    <label>Alto (mm)
+                      <input type="number" [min]="minHeight" [max]="maxHeight" step="0.5"
+                             [ngModel]="d.canvas.heightMm"
+                             (change)="changeCanvasSize(d.canvas.widthMm, +$any($event.target).value)" />
+                    </label>
+                  </div>
+                  <button type="button" class="btn-sec full" (click)="flipCanvasOrientation()">🔄 Girar orientación ({{ d.canvas.heightMm }} × {{ d.canvas.widthMm }})</button>
+                  <p class="kicker mt">CAMBIAR A UN PRESET</p>
+                  <div class="preset-mini-list">
+                    @for (p of presets; track p.id) {
+                      <button type="button" (click)="changeCanvasSize(p.widthMm, p.heightMm)">
+                        <strong>{{ p.name }}</strong>
+                        <small>{{ p.badge }}</small>
+                      </button>
+                    }
+                  </div>
+                </div>
+              } @else {
+                <div class="fixed-notice">
+                  <p>Esta plantilla usa el formato fijo <strong>{{ d.canvas.widthMm }} × {{ d.canvas.heightMm }} mm</strong>.</p>
+                  <p>¿Quieres ajustarla a otra medida de rollo o etiqueta?</p>
+                  <button type="button" class="btn-pri full" (click)="duplicateActiveAsCustom()">✨ Duplicar en medida libre</button>
+                </div>
+              }
+            }
+
+            @case ('layers') {
+              <div class="list-stack">
+                @for (el of orderedElements(); track el.id) {
+                  <button type="button" class="layer-item" [class.selected]="isSelected(el.id)" (click)="selectElement(el.id, $event.shiftKey)">
+                    <span class="l-type">{{ elementTypeLabel(el.type) }}</span>
+                    <span class="l-name">{{ elementDisplayName(el) }}</span>
+                    @if (el.locked) { <small>🔒</small> }
+                    @else if (!el.visible) { <small>👁️‍🗨️</small> }
+                  </button>
+                }
+              </div>
+            }
+
+            @case ('properties') {
+              <ng-container *ngTemplateOutlet="inspectorTpl"></ng-container>
+            }
+          }
+        </aside>
+
+        <!-- Área central del lienzo -->
+        <main class="canvas-zone">
+          <div class="canvas-bar">
+            <div class="bar-group">
+              <button type="button" [disabled]="!canUndo()" (click)="undo()" title="Deshacer">↶</button>
+              <button type="button" [disabled]="!canRedo()" (click)="redo()" title="Rehacer">↷</button>
+              <button type="button" [class.on]="showGrid()" (click)="showGrid.set(!showGrid())">Cuadrícula</button>
+              <button type="button" [class.on]="snapEnabled()" (click)="snapEnabled.set(!snapEnabled())">Imán</button>
+              <button type="button" [class.on]="showRulers()" (click)="showRulers.set(!showRulers())">Reglas</button>
+            </div>
+            <div class="bar-group">
+              <button type="button" [class.on]="previewColorMode() === 'thermal'" (click)="previewColorMode.set('thermal')">🖤 Térmico</button>
+              <button type="button" [class.on]="previewColorMode() === 'color'" (click)="previewColorMode.set('color')">🎨 Color</button>
+              <select [ngModel]="zoom()" (ngModelChange)="zoom.set(+$event)" aria-label="Zoom">
+                <option [value]="60">60%</option>
+                <option [value]="80">80%</option>
+                <option [value]="100">100%</option>
+                <option [value]="125">125%</option>
+                <option [value]="150">150%</option>
+              </select>
+            </div>
+          </div>
+
+          @if (renderError()) {
+            <div class="err-banner">{{ renderError() }}</div>
+          }
+
+          <div class="stage-scroll">
+            <div class="stage-box" [class.rulers]="showRulers()">
+              @if (showRulers()) {
+                <span class="ruler-top"><b>0</b><b>{{ d.canvas.widthMm }} mm</b></span>
+                <span class="ruler-left"><b>0</b><b>{{ d.canvas.heightMm }} mm</b></span>
+              }
+              <div class="artboard-scale" [style.width.%]="zoom()">
+                <div #artboard class="artboard"
+                     [class.grid-on]="showGrid()"
+                     [style.aspect-ratio]="canvasAspectRatio()"
+                     (pointerdown)="clearSelection($event)">
+                  @if (previewDataUrl(); as src) {
+                    <img class="preview-img" [src]="src" alt="Vista previa de la etiqueta" draggable="false" />
+                  } @else {
+                    <div class="preview-placeholder">Renderizando etiqueta…</div>
+                  }
+
+                  @if (snapGuide().x !== null) {
+                    <span class="guide-v" [style.left.%]="snapGuide().x!"></span>
+                  }
+                  @if (snapGuide().y !== null) {
+                    <span class="guide-h" [style.top.%]="snapGuide().y!"></span>
+                  }
+
+                  @for (el of d.elements; track el.id) {
+                    <div class="hitbox"
+                         [class.sel]="isSelected(el.id)"
+                         [class.locked]="el.locked"
+                         [class.hidden-el]="!el.visible"
+                         [style.left.%]="leftPct(el)"
+                         [style.top.%]="topPct(el)"
+                         [style.width.%]="widthPct(el)"
+                         [style.height.%]="heightPct(el)"
+                         [style.transform]="'rotate(' + el.rotation + 'deg)'"
+                         (pointerdown)="startDrag($event, el, 'move')"
+                         (dblclick)="startInlineEdit($event, el)">
+                      @if (primarySelected()?.id === el.id) {
+                        <span class="sel-tag">{{ elementTypeLabel(el.type) }}</span>
+                        @if (!el.locked) {
+                          <button type="button" class="handle nw" (pointerdown)="startDrag($event, el, 'resize', 'nw')" aria-label="Redimensionar"></button>
+                          <button type="button" class="handle ne" (pointerdown)="startDrag($event, el, 'resize', 'ne')" aria-label="Redimensionar"></button>
+                          <button type="button" class="handle sw" (pointerdown)="startDrag($event, el, 'resize', 'sw')" aria-label="Redimensionar"></button>
+                          <button type="button" class="handle se" (pointerdown)="startDrag($event, el, 'resize', 'se')" aria-label="Redimensionar"></button>
+                        }
+                      }
+                      @if (inlineEditId() === el.id) {
+                        <textarea class="inline-ed"
+                                  [ngModel]="inlineEditText()"
+                                  (ngModelChange)="inlineEditText.set($event)"
+                                  (pointerdown)="$event.stopPropagation()"
+                                  (blur)="commitInlineEdit()"
+                                  (keydown.escape)="cancelInlineEdit()"></textarea>
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
+            </div>
+          </div>
+
+          @if (issues().length > 0) {
+            <div class="issues-bar" [class.has-err]="errorIssues().length > 0">
+              <strong>{{ errorIssues().length > 0 ? '⚠️ Revisa antes de publicar:' : '💡 Sugerencia:' }}</strong>
+              @for (issue of issues(); track issue.message + (issue.elementId || '')) {
+                <span [class.warn]="issue.severity === 'warning'">{{ issue.message }}</span>
+              }
+            </div>
+          }
+        </main>
+
+        <!-- Inspector derecho (desktop) -->
+        <aside class="right-inspector">
+          <div class="side-head"><span class="kicker">INSPECTOR</span></div>
+          <ng-container *ngTemplateOutlet="inspectorTpl"></ng-container>
+
+          <div class="versions-box">
+            <span class="kicker">VERSIONES</span>
+            <p class="ver-meta">
+              {{ activeTemplate()!.publishedVersion ? 'Publicada: v' + activeTemplate()!.publishedVersion!.versionNumber : 'Sin publicar' }}
+              · {{ dirty() ? 'Cambios sin guardar' : 'Guardado' }}
+            </p>
+            @if (!activeTemplate()!.isDefault) {
+              <button type="button" class="btn-sec sm full" (click)="setAsDefault(activeTemplate()!.id)">⭐ Marcar predeterminada</button>
+            }
+            @if (historicalVersions().length > 1) {
+              <div class="ver-list">
+                @for (v of historicalVersions(); track v.id) {
+                  <button type="button" (click)="restoreVersion(v)">Restaurar v{{ v.versionNumber }}</button>
+                }
+              </div>
+            }
+          </div>
+        </aside>
+      </div>
+
+      <button type="button" class="mobile-fab" (click)="mobileDrawerOpen.set(!mobileDrawerOpen())">
+        {{ mobileDrawerOpen() ? '✕ Cerrar herramientas' : '🛠️ Herramientas' }}
+      </button>
+    </section>
+
+    <ng-template #inspectorTpl>
+      @if (selectedElements().length > 1) {
+        <div class="prop-group">
+          <p class="prop-title">{{ selectedElements().length }} elementos seleccionados</p>
+          <div class="align-grid">
+            <button type="button" (click)="alignMultiple('left')">Izq</button>
+            <button type="button" (click)="alignMultiple('center')">Centro</button>
+            <button type="button" (click)="alignMultiple('right')">Der</button>
+            <button type="button" (click)="alignMultiple('top')">Arriba</button>
+            <button type="button" (click)="alignMultiple('middle')">Medio</button>
+            <button type="button" (click)="alignMultiple('bottom')">Abajo</button>
+          </div>
+          @if (selectedElements().length >= 3) {
+            <div class="pair-btns">
+              <button type="button" (click)="distributeMultiple('horizontal')">↔ Distribuir H</button>
+              <button type="button" (click)="distributeMultiple('vertical')">↕ Distribuir V</button>
+            </div>
+          }
+          <button type="button" class="btn-sec sm full" (click)="duplicateSelected()">📋 Duplicar</button>
+          <button type="button" class="btn-danger sm full" (click)="removeSelected()">🗑️ Eliminar editables</button>
+        </div>
+      } @else if (primarySelected(); as el) {
+        <div class="prop-group">
+          <div class="prop-head">
+            <strong>{{ elementTypeLabel(el.type) }}</strong>
+            <div class="mini-btns">
+              <button type="button" (click)="duplicateSelected()" title="Duplicar">📋</button>
+              <button type="button" [class.on]="el.locked" (click)="toggleLock(el.id)" title="Bloquear">{{ el.locked ? '🔒' : '🔓' }}</button>
+              <button type="button" [class.on]="!el.visible" (click)="toggleVisible(el.id)" title="Ocultar">{{ el.visible ? '👁️' : '🙈' }}</button>
+            </div>
+          </div>
+
+          <span class="prop-label">Posición y tamaño (mm)</span>
+          <div class="num-grid">
+            <label>X <input type="number" step="0.5" [disabled]="!!el.locked" [value]="el.x" (change)="updateNumericField(el.id, 'x', $any($event.target).value)" /></label>
+            <label>Y <input type="number" step="0.5" [disabled]="!!el.locked" [value]="el.y" (change)="updateNumericField(el.id, 'y', $any($event.target).value)" /></label>
+            <label>Ancho <input type="number" step="0.5" [disabled]="!!el.locked" [value]="el.width" (change)="updateNumericField(el.id, 'width', $any($event.target).value)" /></label>
+            <label>Alto <input type="number" step="0.5" [disabled]="!!el.locked" [value]="el.height" (change)="updateNumericField(el.id, 'height', $any($event.target).value)" /></label>
+            <label>Giro° <input type="number" step="5" min="-360" max="360" [disabled]="!!el.locked || el.type === 'qr'" [value]="el.rotation" (change)="updateNumericField(el.id, 'rotation', $any($event.target).value)" /></label>
+          </div>
+
+          <span class="prop-label">Alinear en etiqueta</span>
+          <div class="align-grid">
+            <button type="button" [disabled]="!!el.locked" (click)="alignSingle('left')">Izq</button>
+            <button type="button" [disabled]="!!el.locked" (click)="alignSingle('center')">Centro</button>
+            <button type="button" [disabled]="!!el.locked" (click)="alignSingle('right')">Der</button>
+            <button type="button" [disabled]="!!el.locked" (click)="alignSingle('top')">Arriba</button>
+            <button type="button" [disabled]="!!el.locked" (click)="alignSingle('middle')">Medio</button>
+            <button type="button" [disabled]="!!el.locked" (click)="alignSingle('bottom')">Abajo</button>
+          </div>
+
+          @if (el.type === 'text') {
+            <label class="blk">Texto
+              <textarea rows="3" [disabled]="!!el.locked" [value]="el.properties.text ?? ''" (input)="updateProp(el.id, { text: $any($event.target).value })"></textarea>
+            </label>
+          }
+
+          @if (el.type === 'data' || el.type === 'qr' || el.type === 'barcode') {
+            <label class="blk">Dato dinámico
+              <select [disabled]="!!el.locked" [value]="el.properties.binding ?? ''" (change)="updateProp(el.id, { binding: $any($event.target).value })">
+                @for (f of fields(); track f.key) {
+                  <option [value]="f.key">{{ f.label }}</option>
+                }
+              </select>
+            </label>
+          }
+
+          @if (el.type === 'data') {
+            <div class="num-grid two">
+              <label>Prefijo <input type="text" [disabled]="!!el.locked" [value]="el.properties.prefix ?? ''" (input)="updateProp(el.id, { prefix: $any($event.target).value })" placeholder="Ej. #" /></label>
+              <label>Sufijo <input type="text" [disabled]="!!el.locked" [value]="el.properties.suffix ?? ''" (input)="updateProp(el.id, { suffix: $any($event.target).value })" placeholder="Ej. bolsas" /></label>
+            </div>
+          }
+
+          @if (el.type === 'text' || el.type === 'data') {
+            <span class="prop-label">Tipografía</span>
+            <div class="num-grid">
+              <label>Tamaño <input type="number" min="5" max="60" [disabled]="!!el.locked" [value]="el.properties.fontSize ?? 12" (change)="updateProp(el.id, { fontSize: +$any($event.target).value })" /></label>
+              <label>Peso
+                <select [disabled]="!!el.locked" [value]="el.properties.fontWeight ?? 600" (change)="updateProp(el.id, { fontWeight: +$any($event.target).value })">
+                  <option [value]="400">Regular</option>
+                  <option [value]="600">Semi</option>
+                  <option [value]="700">Negrita</option>
+                  <option [value]="800">Extra</option>
+                </select>
+              </label>
+              <label>Color <input type="color" [disabled]="!!el.locked" [value]="el.properties.color ?? '#111111'" (input)="updateProp(el.id, { color: $any($event.target).value })" /></label>
+            </div>
+            <div class="align-grid three">
+              <button type="button" [class.on]="(el.properties.align ?? 'left') === 'left'" (click)="setAlign(el, 'left')">Izq</button>
+              <button type="button" [class.on]="el.properties.align === 'center'" (click)="setAlign(el, 'center')">Centro</button>
+              <button type="button" [class.on]="el.properties.align === 'right'" (click)="setAlign(el, 'right')">Der</button>
+            </div>
+            <label class="chk">
+              <input type="checkbox" [disabled]="!!el.locked" [checked]="!!el.properties.wrap" (change)="updateProp(el.id, { wrap: $any($event.target).checked })" />
+              Ajustar en varias líneas
+            </label>
+          }
+
+          @if (el.type === 'shape' || el.type === 'line') {
+            <span class="prop-label">Trazo y estilo</span>
+            <div class="num-grid two">
+              <label>Trazo <input type="color" [disabled]="!!el.locked" [value]="el.properties.stroke ?? '#111111'" (input)="updateProp(el.id, { stroke: $any($event.target).value, color: $any($event.target).value })" /></label>
+              <label>Grosor mm <input type="number" min="0.2" max="4" step="0.1" [disabled]="!!el.locked" [value]="el.properties.strokeWidth ?? 0.4" (change)="updateProp(el.id, { strokeWidth: +$any($event.target).value })" /></label>
+              @if (el.type === 'shape') {
+                <label>Relleno <input type="color" [disabled]="!!el.locked" [value]="el.properties.fill ?? '#FFFFFF'" (input)="updateProp(el.id, { fill: $any($event.target).value })" /></label>
+                <label>Radio mm <input type="number" min="0" max="20" step="0.5" [disabled]="!!el.locked" [value]="el.properties.radius ?? 2" (change)="updateProp(el.id, { radius: +$any($event.target).value })" /></label>
+              } @else {
+                <label>Estilo
+                  <select [disabled]="!!el.locked" [value]="el.properties.style ?? 'solid'" (change)="updateProp(el.id, { style: $any($event.target).value })">
+                    <option value="solid">Sólida</option>
+                    <option value="dotted">Punteada</option>
+                    <option value="dashed">Discontinua</option>
+                  </select>
+                </label>
+              }
+            </div>
+          }
+
+          @if (el.type === 'qr' || el.type === 'barcode') {
+            <button type="button" class="btn-sec sm full" [disabled]="!!el.locked" (click)="applySafeCodeSize(el)">✓ Aplicar tamaño seguro escaneable</button>
+          }
+
+          <div class="pair-btns">
+            <button type="button" [disabled]="!!el.locked" (click)="moveLayer(el.id, 'front')">⬆️ Al frente</button>
+            <button type="button" [disabled]="!!el.locked" (click)="moveLayer(el.id, 'back')">⬇️ Al fondo</button>
+          </div>
+
+          <button type="button" class="btn-danger sm full" [disabled]="!!el.locked || isRequiredElement(el)" (click)="removeSelected()">
+            {{ isRequiredElement(el) ? '🔒 Dato obligatorio protegido' : '🗑️ Eliminar elemento' }}
+          </button>
+        </div>
+      } @else {
+        <p class="tip">Toca cualquier elemento sobre la etiqueta para editar sus propiedades, posición o tamaño.</p>
+      }
+    </ng-template>
+  }
+
+  <!-- ══ MODAL CREAR NUEVA PLANTILLA ══ -->
+  @if (showCreateModal()) {
+    <div class="modal-mask" (click)="showCreateModal.set(false)" role="dialog" aria-modal="true">
+      <div class="modal-box" (click)="$event.stopPropagation()">
+        <div class="modal-head">
+          <div>
+            <p class="kicker">NUEVA PLANTILLA</p>
+            <h3>Elige el tipo y tamaño de etiqueta</h3>
+          </div>
+          <button type="button" class="close-btn" (click)="showCreateModal.set(false)">✕</button>
+        </div>
+
+        <div class="modal-body">
+          <label class="blk">¿Para qué la vas a usar?
+            <div class="seg-3">
+              <button type="button" [class.on]="newKind() === 'OrderPackage'" (click)="newKind.set('OrderPackage')">🛍️ Bolsa pedido</button>
+              <button type="button" [class.on]="newKind() === 'InventoryBox'" (click)="newKind.set('InventoryBox')">📦 Caja bodega</button>
+              <button type="button" [class.on]="newKind() === 'InventoryItem'" (click)="newKind.set('InventoryItem')">🏷️ Artículo SKU</button>
+            </div>
+          </label>
+
+          <label class="blk">Nombre de la plantilla
+            <input type="text" maxlength="120" [ngModel]="newName()" (ngModelChange)="newName.set($event)" placeholder="Ej. Bolsa térmica 80×50" />
+          </label>
+
+          <span class="prop-label">Tamaños populares (toca uno o escribe tu propia medida abajo)</span>
+          <div class="modal-presets">
+            @for (p of presets; track p.id) {
+              <button type="button" [class.on]="newPresetId() === p.id" (click)="selectPresetInModal(p)">
+                <strong>{{ p.name }}</strong>
+                <small>{{ p.badge }} · {{ p.popularPrinters }}</small>
+              </button>
+            }
+          </div>
+
+          <div class="custom-dims">
+            <label>Ancho (mm)
+              <input type="number" [min]="minWidth" [max]="maxWidth" step="0.5"
+                     [ngModel]="newCustomWidth()" (ngModelChange)="newPresetId.set('custom'); newCustomWidth.set(+$event)" />
+            </label>
+            <label>Alto (mm)
+              <input type="number" [min]="minHeight" [max]="maxHeight" step="0.5"
+                     [ngModel]="newCustomHeight()" (ngModelChange)="newPresetId.set('custom'); newCustomHeight.set(+$event)" />
+            </label>
+            <button type="button" class="btn-sec sm" (click)="flipModalOrientation()" title="Girar horizontal/vertical">🔄 Girar</button>
+          </div>
+
+          <label class="chk">
+            <input type="checkbox" [ngModel]="newSetAsDefault()" (ngModelChange)="newSetAsDefault.set($event)" />
+            Usar como plantilla predeterminada para este formato
+          </label>
+        </div>
+
+        <div class="modal-foot">
+          <button type="button" class="btn-sec" (click)="showCreateModal.set(false)">Cancelar</button>
+          <button type="button" class="btn-pri" [disabled]="creating()" (click)="createTemplate()">
+            {{ creating() ? 'Creando…' : 'Crear y abrir diseñador ✨' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+</div>

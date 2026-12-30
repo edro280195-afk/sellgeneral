@@ -4,12 +4,13 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService } from '../../../core/services/api.service';
 import { ToastService } from '../../../core/services/toast.service';
-import { InventoryBoxDto, InventoryBoxSummaryDto, InventoryItemDto } from '../../../core/models';
+import { InventoryBoxDto, InventoryBoxSummaryDto, InventoryItemDto, LabelTemplateKind } from '../../../core/models';
+import { UniversalPrintModalComponent } from '../../../shared/components/universal-print-modal/universal-print-modal.component';
 
 @Component({
     selector: 'app-inventory',
     standalone: true,
-    imports: [CommonModule, FormsModule, RouterLink],
+    imports: [CommonModule, FormsModule, RouterLink, UniversalPrintModalComponent],
     template: `
         <div class="inventory-page">
             @if (!boxId()) {
@@ -90,7 +91,7 @@ import { InventoryBoxDto, InventoryBoxSummaryDto, InventoryItemDto } from '../..
                                 @if (box.items.length) {
                                     <div class="items-list">
                                         @for (item of box.items; track item.id) {
-                                            <div class="item-row"><div class="item-mark">✦</div><div class="item-info"><strong>{{ item.name }}</strong><span>{{ item.variant || 'Sin variante' }} · Código {{ item.labelCode }}</span></div><div class="quantity-control"><button type="button" (click)="adjustItem(item, -1)" [disabled]="item.quantity < 1">−</button><strong>{{ item.quantity }}</strong><button type="button" (click)="adjustItem(item, 1)">＋</button></div></div>
+                                            <div class="item-row"><div class="item-mark">✦</div><div class="item-info"><strong>{{ item.name }}</strong><span>{{ item.variant || 'Sin variante' }} · Código {{ item.labelCode }}</span></div><button class="ghost-button" type="button" (click)="requestItemLabel(item)" title="Imprimir etiqueta de código de barras">🏷️</button><div class="quantity-control"><button type="button" (click)="adjustItem(item, -1)" [disabled]="item.quantity < 1">−</button><strong>{{ item.quantity }}</strong><button type="button" (click)="adjustItem(item, 1)">＋</button></div></div>
                                         }
                                     </div>
                                 } @else { <div class="inline-empty">Agrega el primer artículo de esta caja.</div> }
@@ -102,6 +103,14 @@ import { InventoryBoxDto, InventoryBoxSummaryDto, InventoryItemDto } from '../..
                         </aside>
                     </section>
                 }
+            }
+
+            @if (printTarget(); as target) {
+                <app-universal-print-modal
+                    [kind]="target.kind"
+                    [title]="target.title"
+                    [inventoryTargetId]="target.id"
+                    (closed)="printTarget.set(null)" />
             }
         </div>
     `,
@@ -215,13 +224,16 @@ export class InventoryComponent implements OnInit {
         });
     }
 
+    readonly printTarget = signal<{ kind: LabelTemplateKind; id: string; title: string } | null>(null);
+
     requestBoxLabel(): void {
         const box = this.selectedBox();
         if (!box) return;
-        this.api.createInventoryLabelPrint({ kind: 'InventoryBox', targetId: box.id, mediaSize: 'Square50x50', copies: 1, output: 'SystemPrint' }).subscribe({
-            next: () => this.toast.success('Etiqueta lista para imprimir desde tu dispositivo.'),
-            error: error => this.toast.error(error?.error?.message || 'No pudimos preparar la etiqueta.')
-        });
+        this.printTarget.set({ kind: 'InventoryBox', id: box.id, title: `Caja ${box.code} · ${box.name}` });
+    }
+
+    requestItemLabel(item: InventoryItemDto): void {
+        this.printTarget.set({ kind: 'InventoryItem', id: item.id, title: `${item.name}${item.variant ? ' · ' + item.variant : ''}` });
     }
 
     async copyNfcLink(): Promise<void> {

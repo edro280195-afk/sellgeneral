@@ -1121,6 +1121,89 @@ export interface LabelAssetDto {
     uploadedAt: string;
 }
 
+export type LabelTemplateKind = 'InventoryBox' | 'InventoryItem' | 'OrderPackage';
+export type LabelMediaSize = 'Square50x50' | 'Shipping4x6' | 'Custom';
+export type LabelElementType = 'text' | 'data' | 'image' | 'qr' | 'barcode' | 'shape' | 'line';
+export type LabelAlignment = 'left' | 'center' | 'right';
+
+export interface LabelElementProperties {
+    text?: string;
+    binding?: string;
+    prefix?: string;
+    suffix?: string;
+    fontSize?: number;
+    fontWeight?: number;
+    align?: LabelAlignment;
+    wrap?: boolean;
+    letterSpacing?: number;
+    color?: string;
+    errorCorrection?: 'L' | 'M' | 'Q' | 'H';
+    format?: string;
+    displayValue?: boolean;
+    assetId?: string;
+    objectFit?: string;
+    shape?: string;
+    fill?: string;
+    stroke?: string;
+    strokeWidth?: number;
+    radius?: number;
+    style?: 'solid' | 'dotted' | 'dashed';
+}
+
+export interface LabelElementDefinition {
+    id: string;
+    type: LabelElementType;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    rotation: number;
+    visible: boolean;
+    locked?: boolean;
+    zIndex: number;
+    properties: LabelElementProperties;
+}
+
+export interface LabelDesignDefinition {
+    schemaVersion: number;
+    canvas: {
+        widthMm: number;
+        heightMm: number;
+        background: string;
+    };
+    elements: LabelElementDefinition[];
+}
+
+export interface LabelTemplateSummaryDto {
+    id: string;
+    name: string;
+    description: string | null;
+    kind: LabelTemplateKind;
+    mediaSize: LabelMediaSize;
+    widthMm: number;
+    heightMm: number;
+    isDefault: boolean;
+    publishedVersionId: string | null;
+    publishedVersionNumber: number | null;
+    updatedAt: string;
+}
+
+export interface CreateLabelTemplateRequest {
+    name: string;
+    description?: string | null;
+    kind: LabelTemplateKind;
+    mediaSize: LabelMediaSize;
+    widthMm?: number;
+    heightMm?: number;
+    designJson?: string;
+    setAsDefault?: boolean;
+}
+
+export interface UpdateLabelTemplateMetaRequest {
+    name: string;
+    description?: string | null;
+}
+
 export interface LabelTemplateSaveDraftRequest {
     designJson: string;
     expectedRevision: number;
@@ -1176,6 +1259,7 @@ export interface CreateLabelPrintJobRequest {
     mediaSize: string;
     copies?: number;
     output?: string;
+    templateId?: string;
 }
 
 export interface AvailableLabelPackageDto {
@@ -1821,8 +1905,13 @@ export interface InventoryLabelPrintDto {
     requestedAt: string;
     handedOffAt?: string | null;
     failureReason?: string | null;
-    templateVersion: unknown;
-    assets: unknown[];
+    templateVersion: {
+        id: string;
+        versionNumber: number;
+        designJson: string;
+        publishedAt: string;
+    };
+    assets: { id: string; url: string }[];
     data: Record<string, string>;
 }
 

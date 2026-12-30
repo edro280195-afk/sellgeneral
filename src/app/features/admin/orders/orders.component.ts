@@ -33,6 +33,7 @@ import {
 import { gsap } from 'gsap';
 import { BirthdayCouponComponent } from '../../../shared/components/birthday-coupon/birthday-coupon.component';
 import { LabelEditorComponent, LabelPrintRequest } from '../../../shared/components/label-editor/label-editor.component';
+import { UniversalPrintModalComponent } from '../../../shared/components/universal-print-modal/universal-print-modal.component';
 import { CouponService } from '../../../core/services/coupon.service';
 import { NenisLabelPrinterService } from '../../../core/services/nenis-label-printer.service';
 import { SignalRService } from '../../../core/services/signalr.service';
@@ -73,6 +74,7 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
     RouterLink,
     BirthdayCouponComponent,
     LabelEditorComponent,
+    UniversalPrintModalComponent,
     GoogleAutocompleteDirective,
     MessageShareDialogComponent
   ],
@@ -1199,6 +1201,14 @@ type OrderDrawerTab = 'summary' | 'items' | 'delivery' | 'payment' | 'merge';
             </div>
           </div>
         </aside>
+      }
+
+      @if (universalPrintPackageIds().length > 0) {
+        <app-universal-print-modal
+          kind="OrderPackage"
+          [title]="universalPrintTitle()"
+          [packageIds]="universalPrintPackageIds()"
+          (closed)="closeLabelEditor()" />
       }
 
       @if (showLabelEditor() && labelEditorPackage() && selectedOrder(); as order) {
@@ -2509,18 +2519,28 @@ export class OrdersComponent implements OnInit, OnDestroy {
     });
   }
 
+  readonly universalPrintPackageIds = signal<string[]>([]);
+  readonly universalPrintTitle = signal('');
+
   openLabelEditor(pkg?: OrderPackageDto): void {
     const order = this.selectedOrder();
-    const selectedPackage = pkg ?? this.packages()[0];
-    if (!order || !selectedPackage) {
-      this.toast.error('Primero genera al menos una bolsa para diseñar su etiqueta');
+    const list = this.packages();
+    if (!order || !list.length) {
+      this.toast.error('Primero genera al menos una bolsa para imprimir su etiqueta');
       return;
     }
-    this.labelEditorPackage.set(selectedPackage);
-    this.showLabelEditor.set(true);
+    if (pkg) {
+      this.universalPrintPackageIds.set([pkg.id]);
+      this.universalPrintTitle.set(`${order.clientName} · Bolsa ${pkg.packageNumber} de ${list.length}`);
+    } else {
+      this.universalPrintPackageIds.set(list.map(p => p.id));
+      this.universalPrintTitle.set(`${order.clientName} · Todas las bolsas (${list.length})`);
+    }
   }
 
   closeLabelEditor(): void {
+    this.universalPrintPackageIds.set([]);
+    this.universalPrintTitle.set('');
     this.showLabelEditor.set(false);
     this.labelEditorPackage.set(null);
   }

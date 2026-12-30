@@ -1,0 +1,361 @@
+<div class="labels-page">
+  <header class="page-hero">
+    <div>
+      <span class="eyebrow">CENTRO UNIVERSAL DE ETIQUETAS</span>
+      <h1>Imprime en cualquier impresora y tamaño <span>✦</span></h1>
+      <p>Desde iPhone, iPad, Android o computadora · Térmicas de rollo de cualquier marca o impresora normal en hoja Carta / A4.</p>
+    </div>
+
+    <div class="tab-bar" role="tablist">
+      <button type="button" role="tab" [attr.aria-selected]="activeTab() === 'queue'" [class.active]="activeTab() === 'queue'" (click)="activeTab.set('queue')">
+        🖨️ Imprimir bolsas
+        @if (packages().length > 0) {
+          <span class="tab-count">{{ packages().length }}</span>
+        }
+      </button>
+      <button type="button" role="tab" [attr.aria-selected]="activeTab() === 'studio'" [class.active]="activeTab() === 'studio'" (click)="activeTab.set('studio')">
+        🎨 Diseñar plantillas
+      </button>
+      <button type="button" role="tab" [attr.aria-selected]="activeTab() === 'printer'" [class.active]="activeTab() === 'printer'" (click)="activeTab.set('printer')">
+        ⚙️ Mi impresora
+      </button>
+    </div>
+  </header>
+
+  <!-- ══ PESTAÑA 1: COLA DE IMPRESIÓN DE BOLSAS ══ -->
+  @if (activeTab() === 'queue') {
+    <section class="queue-layout">
+      <div class="card queue-card">
+        <div class="panel-head">
+          <div>
+            <span class="eyebrow">BOLSAS PENDIENTES</span>
+            <h2>Selecciona las bolsas a etiquetar</h2>
+          </div>
+          <div class="head-actions">
+            <button type="button" class="link-btn" (click)="loadPackages()">↻ Actualizar</button>
+            <button type="button" class="link-btn" (click)="toggleAllFiltered()">
+              {{ allFilteredSelected() ? 'Quitar selección' : 'Seleccionar visibles' }}
+            </button>
+          </div>
+        </div>
+
+        <div class="search-row">
+          <input type="search"
+                 placeholder="🔍 Buscar por nombre de clienta o #pedido…"
+                 [ngModel]="searchQuery()"
+                 (ngModelChange)="searchQuery.set($event)" />
+          <div class="status-pills">
+            <button type="button" [class.on]="statusFilter() === 'ALL'" (click)="statusFilter.set('ALL')">Todas</button>
+            <button type="button" [class.on]="statusFilter() === 'Packed'" (click)="statusFilter.set('Packed')">Empacadas</button>
+            <button type="button" [class.on]="statusFilter() === 'Loaded'" (click)="statusFilter.set('Loaded')">Cargadas</button>
+          </div>
+        </div>
+
+        @if (loadingPackages()) {
+          <div class="empty-state">Cargando bolsas pendientes… ✨</div>
+        } @else if (filteredPackages().length > 0) {
+          <div class="pkg-list">
+            @for (item of filteredPackages(); track item.id) {
+              <label class="pkg-row" [class.selected]="selected().has(item.id)">
+                <input type="checkbox" [checked]="selected().has(item.id)" (change)="toggle(item.id)" />
+                <span class="chk-box">✓</span>
+                <span class="pkg-main">
+                  <strong>{{ item.clientName }}</strong>
+                  <small>Pedido #{{ item.orderId }} · Bolsa {{ item.packageNumber }} de {{ item.totalPackages }}</small>
+                </span>
+                @if (item.totalPackages > 1) {
+                  <button type="button" class="order-all-btn" (click)="selectOrderBags(item.orderId, $event)" title="Seleccionar todas las bolsas de este pedido">
+                    Todas ({{ item.totalPackages }})
+                  </button>
+                }
+                <span class="pkg-status" [class.loaded]="item.status === 'Loaded'">
+                  {{ item.status === 'Packed' ? 'Empacada' : 'Cargada' }}
+                </span>
+              </label>
+            }
+          </div>
+        } @else {
+          <div class="empty-state">
+            <div class="empty-heart">🛍️</div>
+            <h3>No hay bolsas pendientes con este filtro</h3>
+            <p>Cuando empacas pedidos en el módulo de Pedidos, sus bolsas aparecen aquí listas para imprimir en lote. También puedes diseñar tus plantillas ahora mismo.</p>
+            <button type="button" class="btn-sec" (click)="activeTab.set('studio')">🎨 Ir al diseñador de etiquetas</button>
+          </div>
+        }
+
+        <!-- Historial de trabajos recientes para reimpresión -->
+        @if (recentJobs().length > 0) {
+          <div class="history-wrap">
+            <button type="button" class="history-toggle" (click)="showHistory.set(!showHistory())">
+              <span>🕒 Historial reciente ({{ recentJobs().length }}) · Reimprimir con 1 clic</span>
+              <span>{{ showHistory() ? '▲' : '▼' }}</span>
+            </button>
+            @if (showHistory()) {
+              <div class="history-list">
+                @for (job of recentJobs(); track job.id) {
+                  <div class="history-row">
+                    <div>
+                      <strong>{{ job.items.length }} {{ job.items.length === 1 ? 'bolsa' : 'bolsas' }} · {{ job.copies }}x</strong>
+                      <small>{{ job.requestedAt | date:'d/MM h:mm a' }} · {{ job.mediaSize }} · v{{ job.templateVersion.versionNumber }}</small>
+                    </div>
+                    <div class="history-btns">
+                      <button type="button" class="mini-act" [disabled]="!!busyAction()" (click)="reprintJob(job, 'print')">🖨️ Imprimir</button>
+                      <button type="button" class="mini-act" [disabled]="!!busyAction()" (click)="reprintJob(job, 'pdf')">📄 PDF</button>
+                      <button type="button" class="mini-act" [disabled]="!!busyAction()" (click)="reprintJob(job, 'share-pdf')">📲</button>
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+      <!-- Panel derecho: Salida universal -->
+      <aside class="card print-panel">
+        <span class="eyebrow">SALIDA UNIVERSAL</span>
+        <h2>Imprime como prefieras</h2>
+
+        <div class="count-strip">
+          <strong>{{ selected().size }}</strong>
+          <div>
+            <span>{{ selected().size === 1 ? 'bolsa seleccionada' : 'bolsas seleccionadas' }}</span>
+            <small>{{ sheetEstimate().summary }}</small>
+          </div>
+        </div>
+
+        <label class="fld">
+          <div class="fld-head">
+            <span>Plantilla y tamaño</span>
+            <button type="button" class="link-btn" (click)="activeTab.set('studio')">✏️ Editar / Crear</button>
+          </div>
+          <select [ngModel]="selectedTemplateId()" (ngModelChange)="selectedTemplateId.set($event)">
+            @for (t of orderTemplates(); track t.id) {
+              <option [value]="t.id">
+                {{ t.isDefault ? '⭐ ' : '' }}{{ t.name }} ({{ t.widthMm }} × {{ t.heightMm }} mm)
+              </option>
+            }
+          </select>
+        </label>
+
+        <div class="fld">
+          <div class="fld-head">
+            <span>¿Dónde vas a imprimir?</span>
+            <button type="button" class="link-btn" (click)="activeTab.set('printer')">⚙️ Calibrar</button>
+          </div>
+          <div class="seg-3">
+            <button type="button" [class.on]="printer.settings().paperMode === 'roll'" (click)="setPaperMode('roll')">🎞️ Rollo</button>
+            <button type="button" [class.on]="printer.settings().paperMode === 'letter'" (click)="setPaperMode('letter')">📄 Carta</button>
+            <button type="button" [class.on]="printer.settings().paperMode === 'a4'" (click)="setPaperMode('a4')">📄 A4</button>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <label class="fld">
+            <span>Estilo</span>
+            <div class="seg-2">
+              <button type="button" [class.on]="printer.settings().colorMode === 'thermal'" (click)="setColorMode('thermal')">🖤 B/N</button>
+              <button type="button" [class.on]="printer.settings().colorMode === 'color'" (click)="setColorMode('color')">🎨 Color</button>
+            </div>
+          </label>
+          <label class="fld">
+            <span>Copias c/u</span>
+            <input type="number" min="1" max="100" [ngModel]="copies()" (ngModelChange)="copies.set(+$event || 1)" />
+          </label>
+        </div>
+
+        <div class="out-actions">
+          <button type="button" class="btn-pri full" [disabled]="!selected().size || !!busyAction()" (click)="executeOutput('print')">
+            {{ busyAction() === 'print' ? 'Preparando impresión…' : '🖨️ Imprimir ahora' }}
+          </button>
+
+          <div class="out-grid">
+            <button type="button" class="btn-sec" [disabled]="!selected().size || !!busyAction()" (click)="executeOutput('pdf')">
+              {{ busyAction() === 'pdf' ? 'Generando…' : '📄 Descargar PDF' }}
+            </button>
+            <button type="button" class="btn-sec" [disabled]="!selected().size || !!busyAction()" (click)="executeOutput('share-pdf')">
+              {{ busyAction() === 'share-pdf' ? 'Abriendo…' : '📲 App impresora' }}
+            </button>
+            <button type="button" class="btn-ghost" [disabled]="!selected().size || !!busyAction()" (click)="executeOutput('share-png')">
+              📲 Enviar PNG
+            </button>
+            <button type="button" class="btn-ghost" [disabled]="!selected().size || !!busyAction()" (click)="executeOutput('png')">
+              🖼️ Bajar PNG
+            </button>
+          </div>
+
+          <details class="adv-box">
+            <summary>⚡ Impresión térmica avanzada (Bluetooth / TSPL / ZPL)</summary>
+            <div class="adv-content">
+              @if (supportsWebBluetooth) {
+                <button type="button" class="btn-sec full sm" [disabled]="!selected().size || !!busyAction()" (click)="sendQueueViaWebBluetooth('tspl')">
+                  📡 Enviar por Bluetooth (TSPL · 4×6 / 80mm / Rollo / Munbyn / AIYIN)
+                </button>
+                <button type="button" class="btn-ghost full sm" [disabled]="!selected().size || !!busyAction()" (click)="sendQueueViaWebBluetooth('escpos')">
+                  📡 Enviar por Bluetooth (ESC/POS · Térmicas 58mm / 80mm)
+                </button>
+              }
+              <div class="raw-row">
+                <button type="button" class="mini-act" [disabled]="!selected().size || !!busyAction()" (click)="executeOutput('tspl')">📥 .TSPL</button>
+                <button type="button" class="mini-act" [disabled]="!selected().size || !!busyAction()" (click)="executeOutput('zpl')">📥 .ZPL (Zebra)</button>
+                <button type="button" class="mini-act" [disabled]="!selected().size || !!busyAction()" (click)="executeOutput('escpos')">📥 ESC/POS</button>
+              </div>
+              <p class="tiny-note">Ideal para Zebra, Rollo, TSC, RawBT en Android o envío directo sin drivers.</p>
+            </div>
+          </details>
+        </div>
+
+        <p class="print-note">
+          💡 En iPhone/Android con <strong>NIIMBOT, Phomemo, Print Master, Labelife, Munbyn o FlashLabel</strong>, toca <strong>📲 App impresora</strong> o <strong>Enviar PNG</strong> y elige tu app de impresora.
+        </p>
+      </aside>
+    </section>
+  }
+
+  <!-- ══ PESTAÑA 2: ESTUDIO VISUAL DE PLANTILLAS ══ -->
+  @if (activeTab() === 'studio') {
+    <app-label-studio (templatesChanged)="loadTemplates()" />
+  }
+
+  <!-- ══ PESTAÑA 3: MI IMPRESORA Y CALIBRACIÓN ══ -->
+  @if (activeTab() === 'printer') {
+    <section class="cal-grid">
+      <div class="card cal-card">
+        <span class="eyebrow">CONFIGURACIÓN DE ESTE DISPOSITIVO</span>
+        <h2>Ajusta a tu impresora exacta ⚙️</h2>
+        <p class="sub">Esta configuración se guarda en este celular o computadora para que cada dispositivo recuerde qué impresora usa.</p>
+
+        <div class="cal-section">
+          <h3>1. Tipo de papel</h3>
+          <div class="seg-3">
+            <button type="button" [class.on]="printer.settings().paperMode === 'roll'" (click)="setPaperMode('roll')">🎞️ Rollo individual</button>
+            <button type="button" [class.on]="printer.settings().paperMode === 'letter'" (click)="setPaperMode('letter')">📄 Hoja Carta</button>
+            <button type="button" [class.on]="printer.settings().paperMode === 'a4'" (click)="setPaperMode('a4')">📄 Hoja A4</button>
+          </div>
+
+          @if (printer.settings().paperMode !== 'roll') {
+            <div class="sheet-opts">
+              <div class="two-col">
+                <label class="fld"><span>Margen hoja (mm)</span>
+                  <input type="number" min="0" max="25" step="1"
+                         [ngModel]="printer.settings().sheetMarginMm"
+                         (ngModelChange)="printer.updateSettings({ sheetMarginMm: +$event })" />
+                </label>
+                <label class="fld"><span>Espacio entre etiquetas (mm)</span>
+                  <input type="number" min="0" max="15" step="1"
+                         [ngModel]="printer.settings().sheetGapMm"
+                         (ngModelChange)="printer.updateSettings({ sheetGapMm: +$event })" />
+                </label>
+              </div>
+              <label class="chk-row">
+                <input type="checkbox" [checked]="printer.settings().showCutGuides" (change)="printer.updateSettings({ showCutGuides: $any($event.target).checked })" />
+                Dibujar líneas punteadas suaves para recortar con tijera o guillotina
+              </label>
+              <label class="chk-row">
+                <input type="checkbox" [checked]="printer.settings().autoRotateOnSheet" (change)="printer.updateSettings({ autoRotateOnSheet: $any($event.target).checked })" />
+                Girar etiquetas automáticamente si así caben más por hoja
+              </label>
+              <div class="sheet-badge">📐 Con tu plantilla activa caben <strong>{{ sheetEstimate().perPage }} etiquetas por hoja</strong> ({{ sheetEstimate().cols }} columnas × {{ sheetEstimate().rows }} filas).</div>
+            </div>
+          }
+        </div>
+
+        <div class="cal-section">
+          <h3>2. Color y resolución</h3>
+          <div class="two-col">
+            <div class="fld">
+              <span>Modo de tinta</span>
+              <div class="seg-2">
+                <button type="button" [class.on]="printer.settings().colorMode === 'thermal'" (click)="setColorMode('thermal')">🖤 Térmico B/N</button>
+                <button type="button" [class.on]="printer.settings().colorMode === 'color'" (click)="setColorMode('color')">🎨 Color / Tinta</button>
+              </div>
+            </div>
+            <div class="fld">
+              <span>Resolución (DPI)</span>
+              <div class="seg-2">
+                <button type="button" [class.on]="printer.settings().dpi === 203" (click)="setDpi(203)">203 DPI</button>
+                <button type="button" [class.on]="printer.settings().dpi === 300" (click)="setDpi(300)">300 DPI</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="cal-section">
+          <h3>3. Calibración fina (si sale corrida o volteada)</h3>
+          <div class="two-col">
+            <label class="fld"><span>Mover izquierda / derecha (mm): {{ printer.settings().offsetXMm }} mm</span>
+              <input type="range" min="-10" max="10" step="0.5"
+                     [ngModel]="printer.settings().offsetXMm"
+                     (ngModelChange)="printer.updateSettings({ offsetXMm: +$event })" />
+            </label>
+            <label class="fld"><span>Mover arriba / abajo (mm): {{ printer.settings().offsetYMm }} mm</span>
+              <input type="range" min="-10" max="10" step="0.5"
+                     [ngModel]="printer.settings().offsetYMm"
+                     (ngModelChange)="printer.updateSettings({ offsetYMm: +$event })" />
+            </label>
+          </div>
+
+          <div class="fld">
+            <span>Rotación de salida</span>
+            <div class="seg-4">
+              @for (deg of [0, 90, 180, 270]; track deg) {
+                <button type="button" [class.on]="printer.settings().rotation === deg" (click)="setRotation($any(deg))">{{ deg }}°</button>
+              }
+            </div>
+          </div>
+
+          <div class="two-col">
+            <label class="fld"><span>Densidad térmica (TSPL: 1–15)</span>
+              <input type="number" min="1" max="15"
+                     [ngModel]="printer.settings().thermalDensity"
+                     (ngModelChange)="printer.updateSettings({ thermalDensity: +$event })" />
+            </label>
+            <label class="fld"><span>Separación de rollo / Gap (mm)</span>
+              <input type="number" min="0" max="10" step="0.5"
+                     [ngModel]="printer.settings().thermalGapMm"
+                     (ngModelChange)="printer.updateSettings({ thermalGapMm: +$event })" />
+            </label>
+          </div>
+
+          <div class="cal-btns">
+            <button type="button" class="btn-pri" [disabled]="!!busyAction()" (click)="runCalibrationTest('print')">🧪 Imprimir prueba</button>
+            <button type="button" class="btn-sec" [disabled]="!!busyAction()" (click)="runCalibrationTest('pdf')">📄 PDF de prueba</button>
+            <button type="button" class="btn-sec" [disabled]="!!busyAction()" (click)="runCalibrationTest('preview')">👁️ Ver vista previa</button>
+            <button type="button" class="btn-ghost" (click)="printer.resetSettings()">↺ Restablecer</button>
+          </div>
+
+          @if (calibrationPreviewUrl(); as imgUrl) {
+            <div class="cal-preview">
+              <p class="eyebrow">VISTA PREVIA DE SALIDA ({{ printer.settings().paperMode === 'roll' ? 'ROLLO' : printer.settings().paperMode.toUpperCase() }})</p>
+              <img [src]="imgUrl" alt="Vista previa de calibración" />
+            </div>
+          }
+        </div>
+      </div>
+
+      <aside class="card guide-card">
+        <span class="eyebrow">GUÍA UNIVERSAL SIN ATADURAS</span>
+        <h2>Funciona con cualquier impresora 🖨️</h2>
+        <div class="guide-list">
+          <article class="guide-item">
+            <h4>📱 iPhone / iPad (Safari o PWA)</h4>
+            <p><strong>Impresoras WiFi / AirPrint:</strong> Toca <em>Imprimir ahora</em> y elige tu impresora.<br>
+            <strong>NIIMBOT, Phomemo, Munbyn, Labelife, Jadens, Nelko:</strong> Toca <em>📲 App impresora</em> (PDF) o <em>Enviar PNG</em> y compártelo directo a la app de tu impresora.</p>
+          </article>
+          <article class="guide-item">
+            <h4>🤖 Teléfonos y tablets Android</h4>
+            <p>Usa <em>Imprimir ahora</em> (Android Print / Mopria), <em>📲 App impresora</em> para enviar a NIIMBOT, Print Master, Labelife o RawBT, o conecta térmicas genéricas con <em>📡 Bluetooth directo</em> desde Chrome.</p>
+          </article>
+          <article class="guide-item">
+            <h4>💻 Computadora Windows / Mac</h4>
+            <p>Para térmicas USB/WiFi (Rollo, Munbyn, Zebra, Brother, 58/80mm) selecciona <strong>Rollo</strong>, escala 100% y sin márgenes. Para impresoras HP, Epson, Canon o láser en casa elige <strong>Hoja Carta o A4</strong> con líneas de corte automáticas.</p>
+          </article>
+          <article class="guide-item">
+            <h4>📐 ¿Qué tamaño de etiqueta uso?</h4>
+            <p>En <strong>Diseñar plantillas → Nueva plantilla</strong> puedes elegir entre 10 tamaños estándar (4×6", 100×100, 100×75, 100×50, 80×50, 70×40, 50×50, 50×30, 40×30, 40×20 mm) o escribir <strong>cualquier medida en milímetros</strong>.</p>
+          </article>
+        </div>
+      </aside>
+    </section>
+  }
+</div>

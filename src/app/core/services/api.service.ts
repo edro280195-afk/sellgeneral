@@ -18,6 +18,7 @@ import {
     ClientMergeAuditDto,
     LoyaltyRewardDto,
     LabelTemplateEditorDto, LabelTemplateSaveDraftRequest, LabelAssetDto,
+    LabelTemplateSummaryDto, CreateLabelTemplateRequest, UpdateLabelTemplateMetaRequest,
     CreateLabelPrintJobRequest, LabelPrintJobDto, UpdateLabelPrintJobStatusRequest, AvailableLabelPackageDto,
     InventoryBoxSummaryDto, InventoryBoxDto, InventoryMovementPageDto,
     InventoryLabelPrintDto, BuyerNotificationDto, SalesPeriodDto, MergeOrdersRequest,
@@ -212,6 +213,56 @@ export class ApiService {
 
     generatePackages(orderId: number, data: GeneratePackagesRequest): Observable<OrderPackageDto[]> {
         return this.http.post<OrderPackageDto[]>(`${this.base}/orders/${orderId}/packages/generate`, data);
+    }
+
+    getLabelTemplates(kind?: string): Observable<LabelTemplateSummaryDto[]> {
+        let params = new HttpParams();
+        if (kind) params = params.set('kind', kind);
+        return this.http.get<LabelTemplateSummaryDto[]>(this.base + '/label-templates', { params });
+    }
+
+    getLabelTemplateById(id: string): Observable<LabelTemplateEditorDto> {
+        return this.http.get<LabelTemplateEditorDto>(this.base + '/label-templates/' + id);
+    }
+
+    getDefaultLabelTemplate(kind: string, mediaSize: string): Observable<LabelTemplateEditorDto> {
+        return this.http.get<LabelTemplateEditorDto>(this.base + '/label-templates/default', {
+            params: { kind, mediaSize }
+        });
+    }
+
+    createLabelTemplate(request: CreateLabelTemplateRequest): Observable<LabelTemplateEditorDto> {
+        return this.http.post<LabelTemplateEditorDto>(this.base + '/label-templates', request);
+    }
+
+    updateLabelTemplateMeta(id: string, request: UpdateLabelTemplateMetaRequest): Observable<LabelTemplateEditorDto> {
+        return this.http.put<LabelTemplateEditorDto>(this.base + '/label-templates/' + id + '/meta', request);
+    }
+
+    setDefaultLabelTemplate(id: string): Observable<LabelTemplateEditorDto> {
+        return this.http.post<LabelTemplateEditorDto>(this.base + '/label-templates/' + id + '/set-default', {});
+    }
+
+    restoreLabelTemplateVersion(id: string, versionId: string): Observable<LabelTemplateEditorDto> {
+        return this.http.post<LabelTemplateEditorDto>(this.base + '/label-templates/' + id + '/restore/' + versionId, {});
+    }
+
+    archiveLabelTemplate(id: string): Observable<void> {
+        return this.http.delete<void>(this.base + '/label-templates/' + id);
+    }
+
+    deleteLabelAsset(id: string): Observable<void> {
+        return this.http.delete<void>(this.base + '/label-templates/assets/' + id);
+    }
+
+    getRecentLabelPrintJobs(take = 30): Observable<LabelPrintJobDto[]> {
+        return this.http.get<LabelPrintJobDto[]>(this.base + '/label-print-jobs', {
+            params: new HttpParams().set('take', take)
+        });
+    }
+
+    getLabelPrintJobById(id: string): Observable<LabelPrintJobDto> {
+        return this.http.get<LabelPrintJobDto>(this.base + '/label-print-jobs/' + id);
     }
 
     getOrderLabelTemplate(mediaSize: string): Observable<LabelTemplateEditorDto> {
@@ -782,7 +833,7 @@ export class ApiService {
         });
     }
 
-    createInventoryLabelPrint(request: { kind: string; targetId: string; mediaSize: string; copies?: number; output?: string }): Observable<InventoryLabelPrintDto> {
+    createInventoryLabelPrint(request: { kind: string; targetId: string; mediaSize: string; copies?: number; output?: string; templateId?: string }): Observable<InventoryLabelPrintDto> {
         return this.http.post<InventoryLabelPrintDto>(`${this.base}/inventory/label-prints`, request);
     }
 

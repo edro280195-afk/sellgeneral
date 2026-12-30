@@ -1,71 +1,421 @@
-import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { CommonModule, DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { firstValueFrom } from 'rxjs';
+import {
+    AvailableLabelPackageDto,
+    LabelPrintJobDto,
+    LabelTemplateSummaryDto
+} from '../../../core/models';
 import { ApiService } from '../../../core/services/api.service';
 import { ToastService } from '../../../core/services/toast.service';
-import { AvailableLabelPackageDto } from '../../../core/models';
+import { ThemeService } from '../../../core/services/theme.service';
+import {
+    OutputRotation,
+    PaperMode,
+    computeSheetGrid,
+    getSampleData
+} from '../../../core/services/labels/label-presets.util';
+import { ThermalProtocol } from '../../../core/services/labels/label-thermal-encoder';
+import {
+    UniversalLabelPrinterService,
+    UniversalOutputAction
+} from '../../../core/services/labels/universal-label-printer.service';
+import { LabelStudioComponent } from './label-studio.component';
+
+type LabelsTab = 'queue' | 'studio' | 'printer';
 
 @Component({
     selector: 'app-labels',
     standalone: true,
-    imports: [CommonModule, FormsModule],
-    template: `
-        <div class="labels-page">
-            <header class="page-header"><div><span class="eyebrow">Operación · Presentación</span><h1>Etiquetas bonitas, pedidos claros <span>✦</span></h1><p>Prepara las bolsas listas para entregar y conserva la identidad de Neni's App en cada paquete.</p></div></header>
-            <section class="labels-layout">
-                <div class="packages-card card">
-                    <div class="panel-heading"><div><span class="section-kicker">Bolsas disponibles</span><h2>Selecciona qué quieres imprimir</h2></div><button class="text-button" type="button" (click)="toggleAll()">{{ allSelected() ? 'Quitar selección' : 'Seleccionar todo' }}</button></div>
-                    @if (loading()) { <div class="loading">Cargando bolsas…</div> } @else if (packages().length) {
-                        <div class="package-list">@for (item of packages(); track item.id) {<label class="package-row" [class.selected]="selected().has(item.id)"><input type="checkbox" [checked]="selected().has(item.id)" (change)="toggle(item.id)"><span class="package-check">✓</span><span class="package-main"><strong>{{ item.clientName }}</strong><small>Pedido #{{ item.orderId }} · Bolsa {{ item.packageNumber }} de {{ item.totalPackages }}</small></span><span class="package-status">{{ item.status === 'Packed' ? 'Empacada' : 'Cargada' }}</span></label>}</div>
-                    } @else { <div class="empty-state"><div>♡</div><h2>No hay bolsas pendientes</h2><p>Cuando prepares pedidos aparecerán aquí.</p></div> }
-                </div>
-                <aside class="print-panel card"><span class="section-kicker">Listo para salir</span><h2>Configura tu impresión</h2><div class="selected-count"><strong>{{ selected().size }}</strong><span>{{ selected().size === 1 ? 'bolsa seleccionada' : 'bolsas seleccionadas' }}</span></div><label>Formato<select [(ngModel)]="mediaSize"><option value="Shipping4x6">Envío · 10 × 15 cm</option><option value="Square50x50">Cuadrada · 5 × 5 cm</option></select></label><label>Copias<input type="number" min="1" max="100" [(ngModel)]="copies"></label><button class="primary-button full" type="button" [disabled]="!selected().size || printing()" (click)="print()">{{ printing() ? 'Preparando…' : 'Preparar impresión' }} <span>→</span></button><p class="print-note">El diseño publicado se congela en cada trabajo para que una reimpresión conserve la misma información.</p></aside>
-            </section>
-        </div>
-    `,
-    styles: [`
-        :host { display:block; }.labels-page { width:100%; max-width:1420px; min-width:0; padding-bottom:3rem; }.page-header { display:flex; align-items:end; justify-content:space-between; gap:1rem; margin:.75rem 0 1.7rem; }.eyebrow,.section-kicker { display:block; color:#c00058; font-size:.68rem; font-weight:800; letter-spacing:.16em; text-transform:uppercase; } h1,h2,p { margin:0; } h1 { margin-top:.35rem; color:#421536; font-size:clamp(1.8rem,3vw,2.55rem); font-weight:800; letter-spacing:-.05em; } h1 span { color:#ff0072; } .page-header p { margin-top:.45rem; max-width:680px; color:#8d7185; font-size:.9rem; }.card { border:1px solid rgba(255,0,114,.1); border-radius:1.45rem; background:rgba(255,255,255,.79); box-shadow:0 18px 50px -28px rgba(77,16,59,.3); backdrop-filter:blur(18px); }.labels-layout { display:grid; grid-template-columns:minmax(0,1.55fr) minmax(280px,.65fr); gap:1rem; }.packages-card,.print-panel { min-width:0; padding:1.25rem; }.panel-heading { display:flex; align-items:center; justify-content:space-between; gap:1rem; }.panel-heading h2,.print-panel h2 { margin-top:.22rem; color:#512042; font-size:1.05rem; font-weight:800; }.text-button { color:#c00058; border:0; background:none; font:700 .72rem Poppins; cursor:pointer; }.package-list { margin-top:1.1rem; }.package-row { display:flex; min-width:0; align-items:center; gap:.75rem; padding:.85rem .5rem; border-top:1px solid #f6e8ef; cursor:pointer; }.package-row.selected { border-radius:.85rem; background:#fff1f7; }.package-row input { position:absolute; opacity:0; pointer-events:none; }.package-check { display:grid; place-items:center; width:1.4rem; height:1.4rem; color:transparent; border:1px solid #e7c9d9; border-radius:.45rem; background:#fff; font-size:.8rem; }.package-row.selected .package-check { color:#fff; border-color:#ff0072; background:#ff0072; }.package-main { flex:1; min-width:0; }.package-main strong,.package-main small { display:block; }.package-main strong { color:#54223f; font-size:.8rem; }.package-main small { margin-top:.2rem; color:#a17f95; font-size:.67rem; }.package-status { padding:.25rem .5rem; color:#b00050; border-radius:999px; background:#fff0f6; font-size:.62rem; font-weight:700; }.selected-count { display:flex; align-items:baseline; gap:.55rem; padding:1.2rem 0; margin:1rem 0; border-top:1px solid #f5e6ee; border-bottom:1px solid #f5e6ee; }.selected-count strong { color:#ff0072; font-size:2.2rem; line-height:1; }.selected-count span { color:#9b7890; font-size:.75rem; }.print-panel label { display:block; margin-top:1rem; color:#79566e; font-size:.72rem; font-weight:700; }.print-panel input,.print-panel select { display:block; width:100%; margin-top:.35rem; padding:.75rem .85rem; color:#4c2440; border:1px solid #f2dce8; border-radius:.75rem; outline:0; background:#fffafd; font:500 .82rem Poppins; }.primary-button,.secondary-button { display:inline-flex; align-items:center; justify-content:center; gap:.45rem; padding:.78rem 1.1rem; border-radius:.85rem; font:700 .78rem Poppins; text-decoration:none; cursor:pointer; }.primary-button { color:#fff; border:0; background:linear-gradient(135deg,#ff0072,#d50065); box-shadow:0 12px 24px -12px rgba(255,0,114,.65); }.primary-button:disabled { opacity:.55; cursor:wait; }.secondary-button { color:#b00050; border:1px solid rgba(255,0,114,.18); background:#fff; }.full { width:100%; margin-top:1.25rem; }.print-note { margin-top:1rem; color:#a07d93; font-size:.68rem; line-height:1.6; }.loading,.empty-state { padding:3rem 1rem; color:#a38295; text-align:center; font-size:.8rem; }.empty-state div { margin-bottom:.5rem; color:#ff0072; font-size:2rem; }.empty-state h2 { color:#52203f; font-size:1rem; font-weight:800; }.empty-state p { margin-top:.3rem; font-size:.75rem; } @media(max-width:800px){.page-header{align-items:stretch;flex-direction:column}.labels-layout{grid-template-columns:minmax(0,1fr)}} @media(max-width:640px){.packages-card,.print-panel{padding:1rem}.panel-heading{align-items:flex-start;flex-wrap:wrap}.panel-heading h2{font-size:.95rem}.package-row{align-items:flex-start;gap:.55rem;padding:.8rem .35rem}.package-status{max-width:86px;flex:0 0 auto;white-space:normal;text-align:center}.package-main strong,.package-main small{overflow-wrap:anywhere}.text-button{min-height:44px;padding-inline:.5rem}.selected-count{padding:1rem 0}}
-        .package-row input:focus-visible + .package-check { outline: 3px solid rgba(198,46,112,.3); outline-offset: 2px; }
-    `]
+    imports: [CommonModule, DatePipe, FormsModule, LabelStudioComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    templateUrl: './labels.component.html',
+    styleUrl: './labels.component.css'
 })
 export class LabelsComponent implements OnInit {
     private readonly api = inject(ApiService);
     private readonly toast = inject(ToastService);
+    private readonly theme = inject(ThemeService);
+    readonly printer = inject(UniversalLabelPrinterService);
+
+    readonly activeTab = signal<LabelsTab>('queue');
+
+    // Cola de bolsas
     readonly packages = signal<AvailableLabelPackageDto[]>([]);
     readonly selected = signal<Set<string>>(new Set());
-    readonly loading = signal(true);
-    readonly printing = signal(false);
-    readonly allSelected = () => this.packages().length > 0 && this.selected().size === this.packages().length;
-    mediaSize = 'Shipping4x6';
-    copies = 1;
+    readonly loadingPackages = signal(true);
+    readonly searchQuery = signal('');
+    readonly statusFilter = signal<'ALL' | 'Packed' | 'Loaded'>('ALL');
+    readonly copies = signal(1);
+    readonly busyAction = signal<string | null>(null);
+
+    // Plantillas disponibles para bolsas
+    readonly orderTemplates = signal<LabelTemplateSummaryDto[]>([]);
+    readonly selectedTemplateId = signal<string>('');
+    readonly recentJobs = signal<LabelPrintJobDto[]>([]);
+    readonly showHistory = signal(false);
+
+    // Vista previa de calibración
+    readonly calibrationPreviewUrl = signal<string | null>(null);
+    readonly loadingCalibrationPreview = signal(false);
+
+    readonly filteredPackages = computed(() => {
+        const q = this.searchQuery().trim().toLowerCase();
+        const st = this.statusFilter();
+        return this.packages().filter(p => {
+            if (st !== 'ALL' && p.status !== st) return false;
+            if (!q) return true;
+            return (
+                p.clientName.toLowerCase().includes(q) ||
+                String(p.orderId).includes(q)
+            );
+        });
+    });
+
+    readonly allFilteredSelected = computed(() => {
+        const list = this.filteredPackages();
+        const sel = this.selected();
+        return list.length > 0 && list.every(item => sel.has(item.id));
+    });
+
+    readonly activeTemplate = computed<LabelTemplateSummaryDto | null>(() => {
+        const id = this.selectedTemplateId();
+        const list = this.orderTemplates();
+        return list.find(t => t.id === id) ?? list[0] ?? null;
+    });
+
+    readonly sheetEstimate = computed(() => {
+        const tpl = this.activeTemplate();
+        const widthMm = tpl?.widthMm ?? 101.6;
+        const heightMm = tpl?.heightMm ?? 152.4;
+        const settings = this.printer.settings();
+        const totalLabels = Math.max(1, this.selected().size) * Math.max(1, this.copies());
+
+        if (settings.paperMode === 'roll') {
+            return {
+                mode: 'roll' as const,
+                summary: `${totalLabels} ${totalLabels === 1 ? 'etiqueta' : 'etiquetas'} en rollo (${widthMm} × ${heightMm} mm)`,
+                perPage: 1,
+                pages: totalLabels,
+                cols: 1,
+                rows: 1
+            };
+        }
+
+        const grid = computeSheetGrid(
+            widthMm,
+            heightMm,
+            settings.paperMode,
+            settings.sheetMarginMm,
+            settings.sheetGapMm,
+            settings.autoRotateOnSheet
+        );
+        const pages = Math.ceil(totalLabels / grid.perPage);
+        const sheetName = settings.paperMode === 'letter' ? 'Carta' : 'A4';
+        return {
+            mode: settings.paperMode,
+            summary: `${totalLabels} ${totalLabels === 1 ? 'etiqueta' : 'etiquetas'} → ${pages} ${pages === 1 ? 'hoja' : 'hojas'} ${sheetName} (${grid.cols}×${grid.rows} = ${grid.perPage}/hoja)`,
+            perPage: grid.perPage,
+            pages,
+            cols: grid.cols,
+            rows: grid.rows
+        };
+    });
+
+    readonly supportsWebBluetooth = this.printer.supportsWebBluetooth();
 
     ngOnInit(): void {
-        this.api.getAvailableLabelPackages().subscribe({
-            next: packages => { this.packages.set(packages); this.loading.set(false); },
-            error: () => { this.loading.set(false); this.toast.error('No pudimos cargar las bolsas pendientes.'); }
+        this.loadPackages();
+        this.loadTemplates();
+        this.loadRecentJobs();
+    }
+
+    loadPackages(): void {
+        this.loadingPackages.set(true);
+        this.api.getAvailableLabelPackages(100).subscribe({
+            next: list => {
+                this.packages.set(list);
+                this.loadingPackages.set(false);
+            },
+            error: () => {
+                this.loadingPackages.set(false);
+                this.toast.error('No pudimos cargar las bolsas pendientes.');
+            }
+        });
+    }
+
+    async loadTemplates(): Promise<void> {
+        try {
+            let list = await firstValueFrom(this.api.getLabelTemplates('OrderPackage'));
+            if (!list.length) {
+                // Aseguramos la plantilla inicial de la tienda para que siempre exista al menos una
+                await firstValueFrom(this.api.getOrderLabelTemplate('Shipping4x6'));
+                list = await firstValueFrom(this.api.getLabelTemplates('OrderPackage'));
+            }
+            const published = list.filter(t => !!t.publishedVersionId);
+            this.orderTemplates.set(published.length ? published : list);
+            const current = this.selectedTemplateId();
+            if (!current || !list.some(t => t.id === current)) {
+                const def = list.find(t => t.isDefault) ?? list[0];
+                this.selectedTemplateId.set(def?.id ?? '');
+            }
+        } catch {
+            // fallback silencioso
+        }
+    }
+
+    loadRecentJobs(): void {
+        this.api.getRecentLabelPrintJobs(12).subscribe({
+            next: jobs => this.recentJobs.set(jobs),
+            error: () => this.recentJobs.set([])
         });
     }
 
     toggle(id: string): void {
-        this.selected.update(current => { const next = new Set(current); next.has(id) ? next.delete(id) : next.add(id); return next; });
-    }
-
-    toggleAll(): void {
-        this.selected.set(this.allSelected() ? new Set() : new Set(this.packages().map(item => item.id)));
-    }
-
-    print(): void {
-        const packageIds = [...this.selected()];
-        if (!packageIds.length) return;
-        this.printing.set(true);
-        this.api.createLabelPrintJob({ packageIds, mediaSize: this.mediaSize, copies: Math.max(1, Math.min(100, Number(this.copies) || 1)), output: 'SystemPrint' }).subscribe({
-            next: job => {
-                this.api.updateLabelPrintJobStatus(job.id, { status: 'SentToSystem', output: 'SystemPrint' }).subscribe({
-                    next: () => { this.toast.success('Trabajo enviado al sistema de impresión.'); this.printing.set(false); this.selected.set(new Set()); },
-                    error: () => { this.printing.set(false); this.toast.info('Trabajo preparado. Confirma la impresión desde tu dispositivo.'); }
-                });
-            },
-            error: error => { this.printing.set(false); this.toast.error(error?.error?.message || 'No pudimos preparar la impresión.'); }
+        this.selected.update(curr => {
+            const next = new Set(curr);
+            if (next.has(id)) next.delete(id);
+            else next.add(id);
+            return next;
         });
+    }
+
+    toggleAllFiltered(): void {
+        const list = this.filteredPackages();
+        const all = this.allFilteredSelected();
+        this.selected.update(curr => {
+            const next = new Set(curr);
+            for (const item of list) {
+                if (all) next.delete(item.id);
+                else next.add(item.id);
+            }
+            return next;
+        });
+    }
+
+    selectOrderBags(orderId: number, event: Event): void {
+        event.stopPropagation();
+        const ids = this.packages().filter(p => p.orderId === orderId).map(p => p.id);
+        this.selected.update(curr => {
+            const next = new Set(curr);
+            const allSelected = ids.every(id => next.has(id));
+            for (const id of ids) {
+                if (allSelected) next.delete(id);
+                else next.add(id);
+            }
+            return next;
+        });
+    }
+
+    setPaperMode(paperMode: PaperMode): void {
+        this.printer.updateSettings({ paperMode });
+    }
+
+    setColorMode(colorMode: 'thermal' | 'color'): void {
+        this.printer.updateSettings({ colorMode });
+    }
+
+    setDpi(dpi: 203 | 300): void {
+        this.printer.updateSettings({ dpi });
+    }
+
+    setRotation(rotation: OutputRotation): void {
+        this.printer.updateSettings({ rotation });
+    }
+
+    async executeOutput(action: UniversalOutputAction): Promise<void> {
+        const packageIds = [...this.selected()];
+        if (!packageIds.length || this.busyAction()) return;
+
+        const tpl = this.activeTemplate();
+        const copies = Math.max(1, Math.min(100, Number(this.copies()) || 1));
+        const outputType = this.mapOutputEnum(action);
+
+        this.busyAction.set(action);
+        try {
+            const job = await firstValueFrom(
+                this.api.createLabelPrintJob({
+                    packageIds,
+                    mediaSize: tpl?.mediaSize ?? 'Shipping4x6',
+                    copies,
+                    output: outputType,
+                    templateId: tpl?.id
+                })
+            );
+
+            await this.dispatchRenderedJob(job, action);
+
+            await firstValueFrom(
+                this.api.updateLabelPrintJobStatus(job.id, {
+                    status: 'SentToSystem',
+                    output: outputType
+                })
+            ).catch(() => undefined);
+
+            this.loadRecentJobs();
+            if (action === 'print') {
+                this.toast.success(`Listo: ${packageIds.length} ${packageIds.length === 1 ? 'bolsa enviada' : 'bolsas enviadas'} a impresión 🖨️`);
+            } else if (action === 'pdf') {
+                this.toast.success('PDF multipágina generado a medida exacta 📄');
+            } else if (action === 'share-pdf' || action === 'share-png') {
+                this.toast.success('Archivo preparado para la app de tu impresora 📲');
+            } else if (action === 'png') {
+                this.toast.success('Imágenes PNG descargadas 🖼️');
+            } else {
+                this.toast.success(`Archivo térmico .${action.toUpperCase()} listo ⚡`);
+            }
+        } catch (err: unknown) {
+            const msg =
+                (err as { error?: { message?: string } })?.error?.message ||
+                (err instanceof Error ? err.message : 'No pudimos preparar las etiquetas.');
+            this.toast.error(msg);
+        } finally {
+            this.busyAction.set(null);
+        }
+    }
+
+    async sendQueueViaWebBluetooth(protocol: ThermalProtocol): Promise<void> {
+        const packageIds = [...this.selected()];
+        if (!packageIds.length || this.busyAction()) return;
+
+        const tpl = this.activeTemplate();
+        const copies = Math.max(1, Math.min(100, Number(this.copies()) || 1));
+
+        this.busyAction.set('ble');
+        try {
+            const job = await firstValueFrom(
+                this.api.createLabelPrintJob({
+                    packageIds,
+                    mediaSize: tpl?.mediaSize ?? 'Shipping4x6',
+                    copies,
+                    output: 'BluetoothDirect',
+                    templateId: tpl?.id
+                })
+            );
+            const { labelCanvases, design } = await this.printer.renderOrderPrintJob(job, {
+                ...this.printer.settings(),
+                colorMode: 'thermal'
+            });
+            await this.printer.sendViaWebBluetooth(
+                labelCanvases,
+                design.canvas.widthMm,
+                design.canvas.heightMm,
+                protocol,
+                copies
+            );
+            await firstValueFrom(
+                this.api.updateLabelPrintJobStatus(job.id, { status: 'SentToSystem', output: 'BluetoothDirect' })
+            ).catch(() => undefined);
+            this.loadRecentJobs();
+            this.toast.success('Etiquetas enviadas directo por Bluetooth 🖨️');
+        } catch (err: unknown) {
+            const msg = err instanceof Error ? err.message : 'No pudimos enviar por Bluetooth.';
+            this.toast.error(msg);
+        } finally {
+            this.busyAction.set(null);
+        }
+    }
+
+    async reprintJob(job: LabelPrintJobDto, action: 'print' | 'pdf' | 'share-pdf'): Promise<void> {
+        if (this.busyAction()) return;
+        this.busyAction.set(`reprint-${job.id}`);
+        try {
+            await this.dispatchRenderedJob(job, action);
+            this.toast.success(action === 'pdf' ? 'PDF reimpreso 📄' : 'Reimpresión preparada 🖨️');
+        } catch (err) {
+            this.toast.error(err instanceof Error ? err.message : 'No pudimos reimprimir este trabajo.');
+        } finally {
+            this.busyAction.set(null);
+        }
+    }
+
+    async runCalibrationTest(action: 'print' | 'pdf' | 'share-pdf' | 'preview'): Promise<void> {
+        if (this.busyAction()) return;
+        const tplSummary = this.activeTemplate();
+        this.busyAction.set(`cal-${action}`);
+        this.loadingCalibrationPreview.set(action === 'preview');
+        try {
+            const full = tplSummary
+                ? await firstValueFrom(this.api.getLabelTemplateById(tplSummary.id))
+                : await firstValueFrom(this.api.getOrderLabelTemplate('Shipping4x6'));
+            const design = this.printer.parseDesign(full.publishedVersion?.designJson ?? full.draftVersion.designJson);
+            const assets = await firstValueFrom(this.api.getLabelAssets()).catch(() => []);
+            const settings = this.printer.settings();
+
+            const canvas = await this.printer.renderDesign(design, {
+                data: getSampleData('OrderPackage', this.theme.name()),
+                assetUrls: new Map(assets.map(a => [a.id, a.url])),
+                dpi: settings.dpi,
+                colorMode: settings.colorMode,
+                calibrationFrame: true
+            });
+
+            // Para hojas Carta/A4 mostramos 4 etiquetas de muestra para apreciar las guías de corte
+            const sampleCount = settings.paperMode === 'roll' ? 1 : Math.min(4, this.sheetEstimate().perPage);
+            const batch = Array.from({ length: sampleCount }, () => canvas);
+            const pages = this.printer.buildPrintablePages(batch, design.canvas.widthMm, design.canvas.heightMm, 1, settings);
+
+            if (action === 'preview') {
+                this.calibrationPreviewUrl.set(pages[0]?.canvas.toDataURL('image/png') ?? null);
+            } else if (action === 'print') {
+                await this.printer.printPages(pages, 'Prueba de calibración · Nenis App');
+                this.toast.success('Prueba enviada a tu impresora 🧪');
+            } else if (action === 'pdf') {
+                this.printer.downloadPdf(pages, 'prueba-calibracion-etiqueta');
+                this.toast.success('PDF de calibración descargado 📄');
+            } else {
+                await this.printer.sharePages(pages, 'prueba-calibracion-etiqueta', 'pdf');
+                this.toast.success('PDF de calibración listo para compartir 📲');
+            }
+        } catch (err) {
+            this.toast.error(err instanceof Error ? err.message : 'No pudimos generar la prueba de calibración.');
+        } finally {
+            this.busyAction.set(null);
+            this.loadingCalibrationPreview.set(false);
+        }
+    }
+
+    private async dispatchRenderedJob(job: LabelPrintJobDto, action: UniversalOutputAction): Promise<void> {
+        const settings = this.printer.settings();
+        const { labelCanvases, pages, design } = await this.printer.renderOrderPrintJob(job, settings);
+        const title = `Etiquetas-${job.items.length}-bolsas`;
+
+        switch (action) {
+            case 'print':
+                await this.printer.printPages(pages, title);
+                break;
+            case 'pdf':
+                this.printer.downloadPdf(pages, title);
+                break;
+            case 'share-pdf':
+                await this.printer.sharePages(pages, title, 'pdf');
+                break;
+            case 'share-png':
+                await this.printer.sharePages(pages, title, 'png');
+                break;
+            case 'png':
+                await this.printer.downloadPngPages(pages, title);
+                break;
+            case 'tspl':
+            case 'zpl':
+            case 'escpos':
+                this.printer.downloadThermalRaw(
+                    labelCanvases,
+                    design.canvas.widthMm,
+                    design.canvas.heightMm,
+                    action,
+                    title,
+                    job.copies
+                );
+                break;
+        }
+    }
+
+    private mapOutputEnum(action: UniversalOutputAction): string {
+        if (action === 'pdf') return 'PdfExport';
+        if (action === 'share-pdf' || action === 'share-png') return 'Share';
+        if (action === 'tspl' || action === 'zpl' || action === 'escpos') return 'PdfExport';
+        return 'SystemPrint';
     }
 }

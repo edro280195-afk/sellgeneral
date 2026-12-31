@@ -31,7 +31,6 @@ const INPUTS = {
     cardholderName: 'mp-checkout-cardholderName',
     issuer: 'mp-checkout-issuer',
     installments: 'mp-checkout-installments',
-    cardholderEmail: 'mp-checkout-cardholderEmail',
 };
 
 @Component({
@@ -163,7 +162,7 @@ const INPUTS = {
                         </p>
 
                         @if (status() === 'loading') {
-                            <div class="brick-loading">
+                            <div class="brick-loading" aria-live="polite">
                                 <div class="shimmer h-12 rounded-xl mb-3"></div>
                                 <div class="shimmer h-12 rounded-xl mb-3"></div>
                                 <div class="shimmer h-12 rounded-xl mb-3"></div>
@@ -171,7 +170,8 @@ const INPUTS = {
                                     Cargando formulario de pago seguro...
                                 </p>
                             </div>
-                        } @else if (loadError(); as e) {
+                        }
+                        @if (loadError(); as e) {
                             <div class="brick-error">
                                 <p class="font-bold text-pink-900">No pudimos cargar el pago</p>
                                 <p class="text-sm">{{ e }}</p>
@@ -182,27 +182,30 @@ const INPUTS = {
                                     Reintentar
                                 </button>
                             </div>
-                        } @else {
-                            <form
-                                [id]="FORM_ID"
-                                class="brick-form"
-                                (submit)="$event.preventDefault()">
-                                <div class="brick-row">
-                                    <div [id]="INPUTS.cardNumber" class="brick-cell"></div>
-                                </div>
-                                <div class="brick-row brick-row-2">
-                                    <div [id]="INPUTS.expirationDate" class="brick-cell"></div>
-                                    <div [id]="INPUTS.securityCode" class="brick-cell"></div>
-                                </div>
-                                <div class="brick-row">
-                                    <div [id]="INPUTS.cardholderName" class="brick-cell"></div>
-                                </div>
-                                <div class="brick-row brick-row-2">
-                                    <div [id]="INPUTS.issuer" class="brick-cell"></div>
-                                    <div [id]="INPUTS.installments" class="brick-cell"></div>
-                                </div>
-                            </form>
+                        }
+                        <form
+                            [id]="FORM_ID"
+                            class="brick-form"
+                            [class.brick-form-hidden]="status() === 'loading' || status() === 'error'"
+                            [attr.aria-hidden]="status() === 'loading' || status() === 'error' ? 'true' : null"
+                            (submit)="$event.preventDefault()">
+                            <div class="brick-row">
+                                <div [id]="INPUTS.cardNumber" class="brick-cell"></div>
+                            </div>
+                            <div class="brick-row brick-row-2">
+                                <div [id]="INPUTS.expirationDate" class="brick-cell"></div>
+                                <div [id]="INPUTS.securityCode" class="brick-cell"></div>
+                            </div>
+                            <div class="brick-row">
+                                <div [id]="INPUTS.cardholderName" class="brick-cell"></div>
+                            </div>
+                            <div class="brick-row brick-row-2">
+                                <div [id]="INPUTS.issuer" class="brick-cell"></div>
+                                <div [id]="INPUTS.installments" class="brick-cell"></div>
+                            </div>
+                        </form>
 
+                        @if (status() !== 'error') {
                             <button
                                 type="button"
                                 class="btn-coquette pay-cta"
@@ -259,6 +262,7 @@ const INPUTS = {
         .text-input:focus { outline: none; border-color: #ec4899; box-shadow: 0 0 0 3px rgba(236,72,153,.15); }
         .field-hint { color: var(--nenis-muted, #93627e); font-size: .75rem; font-weight: 600; margin: .3rem 0 0; }
         .brick-form { display: flex; flex-direction: column; gap: .6rem; margin-top: .5rem; }
+        .brick-form-hidden { visibility: hidden; }
         .brick-row { display: flex; gap: .6rem; }
         .brick-row-2 > .brick-cell { flex: 1; }
         .brick-cell { width: 100%; min-width: 0; min-height: 48px; padding: .5rem .6rem; border: 1.5px solid #fbcfe8; border-radius: .8rem; background: #fff; }
@@ -417,10 +421,6 @@ export class SubscriptionCheckoutComponent implements OnInit, OnDestroy {
                     },
                     issuer: { id: INPUTS.issuer, placeholder: 'Banco emisor' },
                     installments: { id: INPUTS.installments, placeholder: 'Cuotas' },
-                    cardholderEmail: {
-                        id: INPUTS.cardholderEmail,
-                        placeholder: 'Email (para tu comprobante)',
-                    },
                 },
                 callbacks: {
                     onFormMounted: (err: unknown) => {

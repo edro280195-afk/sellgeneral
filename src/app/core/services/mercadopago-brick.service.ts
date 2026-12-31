@@ -77,6 +77,9 @@ export class MercadoPagoBrickService {
                     error: err => reject(err),
                 });
             });
+            if (!key?.trim()) {
+                throw new Error('La llave pública de Mercado Pago no está configurada.');
+            }
             this._publicKey.set(key);
         }
 
@@ -93,12 +96,17 @@ export class MercadoPagoBrickService {
     }
 
     cardForm(options: MercadoPagoCardFormOptions): MercadoPagoCardFormInstance {
-        const mp = this._mp as {
-            cardForm: (opts: MercadoPagoCardFormOptions) => MercadoPagoCardFormInstance;
-        } | null;
-        if (!mp) {
+        const publicKey = this._publicKey();
+        const MercadoPagoCtor = window.MercadoPago;
+        if (!publicKey || !MercadoPagoCtor) {
             throw new Error('MP no esta listo. Llama load() antes de montar el brick.');
         }
+
+        // CardForm conserva una instancia por cliente MercadoPago. Un intento
+        // fallido no se puede volver a montar con el mismo cliente, así que cada
+        // montaje (incluido Reintentar) necesita uno nuevo.
+        const mp = new MercadoPagoCtor(publicKey, { locale: this._locale });
+        this._mp = mp;
         return mp.cardForm(options);
     }
 
@@ -109,7 +117,7 @@ export class MercadoPagoBrickService {
         if (this._scriptLoading) {
             return this._scriptLoading;
         }
-        this._scriptLoading = new Promise<void>((resolve, reject) => {
+        const loading = new Promise<void>((resolve, reject) => {
             const existing = document.getElementById(SDK_SCRIPT_ID) as HTMLScriptElement | null;
             if (existing) {
                 existing.addEventListener('load', () => resolve());
@@ -130,6 +138,10 @@ export class MercadoPagoBrickService {
             };
             script.onerror = () => reject(new Error('No se pudo cargar el SDK de Mercado Pago'));
             document.head.appendChild(script);
+        });
+        this._scriptLoading = loading.catch(error => {
+            this._scriptLoading = null;
+            throw error;
         });
         return this._scriptLoading;
     }

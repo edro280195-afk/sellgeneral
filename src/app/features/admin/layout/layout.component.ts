@@ -260,7 +260,9 @@ export class LayoutComponent implements OnInit, OnDestroy {
   }
 
   protected canShow(item: NavItem): boolean {
-    if (this.isSubscriptionAccessRestricted()) return true;
+    if (this.isSubscriptionAccessRestricted()) {
+      return item.route === '/admin/subscription';
+    }
     if (!item.featureKey) return true;
     if (this.bootstrap.hasFeature(item.featureKey)) return true;
     return !!item.showLocked;

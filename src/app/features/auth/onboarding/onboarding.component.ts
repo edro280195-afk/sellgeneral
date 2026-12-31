@@ -412,9 +412,8 @@ export class OnboardingComponent {
     }
 
     private finishBusinessCreation(created: BusinessOnboardingResponse): void {
-        // Refrescar memberships + active business localmente (no tenemos
-        // endpoint de refresh de JWT todavia; el panel funciona porque el
-        // backend valida la membership contra la DB, no contra el JWT).
+        // Sincronizar la sesión local antes de navegar al panel. El backend
+        // valida la membership contra la base de datos, no contra el JWT.
         const newMembership: AuthMembershipDto = {
             businessId: created.businessId,
             businessName: created.name,
@@ -424,10 +423,8 @@ export class OnboardingComponent {
             newMembership,
             ...this.auth.memberships().filter(m => m.businessId !== created.businessId),
         ];
+        this.auth.setMemberships(updated);
         this.auth.setActiveBusiness(created.businessId);
-        try {
-            localStorage.setItem('rb_memberships', JSON.stringify(updated));
-        } catch { /* ignore */ }
 
         const trial = created.subscription;
         this.subscription.set({

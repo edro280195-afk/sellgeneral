@@ -149,6 +149,11 @@ export class AuthService {
         }
     }
 
+    setMemberships(memberships: AuthMembershipDto[]): void {
+        this._memberships.set(memberships);
+        this.persistMemberships(memberships);
+    }
+
     /** Devuelve true si el Account autenticado tiene al menos una membership Owner/Admin. */
     hasOwnerMembership(): boolean {
         return this._memberships().some(m =>
